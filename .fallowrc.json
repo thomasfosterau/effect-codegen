@@ -63,6 +63,10 @@
       {
         "name": "codegen-wasm",
         "patterns": ["packages/codegen-wasm/**"]
+      },
+      {
+        "name": "codegen-typescript",
+        "patterns": ["packages/codegen-typescript/**"]
       }
     ],
     "rules": [
@@ -101,6 +105,10 @@
       },
       {
         "from": "codegen-wasm",
+        "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-typescript",
         "allow": ["codegen"]
       }
     ]

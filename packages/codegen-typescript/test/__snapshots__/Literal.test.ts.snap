@@ -1,0 +1,66 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`numeric literals > prints the shortest text that reads back as the same number 1`] = `
+[
+  "0",
+  "-0",
+  "1",
+  "-1",
+  "1.5",
+  "0.1",
+  "1e+21",
+  "1e-7",
+  "123456789.125",
+  "9007199254740991",
+  "1.7976931348623157e+308",
+  "5e-324",
+]
+`;
+
+exports[`other literals > prints regular expressions, escaping slashes and line breaks 1`] = `
+[
+  "/a\\/b/",
+  "/line\\nbreak/g",
+  "/(?:)/",
+  "/[\\/]/v",
+  "/(?<year>\\d{4})/dgimsy",
+]
+`;
+
+exports[`string literals > escapes what a quoted string can't hold 1`] = `
+[
+  """",
+  ""plain"",
+  ""say \\"hi\\" and 'bye'"",
+  ""back\\\\slash"",
+  ""line\\nbreak"",
+  ""crlf\\r\\n"",
+  ""tab\\t backspace\\b form feed\\f vertical tab\\v"",
+  ""\\u0000 nul then digit \\u00001 \\u001B escape \\u007F del"",
+  ""  nbsp \\u200B zwsp \\u2028 line separator \\u2029 paragraph separator \\uFEFF bom"",
+  ""é ü 日本 😀 👩\\u200D👩\\u200D👧 \\u{10FFFF}"",
+  ""\\u{F0000} private use"",
+  ""lone \\uD800 high and \\uDC00 low surrogates"",
+  ""\`backtick\` and \${template} and $ alone and trailing $"",
+]
+`;
+
+exports[`template text > escapes backticks, backslashes and substitution starts 1`] = `
+[
+  "\`\`",
+  "\`plain\`",
+  "\`say "hi" and 'bye'\`",
+  "\`back\\\\slash\`",
+  "\`line
+break\`",
+  "\`crlf\\r
+\`",
+  "\`tab\\t backspace\\b form feed\\f vertical tab\\v\`",
+  "\`\\u0000 nul then digit \\u00001 \\u001B escape \\u007F del\`",
+  "\`  nbsp \\u200B zwsp \\u2028 line separator \\u2029 paragraph separator \\uFEFF bom\`",
+  "\`é ü 日本 😀 👩\\u200D👩\\u200D👧 \\u{10FFFF}\`",
+  "\`\\u{F0000} private use\`",
+  "\`lone \\uD800 high and \\uDC00 low surrogates\`",
+  "\`\\\`backtick\\\` and \\\${template} and $ alone and trailing $\`",
+]
+`;
