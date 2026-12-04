@@ -1,0 +1,88 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`grammar > puts each of several declarators on its own line once one has a value 1`] = `
+"let someVariable1 = 1,
+  someVariable2 = 2,
+  someVariable3 = 3,
+  someVariable4 = 4;"
+`;
+
+exports[`statements > prints every statement node 1`] = `
+[
+  "{}",
+  "{
+  console.log(a);
+  console.log(b);
+}",
+  "const x = 1;",
+  "let y;",
+  "let first: number = 1,
+  second!: string;",
+  "const { p, default: q = 0, ...others } = a;",
+  "const [head, , [nested], ...tail] = b;",
+  "const [only, ,] = b;",
+  "using resource = open();",
+  "await using handle = openAsync();",
+  "console.log("hello");",
+  "if (a) {
+  console.log(a);
+}",
+  "if (a) console.log(a);
+else console.log(b);",
+  "if (a) {
+  console.log(a);
+} else if (b) {
+  console.log(b);
+} else {}",
+  "do {
+  console.log(a);
+} while (a);",
+  "do console.log(a);
+while (a);",
+  "while (a) {
+  break;
+}",
+  "for (let i = 0; i < 10; i++) {
+  continue;
+}",
+  "for (;;) {
+  break;
+}",
+  "for (const key in a) console.log(key);",
+  "for (const item of a) {
+  console.log(item);
+}",
+  "for await (const chunk of a) {}",
+  "for (a.current of b) {}",
+  "outer: while (a) {
+  break outer;
+  continue outer;
+}",
+  "return;",
+  "return a;",
+  "throw new Error("failed");",
+  "switch (a) {
+  case 1:
+  case 2:
+    console.log(a);
+    break;
+  case 3: {
+    return b;
+  }
+  default:
+    return;
+}",
+  "switch (a) {}",
+  "try {
+  console.log(a);
+} catch (error: unknown) {
+  console.log(error);
+} finally {
+  console.log(b);
+}",
+  "try {} catch {}",
+  "try {} finally {}",
+  ";",
+  "debugger;",
+]
+`;
