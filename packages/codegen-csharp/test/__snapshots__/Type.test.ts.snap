@@ -1,0 +1,58 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Printer.type > prints every kind of type 1`] = `
+[
+  "bool",
+  "byte",
+  "sbyte",
+  "char",
+  "short",
+  "ushort",
+  "int",
+  "uint",
+  "long",
+  "ulong",
+  "nint",
+  "nuint",
+  "float",
+  "double",
+  "decimal",
+  "string",
+  "object",
+  "dynamic",
+  "void*",
+  "List<int>",
+  "Dictionary<string, List<string?>>",
+  "System.Collections.Generic.KeyValuePair<string, int>",
+  "global::System.Guid",
+  "int[]",
+  "int[,]",
+  "int[][,][,,]",
+  "int[][,]",
+  "int[]?",
+  "int?[]",
+  "string[]?[]",
+  "int?",
+  "List<string?>?",
+  "int*",
+  "byte**",
+  "int?*",
+  "int*[]",
+  "(int, string)",
+  "(int Count, string Name, (int, int)?)",
+  "(int, int)[]",
+  "delegate*<void>",
+  "delegate* managed<ref int, in string, out int, ref readonly int>",
+  "delegate* unmanaged<int, int>",
+  "delegate* unmanaged[Cdecl, SuppressGCTransition]<ref readonly int>",
+  "delegate*<int>[]",
+]
+`;
+
+exports[`type parameters > prints variance and sorted constraint clauses 1`] = `
+[
+  "void M0<T>() where T : class?, IComparable<T>, new() { }",
+  "void M1<T, U>() where T : struct where U : notnull { }",
+  "void M2<T>() where T : unmanaged, allows ref struct { }",
+]
+`;
