@@ -42,13 +42,13 @@ class Lit extends Schema.TaggedClass<Lit, { readonly Lit: unique symbol }>()("Li
 
 class Binary extends Schema.TaggedClass<Binary, { readonly Binary: unique symbol }>()("Binary", {
   op: Schema.Literals(["+", "-", "*"]),
-  left: Schema.suspend((): Schema.Codec<Expr> => Expr),
-  right: Schema.suspend((): Schema.Codec<Expr> => Expr)
+  left: Schema.suspend((): Schema.Schema<Expr> => Expr),
+  right: Schema.suspend((): Schema.Schema<Expr> => Expr)
 }) {}
 
 // Recursive unions need their type spelt out, since it can't be inferred from itself.
 type Expr = Name | Lit | Binary
-const Expr: Schema.Codec<Expr> = Schema.Union([Name, Lit, Binary])
+const Expr: Schema.Schema<Expr> = Schema.Union([Name, Lit, Binary])
 
 class Let extends Schema.TaggedClass<Let, { readonly Let: unique symbol }>()("Let", {
   name: Identifier.Identifier,
