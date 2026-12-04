@@ -1,0 +1,100 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Doc > snapshots as plain data > call with a trailing comment 1`] = `
+{
+  "_tag": "Group",
+  "doc": {
+    "_tag": "Concat",
+    "docs": [
+      {
+        "_tag": "Text",
+        "text": "(",
+      },
+      {
+        "_tag": "Indent",
+        "doc": {
+          "_tag": "Concat",
+          "docs": [
+            {
+              "_tag": "Line",
+              "soft": true,
+            },
+            {
+              "_tag": "Text",
+              "text": "a",
+            },
+            {
+              "_tag": "Text",
+              "text": ",",
+            },
+            {
+              "_tag": "Line",
+              "soft": false,
+            },
+            {
+              "_tag": "LineSuffix",
+              "doc": {
+                "_tag": "Text",
+                "text": " // b",
+              },
+            },
+          ],
+        },
+      },
+      {
+        "_tag": "Line",
+        "soft": true,
+      },
+      {
+        "_tag": "IfBreak",
+        "broken": {
+          "_tag": "Text",
+          "text": ",",
+        },
+        "flat": {
+          "_tag": "Empty",
+        },
+        "groupId": {
+          "_id": "Option",
+          "_tag": "Some",
+          "value": Symbol(args),
+        },
+      },
+      {
+        "_tag": "Text",
+        "text": ")",
+      },
+    ],
+  },
+  "id": {
+    "_id": "Option",
+    "_tag": "None",
+  },
+  "shouldBreak": false,
+}
+`;
+
+exports[`Doc > snapshots as plain data > hard breaks and indentation 1`] = `
+{
+  "_tag": "Concat",
+  "docs": [
+    {
+      "_tag": "HardLine",
+    },
+    {
+      "_tag": "BreakParent",
+    },
+    {
+      "_tag": "Nest",
+      "doc": {
+        "_tag": "Align",
+        "doc": {
+          "_tag": "Text",
+          "text": "a",
+        },
+      },
+      "width": 2,
+    },
+  ],
+}
+`;

@@ -6,24 +6,24 @@ status: proposed
 
 Languages differ in what they can express: WGSL has no recursion or strings, Kotlin has no union types, WebAssembly before 3.0 has no structured types. We need one way for a language package to say what it can and can't express, and one answer for what happens when generated code asks for something unsupported.
 
-**Decision.** Each language AST models exactly its own language, so an unsupported construct can't be built and printers never fail. What a *target* supports (a language plus its version and enabled features) is plain data that language packages publish. Only the lowering of higher-level abstract operations consults it: lowering picks a fallback where one exists and otherwise fails with a typed `Unsupported` error, before anything is printed.
+**Decision.** Each language AST models exactly its own language, so an unsupported construct can't be built and printers never fail. What a _target_ supports (a language plus its version and enabled features) is plain data that language packages publish. Only the lowering of higher-level abstract operations consults it: lowering picks a fallback where one exists and otherwise fails with a typed `Unsupported` error, before anything is printed.
 
 ## Examples
 
 What the five planned languages can't express directly, and what a generator can do instead.
 
-| Capability | Rust | Swift | Kotlin | WGSL | WASM (WAT) |
-| --- | --- | --- | --- | --- | --- |
-| Untagged union types | No: tagged `enum` | No: `enum` with associated values | No: sealed hierarchy (proposed rich errors cover error types only) | No | No |
-| Tagged sum types | `enum` | `enum` | `sealed` classes | No: struct with a tag field | No: emulate with GC subtyping and `ref.test` (3.0) |
-| Strings | Yes | Yes | Yes | No string type | No: bytes in linear memory or GC arrays |
-| Recursion | Yes | Yes | Yes | Forbidden: the call graph must be acyclic | Yes |
-| Closures | Yes | Yes | Yes | No | No: `funcref` tables plus an environment |
-| Struct types | Yes | Yes | Yes | Yes | Only with GC (3.0) |
-| Exceptions | No: `Result` and `panic!` | `throws`, typed since Swift 6 | Unchecked exceptions | No | Only with exception handling (3.0) |
-| 64-bit integers | Yes | Yes | Yes | No: `i32`, `u32`, `f32`, and `f16` with `enable f16;` | Yes |
-| User generics | Yes | Yes | Yes | No | No |
-| Null | No: `Option` | `Optional` | Nullable types | No | Nullable references |
+| Capability           | Rust                      | Swift                             | Kotlin                                                             | WGSL                                                  | WASM (WAT)                                         |
+| -------------------- | ------------------------- | --------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------------- | -------------------------------------------------- |
+| Untagged union types | No: tagged `enum`         | No: `enum` with associated values | No: sealed hierarchy (proposed rich errors cover error types only) | No                                                    | No                                                 |
+| Tagged sum types     | `enum`                    | `enum`                            | `sealed` classes                                                   | No: struct with a tag field                           | No: emulate with GC subtyping and `ref.test` (3.0) |
+| Strings              | Yes                       | Yes                               | Yes                                                                | No string type                                        | No: bytes in linear memory or GC arrays            |
+| Recursion            | Yes                       | Yes                               | Yes                                                                | Forbidden: the call graph must be acyclic             | Yes                                                |
+| Closures             | Yes                       | Yes                               | Yes                                                                | No                                                    | No: `funcref` tables plus an environment           |
+| Struct types         | Yes                       | Yes                               | Yes                                                                | Yes                                                   | Only with GC (3.0)                                 |
+| Exceptions           | No: `Result` and `panic!` | `throws`, typed since Swift 6     | Unchecked exceptions                                               | No                                                    | Only with exception handling (3.0)                 |
+| 64-bit integers      | Yes                       | Yes                               | Yes                                                                | No: `i32`, `u32`, `f32`, and `f16` with `enable f16;` | Yes                                                |
+| User generics        | Yes                       | Yes                               | Yes                                                                | No                                                    | No                                                 |
+| Null                 | No: `Option`              | `Optional`                        | Nullable types                                                     | No                                                    | Nullable references                                |
 
 Three things this table shows drive the design:
 
@@ -52,7 +52,7 @@ A single universal AST holds every construct any language has; each printer asks
 - Each language AST stops matching its reference grammar (for Rust, the `syn` model in the Rust issue), and the universal AST grows with every language added.
 - Every printer becomes partial and must reject nodes its language lacks.
 
-Rejected. The *data* half of this option survives: capabilities as plain data computed from a target.
+Rejected. The _data_ half of this option survives: capabilities as plain data computed from a target.
 
 ### C. Separate node sets per language
 
@@ -86,11 +86,11 @@ Names below are indicative; the implementing issues settle the exact API against
 
 A worked example: an abstract `map` over a sequence.
 
-| Target | Lowering |
-| --- | --- |
-| Rust | `xs.iter().map(\|x\| …).collect()` |
-| Swift, Kotlin | `xs.map { … }` |
-| WGSL (`closures` missing) | Fallback: a `for` loop writing into a fixed-size array |
+| Target                    | Lowering                                                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Rust                      | `xs.iter().map(\|x\| …).collect()`                                                                                 |
+| Swift, Kotlin             | `xs.map { … }`                                                                                                     |
+| WGSL (`closures` missing) | Fallback: a `for` loop writing into a fixed-size array                                                             |
 | WASM (`closures` missing) | Fallback: a `loop` block over linear memory, or `Unsupported` if the element type needs GC and the target lacks it |
 
 Building a string from parts lowers to `format!`, interpolation or templates in Rust, Swift and Kotlin, and fails with `Unsupported { language: "wgsl", capability: "strings" }` for WGSL.
