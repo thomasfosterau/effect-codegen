@@ -71,6 +71,22 @@ export default defineConfig({
           // `remaining` changes inside the handlers the loop calls.
           "eslint/no-unmodified-loop-condition": "off"
         }
+      },
+      {
+        // Test helpers that run the Rust toolchain on printed source. They
+        // spawn synchronously at suite load, outside any Effect, so a suite
+        // can skip when the tool is missing, and Effect has no process
+        // spawner without a platform package.
+        files: ["packages/codegen-rust/test/support/**"],
+        rules: {
+          "effect/use-command-executor-service": "off",
+          "effect/use-filesystem-service": "off",
+          "effect/use-temp-file-scoped": "off",
+          "effect/use-path-service": "off",
+          "effect/avoid-process-env": "off",
+          "effect/avoid-untagged-errors": "off",
+          "effect/avoid-try-catch": "off"
+        }
       }
     ],
     // tsrs types a file with its nearest tsconfig.json, so each package's

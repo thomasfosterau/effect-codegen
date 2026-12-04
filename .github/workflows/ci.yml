@@ -56,5 +56,8 @@ jobs:
           key: vp-task-v2-${{ runner.os }}-${{ matrix.node }}-${{ github.sha }}
           restore-keys: |
             vp-task-v2-${{ runner.os }}-${{ matrix.node }}-
+      # The Rust package's tests check printed source with rustfmt's parser.
+      - name: Install rustfmt
+        run: rustup component add rustfmt
       - name: CI
         run: vp run ci

@@ -23,7 +23,9 @@
     "types": ["node"],
     "paths": {
       "@thomasfosterau/effect-codegen": ["./packages/codegen/src/index.ts"],
-      "@thomasfosterau/effect-codegen/*": ["./packages/codegen/src/*.ts"]
+      "@thomasfosterau/effect-codegen/*": ["./packages/codegen/src/*.ts"],
+      "@thomasfosterau/effect-codegen-rust": ["./packages/codegen-rust/src/index.ts"],
+      "@thomasfosterau/effect-codegen-rust/*": ["./packages/codegen-rust/src/*.ts"]
     },
     "plugins": [
       {
