@@ -3,7 +3,7 @@
 Swift syntax trees and printers for [effect-codegen](../../README.md), modelled on [SwiftSyntax](https://swiftpackageindex.com/swiftlang/swift-syntax/documentation/swiftsyntax).
 
 > [!WARNING]
-> This package is highly experimental and covers only identifiers, literals and comments so far.
+> This package is highly experimental and covers identifiers, literals, comments and types so far.
 
 ## Modules
 

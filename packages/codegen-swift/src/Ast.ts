@@ -195,6 +195,414 @@ export const Expr: Schema.Schema<Expr> = Schema.Union([
   StringLiteralExpr
 ])
 
+// Types -----------------------------------------------------------------------
+
+const TypeRef = Schema.suspend((): Schema.Schema<Type> => Type)
+
+/**
+ * `Any` and `Self` are keywords, so a type naming them uses the keyword
+ * rather than an identifier (which would print in backticks).
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export const TypeKeyword = Schema.Literals(["Any", "Self"])
+
+/**
+ * @since 0.0.0
+ * @category types
+ */
+export type TypeKeyword = typeof TypeKeyword.Type
+
+/**
+ * A type by name, with generic arguments: `Int`, `Array<Element>`, `Self`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class IdentifierType extends Schema.TaggedClass<IdentifierType, { readonly IdentifierType: unique symbol }>()(
+  "IdentifierType",
+  {
+    name: Schema.Union([SwiftIdentifier, TypeKeyword]),
+    genericArguments: Schema.optionalKey(Schema.NonEmptyArray(TypeRef))
+  }
+) {}
+
+/**
+ * A type nested in another: `Swift.Array<Int>`, `Self.Element`. A member
+ * named `Type` or `Protocol` prints in backticks, so it isn't read as a
+ * metatype.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class MemberType extends Schema.TaggedClass<MemberType, { readonly MemberType: unique symbol }>()("MemberType", {
+  baseType: Schema.suspend((): Schema.Schema<TypeIdentifier> => TypeIdentifier),
+  name: SwiftIdentifier,
+  genericArguments: Schema.optionalKey(Schema.NonEmptyArray(TypeRef))
+}) {}
+
+/**
+ * A named type, the only kind that can be a member type's base or part of a
+ * composition.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export const TypeIdentifier: Schema.Schema<IdentifierType | MemberType> = Schema.Union([IdentifierType, MemberType])
+
+/**
+ * @since 0.0.0
+ * @category types
+ */
+export type TypeIdentifier = typeof TypeIdentifier.Type
+
+/**
+ * `Wrapped?`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class OptionalType extends Schema.TaggedClass<OptionalType, { readonly OptionalType: unique symbol }>()(
+  "OptionalType",
+  {
+    wrappedType: TypeRef
+  }
+) {}
+
+/**
+ * `Wrapped!`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class ImplicitlyUnwrappedOptionalType extends Schema.TaggedClass<
+  ImplicitlyUnwrappedOptionalType,
+  { readonly ImplicitlyUnwrappedOptionalType: unique symbol }
+>()("ImplicitlyUnwrappedOptionalType", {
+  wrappedType: TypeRef
+}) {}
+
+/**
+ * `[Element]`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class ArrayType extends Schema.TaggedClass<ArrayType, { readonly ArrayType: unique symbol }>()("ArrayType", {
+  element: TypeRef
+}) {}
+
+/**
+ * `[Key: Value]`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class DictionaryType extends Schema.TaggedClass<DictionaryType, { readonly DictionaryType: unique symbol }>()(
+  "DictionaryType",
+  {
+    key: TypeRef,
+    value: TypeRef
+  }
+) {}
+
+/**
+ * One element of a tuple type or a function type's parameter list:
+ * `label: Type`. In a function type only `_` and a second name are allowed
+ * (`(_ count: Int) -> Void`); `ellipsis` makes it variadic (`Int...`).
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TupleTypeElement extends Schema.TaggedClass<
+  TupleTypeElement,
+  { readonly TupleTypeElement: unique symbol }
+>()("TupleTypeElement", {
+  firstName: Schema.optionalKey(Schema.Union([SwiftIdentifier, Schema.Literal("_")])),
+  secondName: Schema.optionalKey(SwiftIdentifier),
+  type: TypeRef,
+  ellipsis: Schema.optionalKey(Schema.Boolean)
+}) {}
+
+/**
+ * `(Int, String)`, `(x: Int, y: Int)` or `()`. A single unlabelled element
+ * is a parenthesised type.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TupleType extends Schema.TaggedClass<TupleType, { readonly TupleType: unique symbol }>()("TupleType", {
+  elements: Schema.Array(TupleTypeElement)
+}) {}
+
+/**
+ * The effects of a function type or declaration: `async`, and `throws` with
+ * an optional thrown error type (`throws(ParseError)`).
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class EffectSpecifiers extends Schema.TaggedClass<
+  EffectSpecifiers,
+  { readonly EffectSpecifiers: unique symbol }
+>()("EffectSpecifiers", {
+  async: Schema.optionalKey(Schema.Boolean),
+  throws: Schema.optionalKey(Schema.Union([Schema.Boolean, TypeRef]))
+}) {}
+
+/**
+ * `(Parameters) async throws -> Return`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class FunctionType extends Schema.TaggedClass<FunctionType, { readonly FunctionType: unique symbol }>()(
+  "FunctionType",
+  {
+    parameters: Schema.Array(TupleTypeElement),
+    effectSpecifiers: Schema.optionalKey(EffectSpecifiers),
+    returnType: TypeRef
+  }
+) {}
+
+/**
+ * `A & B`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class CompositionType extends Schema.TaggedClass<CompositionType, { readonly CompositionType: unique symbol }>()(
+  "CompositionType",
+  {
+    elements: Schema.Array(TypeIdentifier).check(Schema.isMinLength(2))
+  }
+) {}
+
+/**
+ * The constraint of an opaque or existential type.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export const Constraint: Schema.Schema<IdentifierType | MemberType | CompositionType | MetatypeType> = Schema.suspend(
+  () => Schema.Union([IdentifierType, MemberType, CompositionType, MetatypeType])
+)
+
+/**
+ * @since 0.0.0
+ * @category types
+ */
+export type Constraint = typeof Constraint.Type
+
+/**
+ * `some View` or `any Error`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class SomeOrAnyType extends Schema.TaggedClass<SomeOrAnyType, { readonly SomeOrAnyType: unique symbol }>()(
+  "SomeOrAnyType",
+  {
+    specifier: Schema.Literals(["some", "any"]),
+    constraint: Constraint
+  }
+) {}
+
+/**
+ * `Base.Type` or `Base.Protocol`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class MetatypeType extends Schema.TaggedClass<MetatypeType, { readonly MetatypeType: unique symbol }>()(
+  "MetatypeType",
+  {
+    baseType: TypeRef,
+    metatypeSpecifier: Schema.Literals(["Type", "Protocol"])
+  }
+) {}
+
+/**
+ * An attribute: `@escaping`, `@MainActor`, `@Environment(\.dismiss)`.
+ * Declarations use it too.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class Attribute extends Schema.TaggedClass<Attribute, { readonly Attribute: unique symbol }>()("Attribute", {
+  attributeName: TypeIdentifier,
+  arguments: Schema.optionalKey(Schema.Array(LabeledExpr))
+}) {}
+
+/**
+ * A type with specifiers and attributes before it: `inout Int`,
+ * `@escaping @Sendable () -> Void`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class AttributedType extends Schema.TaggedClass<AttributedType, { readonly AttributedType: unique symbol }>()(
+  "AttributedType",
+  {
+    specifiers: Schema.optionalKey(Schema.Array(Schema.Literals(["inout", "borrowing", "consuming", "sending"]))),
+    attributes: Schema.optionalKey(Schema.Array(Attribute)),
+    baseType: TypeRef
+  }
+) {}
+
+/**
+ * `repeat Pattern`, expanding a parameter pack.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class PackExpansionType extends Schema.TaggedClass<
+  PackExpansionType,
+  { readonly PackExpansionType: unique symbol }
+>()("PackExpansionType", {
+  repetitionPattern: TypeRef
+}) {}
+
+/**
+ * `each T`, one element of a parameter pack.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class PackElementType extends Schema.TaggedClass<PackElementType, { readonly PackElementType: unique symbol }>()(
+  "PackElementType",
+  {
+    pack: TypeRef
+  }
+) {}
+
+/**
+ * Any Swift type.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export type Type =
+  | IdentifierType
+  | MemberType
+  | OptionalType
+  | ImplicitlyUnwrappedOptionalType
+  | ArrayType
+  | DictionaryType
+  | TupleType
+  | FunctionType
+  | CompositionType
+  | SomeOrAnyType
+  | MetatypeType
+  | AttributedType
+  | PackExpansionType
+  | PackElementType
+
+/**
+ * @since 0.0.0
+ * @category types
+ */
+export const Type: Schema.Schema<Type> = Schema.Union([
+  IdentifierType,
+  MemberType,
+  OptionalType,
+  ImplicitlyUnwrappedOptionalType,
+  ArrayType,
+  DictionaryType,
+  TupleType,
+  FunctionType,
+  CompositionType,
+  SomeOrAnyType,
+  MetatypeType,
+  AttributedType,
+  PackExpansionType,
+  PackElementType
+])
+
+// Generics ----------------------------------------------------------------------
+
+/**
+ * A generic parameter: `T`, `T: Equatable`, or a pack `each T`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class GenericParameter extends Schema.TaggedClass<
+  GenericParameter,
+  { readonly GenericParameter: unique symbol }
+>()("GenericParameter", {
+  each: Schema.optionalKey(Schema.Boolean),
+  name: SwiftIdentifier,
+  inheritedType: Schema.optionalKey(TypeRef)
+}) {}
+
+/**
+ * `<T, U: Hashable>`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class GenericParameterClause extends Schema.TaggedClass<
+  GenericParameterClause,
+  { readonly GenericParameterClause: unique symbol }
+>()("GenericParameterClause", {
+  parameters: Schema.NonEmptyArray(GenericParameter)
+}) {}
+
+/**
+ * `T: Collection`, also used for layout constraints (`T: AnyObject`).
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class ConformanceRequirement extends Schema.TaggedClass<
+  ConformanceRequirement,
+  { readonly ConformanceRequirement: unique symbol }
+>()("ConformanceRequirement", {
+  leftType: TypeRef,
+  rightType: TypeRef
+}) {}
+
+/**
+ * `T.Element == Int`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class SameTypeRequirement extends Schema.TaggedClass<
+  SameTypeRequirement,
+  { readonly SameTypeRequirement: unique symbol }
+>()("SameTypeRequirement", {
+  leftType: TypeRef,
+  rightType: TypeRef
+}) {}
+
+/**
+ * @since 0.0.0
+ * @category generics
+ */
+export const GenericRequirement = Schema.Union([ConformanceRequirement, SameTypeRequirement])
+
+/**
+ * @since 0.0.0
+ * @category generics
+ */
+export type GenericRequirement = typeof GenericRequirement.Type
+
+/**
+ * `where T: Equatable, T.Element == Int`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class GenericWhereClause extends Schema.TaggedClass<
+  GenericWhereClause,
+  { readonly GenericWhereClause: unique symbol }
+>()("GenericWhereClause", {
+  requirements: Schema.NonEmptyArray(GenericRequirement)
+}) {}
+
 // Constructors ------------------------------------------------------------------
 
 /**
@@ -270,3 +678,15 @@ export const string = (
     ),
     ...options
   })
+
+/**
+ * A type by name, with optional generic arguments.
+ *
+ * @since 0.0.0
+ * @category constructors
+ */
+export const typeNamed = (
+  name: CoreIdentifier.Identifier | TypeKeyword,
+  genericArguments?: Arr.NonEmptyReadonlyArray<Type>
+): IdentifierType =>
+  genericArguments === undefined ? new IdentifierType({ name }) : new IdentifierType({ name, genericArguments })
