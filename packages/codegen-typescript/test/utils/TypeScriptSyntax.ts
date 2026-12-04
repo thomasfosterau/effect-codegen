@@ -102,6 +102,14 @@ const checkOptions: ts.CompilerOptions = {
 }
 
 /**
+ * The timeout for a test that calls `checkErrors`. Loading the standard
+ * library blocks the event loop for seconds on a busy machine, so such tests
+ * also run in a suite with `concurrent: false`, where they don't stall the timers of
+ * concurrent tests.
+ */
+export const checkTimeout = 60_000
+
+/**
  * Type-checks sources (which may import each other by relative path) with
  * the TypeScript compiler, in strict mode against the standard library, and
  * returns every error.

@@ -161,25 +161,29 @@ describe("layout", () => {
   })
 })
 
-describe("files", () => {
-  it("type-checks a TSX component", ({ expect }) => {
-    const props = ref("Props")
-    const source = [
-      "declare global { namespace JSX { interface IntrinsicElements { [name: string]: unknown } type Element = unknown } }",
-      "interface Props { readonly label: string }",
-      Printer.print(
-        TypeScriptPrinter.statement(
-          new Ast.FunctionDeclaration({
-            modifiers: ["export"],
-            name: id("Label"),
-            parameters: [new Ast.Parameter({ name: id("props"), type: props })],
-            body: new Ast.Block({
-              statements: [ret(element(tag("span"), [], braced(dot(ident("props"), "label"))))]
+describe("files", { concurrent: false }, () => {
+  it(
+    "type-checks a TSX component",
+    ({ expect }) => {
+      const props = ref("Props")
+      const source = [
+        "declare global { namespace JSX { interface IntrinsicElements { [name: string]: unknown } type Element = unknown } }",
+        "interface Props { readonly label: string }",
+        Printer.print(
+          TypeScriptPrinter.statement(
+            new Ast.FunctionDeclaration({
+              modifiers: ["export"],
+              name: id("Label"),
+              parameters: [new Ast.Parameter({ name: id("props"), type: props })],
+              body: new Ast.Block({
+                statements: [ret(element(tag("span"), [], braced(dot(ident("props"), "label"))))]
+              })
             })
-          })
+          )
         )
-      )
-    ].join("\n")
-    expect(TypeScriptSyntax.checkErrors({ "label.tsx": source })).toEqual([])
-  })
+      ].join("\n")
+      expect(TypeScriptSyntax.checkErrors({ "label.tsx": source })).toEqual([])
+    },
+    TypeScriptSyntax.checkTimeout
+  )
 })

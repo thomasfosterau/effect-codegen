@@ -190,14 +190,21 @@ const program = Effect.fn("program")(function* () {
   return `const results: string[] = [\n${[...values, ...effects].join(",\n")}\n];\nresults;\n`
 })
 
-layer(NodeServices.layer)("Lowering in TypeScript", (node) => {
-  node.effect("type-checks and computes the same values both ways", ({ expect }) =>
-    Effect.gen(function* () {
-      const source = yield* program()
-      expect(TypeScriptSyntax.checkErrors({ "lowered.ts": source })).toEqual([])
-      const javaScript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ESNext } }).outputText
-      const output = yield* run(`${javaScript}\nconsole.log(results.join("\\n"));\n`)
-      expect(output).toBe([...Arr.flatMap(cases, ({ expected }) => [expected, expected]), "7,8", "7,8", ""].join("\n"))
-    })
+layer(NodeServices.layer, { concurrent: false })("Lowering in TypeScript", (node) => {
+  node.effect(
+    "type-checks and computes the same values both ways",
+    ({ expect }) =>
+      Effect.gen(function* () {
+        const source = yield* program()
+        expect(TypeScriptSyntax.checkErrors({ "lowered.ts": source })).toEqual([])
+        const javaScript = ts.transpileModule(source, {
+          compilerOptions: { target: ts.ScriptTarget.ESNext }
+        }).outputText
+        const output = yield* run(`${javaScript}\nconsole.log(results.join("\\n"));\n`)
+        expect(output).toBe(
+          [...Arr.flatMap(cases, ({ expected }) => [expected, expected]), "7,8", "7,8", ""].join("\n")
+        )
+      }),
+    TypeScriptSyntax.checkTimeout
   )
 })
