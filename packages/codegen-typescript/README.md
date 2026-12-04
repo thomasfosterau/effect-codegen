@@ -9,14 +9,15 @@ Nodes follow the TypeScript compiler's own syntax tree (`ts.SyntaxKind` and the 
 
 ## Modules
 
-| Module       | What it covers                                                                                       |
-| ------------ | ---------------------------------------------------------------------------------------------------- |
-| `Identifier` | Bindings, which refuse reserved words; property and member names, which allow them; private `#names` |
-| `Literal`    | String, number, bigint, boolean, `null` and regular expression literals, and template literal text   |
-| `Comment`    | Line and block comments, JSDoc, and the comments around a node                                       |
-| `Ast`        | Types, expressions, statements, declarations, imports and exports, JSX, and source files             |
-| `Printer`    | Prints nodes, adding the parentheses precedence needs and breaking long lines as Prettier does       |
-| `Lowering`   | Lowers the abstract package's operations to array methods, or to loops where those don't fit         |
+| Module          | What it covers                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------- |
+| `Identifier`    | Bindings, which refuse reserved words; property and member names, which allow them; private `#names` |
+| `Literal`       | String, number, bigint, boolean, `null` and regular expression literals, and template literal text   |
+| `Comment`       | Line and block comments, JSDoc, and the comments around a node                                       |
+| `Ast`           | Types, expressions, statements, declarations, imports and exports, JSX, and source files             |
+| `Printer`       | Prints nodes, adding the parentheses precedence needs and breaking long lines as Prettier does       |
+| `Lowering`      | Lowers the abstract package's operations to array methods, or to loops where those don't fit         |
+| `EffectCodegen` | Interop with Effect's `Codegen` module: nodes as its fragments, its modules as source files          |
 
 Build a tree and print it as a file:
 
@@ -80,6 +81,52 @@ Printer.print(Literal.print(Literal.string("it's   here", { quote: "single" })
 Printer.print(Literal.print(Literal.number(255, { radix: "hexadecimal" })))
 // 0xFF
 ```
+
+## Effect's `Codegen` module
+
+Effect's own [`Codegen`](https://effect.website/docs/v4/api/effect/Codegen) module builds TypeScript modules from text fragments: it allocates declaration names, resolves and prints imports, orders declarations by their dependencies, and generates code for schemas. `EffectCodegen` lets the two work together. Its `expression`, `type`, `statement` and `statements` print a node as a `Codegen` fragment; given a function, they pass it a `resolve` that turns a `Codegen` binding into the identifier the module chose, so the node's names and imports stay in step with the module. `toSourceFile` turns a finished module into a source file for `Emitter.emit`.
+
+```ts
+import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
+import * as EffectCodegen from "@thomasfosterau/effect-codegen-typescript/EffectCodegen"
+import * as Identifier from "@thomasfosterau/effect-codegen-typescript/Identifier"
+import * as Codegen from "effect/Codegen"
+import * as Result from "effect/Result"
+
+const SchemaModule = Codegen.importNamespace("effect/Schema", "Schema")
+
+const file = Result.map(Identifier.makeName("String"), (string) => {
+  const module = new Codegen.Module()
+  const name = module.declare("Name")
+  module.define(name, [
+    EffectCodegen.statement(
+      (resolve) =>
+        new Ast.VariableStatement({
+          modifiers: ["export"],
+          declarationList: new Ast.VariableDeclarationList({
+            kind: "const",
+            declarations: [
+              new Ast.VariableDeclaration({
+                name: resolve(name),
+                initializer: new Ast.PropertyAccessExpression({
+                  expression: new Ast.IdentifierReference({ name: resolve(SchemaModule) }),
+                  name: string
+                })
+              })
+            ]
+          })
+        })
+    )
+  ])
+  return EffectCodegen.toSourceFile(module, { path: "name.ts" })
+})
+// Success:
+// import * as Schema from "effect/Schema"
+//
+// export const Name = Schema.String;
+```
+
+A fragment is laid out from column zero, so wrap it in `Codegen.indent` inside an indented block. The package needs `effect` 4.1.5 or later, which added `Codegen`.
 
 ## Testing
 
