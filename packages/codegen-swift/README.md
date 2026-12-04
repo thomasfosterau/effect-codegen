@@ -3,7 +3,7 @@
 Swift syntax trees and printers for [effect-codegen](../../README.md), modelled on [SwiftSyntax](https://swiftpackageindex.com/swiftlang/swift-syntax/documentation/swiftsyntax).
 
 > [!WARNING]
-> This package is highly experimental and covers identifiers, literals, comments and types so far.
+> This package is highly experimental and covers identifiers, literals, comments, types, expressions, patterns and statements so far; declarations come next.
 
 ## Modules
 
@@ -17,4 +17,4 @@ Nodes follow the [core package's conventions](../codegen/README.md#defining-node
 
 ## Testing
 
-Tests check printed Swift with `swiftc -parse`, and compile and run the string literal round trip. Without `swiftc` on the `PATH` those checks pass without running; set `SWIFT_SYNTAX_CHECK=required` to make a missing compiler fail them, as the Swift CI workflow does. `SWIFTC` names another compiler binary.
+Tests check printed Swift with `swiftc -parse`, and compile and run the string literal round trip and a generated arithmetic program that checks operator precedence. Without `swiftc` on the `PATH` those checks pass without running; set `SWIFT_SYNTAX_CHECK=required` to make a missing compiler fail them, as the Swift CI workflow does. `SWIFTC` names another compiler binary.
