@@ -38,9 +38,11 @@
     "access": "public"
   },
   "dependencies": {
-    "@thomasfosterau/effect-codegen": "workspace:^"
+    "@thomasfosterau/effect-codegen": "workspace:^",
+    "@thomasfosterau/effect-codegen-abstract": "workspace:^"
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
     "effect": "catalog:",
     "typescript": "catalog:"

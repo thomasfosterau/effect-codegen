@@ -50,6 +50,10 @@
         "patterns": ["packages/codegen-csharp/src/Lowering.ts", "packages/codegen-csharp/test/Lowering.test.ts"]
       },
       {
+        "name": "codegen-typescript-lowering",
+        "patterns": ["packages/codegen-typescript/src/Lowering.ts", "packages/codegen-typescript/test/Lowering.test.ts"]
+      },
+      {
         "name": "codegen-rust",
         "patterns": ["packages/codegen-rust/**"]
       },
@@ -121,8 +125,12 @@
         "allow": ["codegen"]
       },
       {
+        "from": "codegen-typescript-lowering",
+        "allow": ["codegen", "codegen-abstract", "codegen-typescript"]
+      },
+      {
         "from": "codegen-typescript",
-        "allow": ["codegen"]
+        "allow": ["codegen", "codegen-typescript-lowering"]
       },
       {
         "from": "codegen-csharp",

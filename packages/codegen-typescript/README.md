@@ -16,6 +16,7 @@ Nodes follow the TypeScript compiler's own syntax tree (`ts.SyntaxKind` and the 
 | `Comment`    | Line and block comments, JSDoc, and the comments around a node                                       |
 | `Ast`        | Types, expressions, statements, declarations, imports and exports, JSX, and source files             |
 | `Printer`    | Prints nodes, adding the parentheses precedence needs and breaking long lines as Prettier does       |
+| `Lowering`   | Lowers the abstract package's operations to array methods, or to loops where those don't fit         |
 
 Build a tree and print it as a file:
 

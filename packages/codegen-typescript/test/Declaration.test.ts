@@ -342,7 +342,7 @@ describe("layout", () => {
   })
 })
 
-describe("end to end", () => {
+describe("end to end", { concurrent: false }, () => {
   const point = ref("Point")
 
   const geometry = file(
@@ -453,7 +453,11 @@ describe("end to end", () => {
     expect(print(main)).toMatchSnapshot()
   })
 
-  it("type-checks the program", ({ expect }) => {
-    expect(TypeScriptSyntax.checkErrors({ "geometry.ts": print(geometry), "main.ts": print(main) })).toEqual([])
-  })
+  it(
+    "type-checks the program",
+    ({ expect }) => {
+      expect(TypeScriptSyntax.checkErrors({ "geometry.ts": print(geometry), "main.ts": print(main) })).toEqual([])
+    },
+    TypeScriptSyntax.checkTimeout
+  )
 })

@@ -1,0 +1,82 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers idiomatically 1`] = `"xs.map((x) => x * x).reduce((acc, x1) => acc + x1, 0)"`;
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers through the loop fallback 1`] = `
+"let mapped: number[] = Array.from({ length: 4 }, () => 0);
+for (let i = 0; i < 4; i++) {
+  const x: number = xs[i];
+  mapped[i] = x * x;
+}
+const source: number[] = mapped;
+let acc: number = 0;
+for (const x1 of source) {
+  acc = acc + x1;
+}
+acc"
+`;
+
+exports[`Lowering > filter > lowers idiomatically 1`] = `"words.filter((word) => word !== "a")"`;
+
+exports[`Lowering > filter > lowers through the loop fallback 1`] = `
+"let filtered: string[] = [];
+for (const word of words) {
+  if (word !== "a") {
+    filtered.push(word);
+  }
+}
+filtered"
+`;
+
+exports[`Lowering > fold > lowers idiomatically 1`] = `"xs.reduce((acc, x) => acc + x, 0)"`;
+
+exports[`Lowering > fold > lowers through the loop fallback 1`] = `
+"let acc: number = 0;
+for (const x of xs) {
+  acc = acc + x;
+}
+acc"
+`;
+
+exports[`Lowering > fold of 64-bit integers > lowers idiomatically 1`] = `"bigs.reduce((total, big) => total + big, 0n)"`;
+
+exports[`Lowering > fold of 64-bit integers > lowers through the loop fallback 1`] = `
+"let total: bigint = 0n;
+for (const big of bigs) {
+  total = total + big;
+}
+total"
+`;
+
+exports[`Lowering > lowers iterate through the loop fallback 1`] = `
+"for (const n of ns) {
+  log(n);
+}"
+`;
+
+exports[`Lowering > lowers iterate to for…of 1`] = `
+"for (const n of ns) {
+  log(n);
+}"
+`;
+
+exports[`Lowering > map over a list with integer division > lowers idiomatically 1`] = `"ns.map((n) => Math.trunc(n / 2))"`;
+
+exports[`Lowering > map over a list with integer division > lowers through the loop fallback 1`] = `
+"let mapped: number[] = [];
+for (const n of ns) {
+  mapped.push(Math.trunc(n / 2));
+}
+mapped"
+`;
+
+exports[`Lowering > map over an array > lowers idiomatically 1`] = `"xs.map((x) => x * 2)"`;
+
+exports[`Lowering > map over an array > lowers through the loop fallback 1`] = `
+"let mapped: number[] = Array.from({ length: 4 }, () => 0);
+for (let i = 0; i < 4; i++) {
+  const x: number = xs[i];
+  mapped[i] = x * 2;
+}
+mapped"
+`;
