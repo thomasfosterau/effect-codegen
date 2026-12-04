@@ -6,6 +6,7 @@
     { "path": "packages/codegen" },
     { "path": "packages/codegen-rust" },
     { "path": "packages/codegen-kotlin" },
-    { "path": "packages/codegen-swift" }
+    { "path": "packages/codegen-swift" },
+    { "path": "packages/codegen-wgsl" }
   ]
 }

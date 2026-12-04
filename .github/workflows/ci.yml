@@ -37,6 +37,7 @@ jobs:
     env:
       # Inherited by every child process, each vitest fork included.
       NODE_OPTIONS: --max-old-space-size=2048
+      NAGA_CLI_VERSION: 30.0.2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +48,17 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: true
           run-install: true
+      # The WGSL tests validate printed shaders with naga, which only ships as
+      # a crate; the built binary is cached per version.
+      - name: Restore naga
+        id: naga
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cargo/bin/naga
+          key: naga-cli-${{ runner.os }}-${{ env.NAGA_CLI_VERSION }}
+      - name: Install naga
+        if: steps.naga.outputs.cache-hit != 'true'
+        run: cargo install naga-cli --version "$NAGA_CLI_VERSION" --locked
       # Vite+ has no remote task cache: the prefix restores the newest entry
       # and Vite+ re-validates each task's inputs.
       - name: Restore the Vite+ task cache
