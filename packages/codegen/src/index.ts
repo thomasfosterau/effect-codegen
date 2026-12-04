@@ -11,3 +11,10 @@
  * @category metadata
  */
 export const packageName = "@thomasfosterau/effect-codegen"
+
+/**
+ * A language-agnostic document algebra for pretty-printing.
+ *
+ * @since 0.0.0
+ */
+export * as Doc from "./Doc.ts"
