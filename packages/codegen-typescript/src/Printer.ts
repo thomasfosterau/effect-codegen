@@ -15,6 +15,7 @@ import * as Option from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Ast from "./Ast.ts"
+import * as Comment from "./Comment.ts"
 import * as Identifier from "./Identifier.ts"
 import * as Literal from "./Literal.ts"
 
@@ -27,7 +28,13 @@ import * as Literal from "./Literal.ts"
  * otherwise puts each item on its own line, with a trailing comma when
  * `trailingComma` allows one.
  */
-const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string, trailingComma = true): Doc.Doc =>
+const list = (
+  open: string,
+  items: ReadonlyArray<Doc.Doc>,
+  close: string,
+  trailingComma = true,
+  shouldBreak = false
+): Doc.Doc =>
   Arr.isReadonlyArrayNonEmpty(items)
     ? Doc.group(
         Doc.concat(
@@ -41,7 +48,8 @@ const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string, traili
           ),
           Doc.softline,
           Doc.text(close)
-        )
+        ),
+        { shouldBreak }
       )
     : Doc.text(`${open}${close}`)
 
@@ -110,6 +118,7 @@ const typeAnnotation = (node: { readonly type?: Ast.Type | Ast.TypePredicate }):
  */
 export const parameter = (node: Ast.Parameter): Doc.Doc =>
   Doc.concat(
+    modifiers(node.modifiers),
     node.isRest ? Doc.text("...") : Doc.empty,
     P.isString(node.name) ? Doc.text(node.name) : bindingName(node.name),
     node.isOptional ? Doc.text("?") : Doc.empty,
@@ -117,13 +126,15 @@ export const parameter = (node: Ast.Parameter): Doc.Doc =>
     initializer(node)
   )
 
-// A rest parameter can't be followed by a comma.
+// A rest parameter can't be followed by a comma. Like Prettier, parameter
+// properties go one per line when there are several parameters.
 const parameters = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc =>
   list(
     "(",
     Arr.map(nodes, parameter),
     ")",
-    Arr.match(nodes, { onEmpty: () => true, onNonEmpty: (all) => !Arr.lastNonEmpty(all).isRest })
+    Arr.match(nodes, { onEmpty: () => true, onNonEmpty: (all) => !Arr.lastNonEmpty(all).isRest }),
+    nodes.length > 1 && Arr.some(nodes, (node) => Arr.isReadonlyArrayNonEmpty(node.modifiers))
   )
 
 const signature = (node: {
@@ -273,6 +284,9 @@ const optionalMark = (isOptional: boolean): Doc.Doc => (isOptional ? Doc.text("?
  * @category type members
  */
 export const typeElement = (node: Ast.TypeElement): Doc.Doc =>
+  Comment.withTrivia(typeElementBody(node), "trivia" in node ? node : {})
+
+const typeElementBody = (node: Ast.TypeElement): Doc.Doc =>
   Match.valueTags(node, {
     PropertySignature: (property) =>
       Doc.concat(
@@ -1331,6 +1345,9 @@ const labelled = (keyword: string, label: { readonly label?: CoreIdentifier.Iden
  * @category statements
  */
 export const statement = (node: Ast.Statement): Doc.Doc =>
+  Comment.withTrivia(statementBody(node), "trivia" in node ? node : {})
+
+const statementBody = (node: Ast.Statement): Doc.Doc =>
   Match.valueTags(node, {
     Block: block,
     VariableStatement: (variable) =>
@@ -1413,5 +1430,373 @@ export const statement = (node: Ast.Statement): Doc.Doc =>
           : Doc.concat(Doc.text(" finally "), block(tryStatement.finallyBlock))
       ),
     EmptyStatement: () => Doc.text(";"),
-    DebuggerStatement: () => Doc.text("debugger;")
+    DebuggerStatement: () => Doc.text("debugger;"),
+    FunctionDeclaration: functionDeclaration,
+    ClassDeclaration: classDeclaration,
+    InterfaceDeclaration: interfaceDeclaration,
+    TypeAliasDeclaration: (alias) =>
+      Doc.concat(
+        modifiers(alias.modifiers),
+        Doc.text("type "),
+        Identifier.print(alias.name),
+        typeParameters(alias.typeParameters),
+        Doc.text(" = "),
+        type(alias.type),
+        Doc.text(";")
+      ),
+    EnumDeclaration: enumDeclaration,
+    ModuleDeclaration: moduleDeclaration,
+    ImportDeclaration: importDeclaration,
+    ImportEqualsDeclaration: (alias) =>
+      Doc.concat(
+        modifiers(alias.modifiers),
+        Doc.text(alias.isTypeOnly ? "import type " : "import "),
+        Identifier.print(alias.name),
+        Doc.text(" = "),
+        P.isTagged(alias.moduleReference, "ExternalModuleReference")
+          ? Doc.concat(Doc.text("require("), Literal.print(alias.moduleReference.expression), Doc.text(")"))
+          : entityName(alias.moduleReference),
+        Doc.text(";")
+      ),
+    ExportDeclaration: exportDeclaration,
+    ExportAssignment: (assignment) =>
+      assignment.isExportEquals
+        ? Doc.concat(Doc.text("export = "), operand(assignment.expression, assignmentLevel, "right"), Doc.text(";"))
+        : Doc.concat(Doc.text("export default "), exportedDefault(assignment.expression), Doc.text(";"))
   })
+
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+
+const blankLine = Doc.concat(Doc.hardline, Doc.hardline)
+
+// Lines up nodes one per line, with a blank line between them unless `tight`
+// says the pair belongs together.
+const separated = <A>(
+  nodes: ReadonlyArray<A>,
+  print: (node: A) => Doc.Doc,
+  tight: (previous: A, next: A) => boolean
+): Doc.Doc =>
+  Doc.concat(
+    ...Arr.map(nodes, (node, i) =>
+      Option.match(Arr.get(nodes, i - 1), {
+        onNone: () => print(node),
+        onSome: (previous) => Doc.concat(tight(previous, node) ? Doc.hardline : blankLine, print(node))
+      })
+    )
+  )
+
+// Members in braces, always on their own lines, or `{}`.
+const bracedLines = (members: Doc.Doc, isEmpty: boolean): Doc.Doc =>
+  isEmpty
+    ? Doc.text("{}")
+    : Doc.concat(Doc.text("{"), Doc.indent(Doc.concat(Doc.hardline, members)), Doc.hardline, Doc.text("}"))
+
+// `@a.b` and `@a.b(args)` need no parentheses; any other decorator does.
+const isDecoratorPath = (node: Ast.Expression): boolean =>
+  P.isTagged(node, "IdentifierReference") ||
+  (P.isTagged(node, "PropertyAccessExpression") && !node.isOptional && isDecoratorPath(node.expression))
+
+const decorator = (node: Ast.Decorator): Doc.Doc => {
+  const value = node.expression
+  const isBare =
+    isDecoratorPath(value) ||
+    (P.isTagged(value, "CallExpression") && !value.isOptional && isDecoratorPath(value.expression))
+  return Doc.concat(Doc.text("@"), isBare ? expression(value) : parenthesized(expression(value)))
+}
+
+/**
+ * Prints decorators each on its own line, before what they decorate.
+ */
+const decorated = (node: { readonly decorators: ReadonlyArray<Ast.Decorator> }, doc: Doc.Doc): Doc.Doc =>
+  Doc.concat(...Arr.map(node.decorators, (each) => Doc.concat(decorator(each), Doc.hardline)), doc)
+
+const bodyOrSemicolon = (node: { readonly body?: Ast.Block }): Doc.Doc =>
+  node.body === undefined ? Doc.text(";") : body(node)
+
+const functionDeclaration = (node: Ast.FunctionDeclaration): Doc.Doc =>
+  Doc.concat(
+    modifiers(node.modifiers),
+    Doc.text(node.isGenerator ? "function*" : "function"),
+    node.name === undefined ? Doc.empty : Doc.concat(Doc.text(" "), Identifier.print(node.name)),
+    signature(node),
+    typeAnnotation(node),
+    bodyOrSemicolon(node)
+  )
+
+const classElement = (node: Ast.ClassElement): Doc.Doc =>
+  Comment.withTrivia(
+    Match.valueTags(node, {
+      PropertyDeclaration: (property) =>
+        decorated(
+          property,
+          Doc.concat(
+            modifiers(property.modifiers),
+            propertyName(property.name),
+            optionalMark(property.isOptional),
+            property.isDefinite ? Doc.text("!") : Doc.empty,
+            typeAnnotation(property),
+            initializer(property),
+            Doc.text(";")
+          )
+        ),
+      MethodDeclaration: (member) =>
+        decorated(member, Doc.concat(method(member), member.body === undefined ? Doc.text(";") : Doc.empty)),
+      GetAccessorDeclaration: (member) =>
+        decorated(member, Doc.concat(method(member), member.body === undefined ? Doc.text(";") : Doc.empty)),
+      SetAccessorDeclaration: (member) =>
+        decorated(member, Doc.concat(method(member), member.body === undefined ? Doc.text(";") : Doc.empty)),
+      ConstructorDeclaration: (constructor) =>
+        Doc.concat(
+          modifiers(constructor.modifiers),
+          Doc.text("constructor"),
+          parameters(constructor.parameters),
+          bodyOrSemicolon(constructor)
+        ),
+      IndexSignature: (index) => Doc.concat(typeElement(index), Doc.text(";")),
+      ClassStaticBlockDeclaration: (staticBlock) => Doc.concat(Doc.text("static "), block(staticBlock.body))
+    }),
+    "trivia" in node ? node : {}
+  )
+
+// Fields sit together, and so do signatures without bodies (overloads and
+// abstract members); anything with a body is set off by blank lines.
+const isCompactMember = (node: Ast.ClassElement): boolean =>
+  Match.valueTags(node, {
+    PropertyDeclaration: () => true,
+    IndexSignature: () => true,
+    MethodDeclaration: (member) => member.body === undefined,
+    GetAccessorDeclaration: (member) => member.body === undefined,
+    SetAccessorDeclaration: (member) => member.body === undefined,
+    ConstructorDeclaration: (member) => member.body === undefined,
+    ClassStaticBlockDeclaration: () => false
+  })
+
+/**
+ * Prints a class body, one member per line.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export const classBody = (members: ReadonlyArray<Ast.ClassElement>): Doc.Doc =>
+  bracedLines(
+    separated(members, classElement, (previous, next) => isCompactMember(previous) && isCompactMember(next)),
+    Arr.isReadonlyArrayEmpty(members)
+  )
+
+const heritage = (keyword: string, types: ReadonlyArray<Ast.TypeReference>): ReadonlyArray<Doc.Doc> =>
+  Arr.match(types, {
+    onEmpty: () => [],
+    onNonEmpty: (nonEmpty) => [Doc.concat(Doc.text(`${keyword} `), Doc.join(Arr.map(nonEmpty, type), Doc.text(", ")))]
+  })
+
+// `extends` and `implements` clauses stay on the declaration's line, or move
+// to their own lines when they don't fit.
+const heritageClauses = (clauses: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  Doc.indent(Doc.concat(...Arr.map(clauses, (clause) => Doc.concat(Doc.line, clause))))
+
+// Once the heritage clauses break, Prettier puts the body's brace on its own
+// line, unless the body is empty.
+const classDeclaration = (node: Ast.ClassDeclaration): Doc.Doc => {
+  const clauses = [
+    ...(node.superclass === undefined
+      ? []
+      : [Doc.concat(Doc.text("extends "), operand(node.superclass, memberLevel, "left"))]),
+    ...heritage("implements", node.implements)
+  ]
+  const braceOnOwnLine = Arr.isReadonlyArrayNonEmpty(clauses) && Arr.isReadonlyArrayNonEmpty(node.members)
+  return decorated(
+    node,
+    Doc.concat(
+      Doc.group(
+        Doc.concat(
+          modifiers(node.modifiers),
+          Doc.text("class"),
+          node.name === undefined ? Doc.empty : Doc.concat(Doc.text(" "), Identifier.print(node.name)),
+          typeParameters(node.typeParameters),
+          heritageClauses(clauses),
+          braceOnOwnLine ? Doc.line : Doc.text(" ")
+        )
+      ),
+      classBody(node.members)
+    )
+  )
+}
+
+const interfaceDeclaration = (node: Ast.InterfaceDeclaration): Doc.Doc =>
+  Doc.concat(
+    Doc.group(
+      Doc.concat(
+        modifiers(node.modifiers),
+        Doc.text("interface "),
+        Identifier.print(node.name),
+        typeParameters(node.typeParameters),
+        heritageClauses(heritage("extends", node.extends))
+      )
+    ),
+    Doc.text(" "),
+    bracedLines(
+      Doc.join(
+        Arr.map(node.members, (member) => Doc.concat(typeElement(member), Doc.text(";"))),
+        Doc.hardline
+      ),
+      Arr.isReadonlyArrayEmpty(node.members)
+    )
+  )
+
+const enumMember = (node: Ast.EnumMember): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      Schema.is(Literal.StringLiteral)(node.name) ? Literal.print(node.name) : Identifier.print(node.name),
+      initializer(node),
+      Doc.text(",")
+    ),
+    node
+  )
+
+const enumDeclaration = (node: Ast.EnumDeclaration): Doc.Doc =>
+  Doc.concat(
+    modifiers(node.modifiers),
+    Doc.text("enum "),
+    Identifier.print(node.name),
+    Doc.text(" "),
+    bracedLines(Doc.join(Arr.map(node.members, enumMember), Doc.hardline), Arr.isReadonlyArrayEmpty(node.members))
+  )
+
+const moduleName = (name: Ast.ModuleDeclaration["name"]): Doc.Doc =>
+  name === "global"
+    ? Doc.text("global")
+    : Schema.is(Literal.StringLiteral)(name)
+      ? Doc.concat(Doc.text("module "), Literal.print(name))
+      : Doc.concat(Doc.text("namespace "), entityName(name))
+
+const moduleDeclaration = (node: Ast.ModuleDeclaration): Doc.Doc =>
+  Doc.concat(
+    modifiers(node.modifiers),
+    moduleName(node.name),
+    node.body === undefined
+      ? Doc.text(";")
+      : Doc.concat(Doc.text(" "), bracedLines(statements(node.body), Arr.isReadonlyArrayEmpty(node.body)))
+  )
+
+// ---------------------------------------------------------------------------
+// Modules
+// ---------------------------------------------------------------------------
+
+const moduleExportName = (node: Ast.ModuleExportName): Doc.Doc =>
+  Schema.is(Literal.StringLiteral)(node) ? Literal.print(node) : Identifier.print(node)
+
+const specifier = (node: Ast.ImportSpecifier | Ast.ExportSpecifier): Doc.Doc =>
+  Doc.concat(
+    node.isTypeOnly ? Doc.text("type ") : Doc.empty,
+    node.propertyName === undefined ? Doc.empty : Doc.concat(moduleExportName(node.propertyName), Doc.text(" as ")),
+    moduleExportName(node.name)
+  )
+
+const fromClause = (node: {
+  readonly moduleSpecifier?: Literal.StringLiteral
+  readonly attributes: ReadonlyArray<Ast.ImportAttribute>
+}): Doc.Doc =>
+  node.moduleSpecifier === undefined
+    ? Doc.empty
+    : Doc.concat(Doc.text(" from "), Literal.print(node.moduleSpecifier), attributes(node.attributes))
+
+const attributes = (nodes: ReadonlyArray<Ast.ImportAttribute>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(nodes)
+    ? Doc.concat(
+        Doc.text(" with "),
+        braced(
+          Arr.map(nodes, (attribute) =>
+            Doc.concat(moduleExportName(attribute.name), Doc.text(": "), Literal.print(attribute.value))
+          ),
+          true
+        )
+      )
+    : Doc.empty
+
+const importClause = (node: Ast.ImportDeclaration): ReadonlyArray<Doc.Doc> => [
+  ...(node.name === undefined ? [] : [Identifier.print(node.name)]),
+  ...(node.namedBindings === undefined
+    ? []
+    : [
+        P.isTagged(node.namedBindings, "NamespaceImport")
+          ? Doc.concat(Doc.text("* as "), Identifier.print(node.namedBindings.name))
+          : braced(Arr.map(node.namedBindings.elements, specifier), true)
+      ])
+]
+
+const importDeclaration = (node: Ast.ImportDeclaration): Doc.Doc =>
+  Arr.match(importClause(node), {
+    onEmpty: () =>
+      Doc.concat(Doc.text("import "), Literal.print(node.moduleSpecifier), attributes(node.attributes), Doc.text(";")),
+    onNonEmpty: (clause) =>
+      Doc.concat(
+        Doc.text(node.isTypeOnly ? "import type " : "import "),
+        Doc.join(clause, Doc.text(", ")),
+        fromClause(node),
+        Doc.text(";")
+      )
+  })
+
+const exportDeclaration = (node: Ast.ExportDeclaration): Doc.Doc =>
+  Doc.concat(
+    Doc.text(node.isTypeOnly ? "export type " : "export "),
+    node.exportClause === undefined
+      ? Doc.text("*")
+      : P.isTagged(node.exportClause, "NamespaceExport")
+        ? Doc.concat(Doc.text("* as "), moduleExportName(node.exportClause.name))
+        : braced(Arr.map(node.exportClause.elements, specifier), true),
+    fromClause(node),
+    Doc.text(";")
+  )
+
+// `export default function () {}.name` would read as a declaration.
+const exportedDefault = (node: Ast.Expression): Doc.Doc => {
+  const first = leftmost(node)
+  return P.isTagged(first, "FunctionExpression") && first !== node
+    ? parenthesized(expression(node))
+    : operand(node, assignmentLevel, "right")
+}
+
+// Imports and re-exports sit together, and so do a function's overloads.
+const isTight = (previous: Ast.Statement, next: Ast.Statement): boolean =>
+  ((P.isTagged(previous, "ImportDeclaration") || P.isTagged(previous, "ImportEqualsDeclaration")) &&
+    (P.isTagged(next, "ImportDeclaration") || P.isTagged(next, "ImportEqualsDeclaration"))) ||
+  (P.isTagged(previous, "ExportDeclaration") &&
+    previous.moduleSpecifier !== undefined &&
+    P.isTagged(next, "ExportDeclaration") &&
+    next.moduleSpecifier !== undefined) ||
+  (P.isTagged(previous, "FunctionDeclaration") &&
+    previous.body === undefined &&
+    P.isTagged(next, "FunctionDeclaration") &&
+    previous.name?.text === next.name?.text)
+
+/**
+ * Prints the statements of a module or namespace body, a blank line
+ * between declarations; imports, re-exports and overloads sit together.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export const statements = (nodes: ReadonlyArray<Ast.Statement>): Doc.Doc => separated(nodes, statement, isTight)
+
+/**
+ * Prints a whole source file: its header comment, a blank line, then its
+ * statements. Print the result with `SourceFile.make` and `SourceFile.print`
+ * (or `Emitter.emit`) from the core package to get the final newline.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export const sourceFile = (node: Ast.SourceFile): Doc.Doc => {
+  const header = Arr.map(node.trivia?.leading ?? [], Comment.print)
+  const content = statements(node.statements)
+  return Arr.match(header, {
+    onEmpty: () => content,
+    onNonEmpty: (comments) =>
+      Arr.isReadonlyArrayEmpty(node.statements)
+        ? Doc.join(comments, Doc.hardline)
+        : Doc.concat(Doc.join(comments, Doc.hardline), blankLine, content)
+  })
+}

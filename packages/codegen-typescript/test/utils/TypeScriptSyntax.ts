@@ -26,7 +26,7 @@ const describe = (diagnostic: ts.Diagnostic): string => {
 }
 
 // Type errors that happen to have grammar-range codes.
-const typeErrors = HashSet.make(
+const typeErrorCodes = HashSet.make(
   // An expression of type 'void' cannot be tested for truthiness.
   1345
 )
@@ -35,7 +35,7 @@ const typeErrors = HashSet.make(
 // them (strict mode names, misplaced modifiers), so its diagnostics are read
 // too and everything else (unresolved names, types) is ignored.
 const isGrammarError = (diagnostic: ts.Diagnostic): boolean =>
-  diagnostic.code >= 1000 && diagnostic.code < 2000 && !HashSet.has(typeErrors, diagnostic.code)
+  diagnostic.code >= 1000 && diagnostic.code < 2000 && !HashSet.has(typeErrorCodes, diagnostic.code)
 
 /**
  * Parses each source, keyed by a file name such as `"literals.ts"` (the
@@ -85,4 +85,45 @@ export const literalValue = (expression: string): Option.Option<LiteralValue> =>
   return statement !== undefined && ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression)
     ? valueOf(statement.expression.right)
     : Option.none()
+}
+
+const checkOptions: ts.CompilerOptions = {
+  strict: true,
+  noEmit: true,
+  types: [],
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  allowImportingTsExtensions: true,
+  verbatimModuleSyntax: true,
+  noUnusedLocals: true,
+  exactOptionalPropertyTypes: true
+}
+
+/**
+ * Type-checks sources (which may import each other by relative path) with
+ * the TypeScript compiler, in strict mode against the standard library, and
+ * returns every error.
+ */
+export const checkErrors = (sources: R.ReadonlyRecord<string, string>): ReadonlyArray<string> => {
+  const host = ts.createCompilerHost(checkOptions)
+  // Absolute paths, so relative imports between the sources resolve.
+  const files = R.fromEntries(
+    Arr.map(R.toEntries(sources), ([name, text]) => {
+      const path = `/virtual/${name}`
+      return [path, ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true)] as const
+    })
+  )
+  const program = ts.createProgram({
+    rootNames: R.keys(files),
+    options: checkOptions,
+    host: {
+      ...host,
+      getSourceFile: (name, languageVersion) =>
+        Option.getOrElse(R.get(files, name), () => host.getSourceFile(name, languageVersion)),
+      fileExists: (name) => R.has(files, name) || host.fileExists(name),
+      directoryExists: (name) => name.startsWith("/virtual") || (host.directoryExists?.(name) ?? false)
+    }
+  })
+  return Arr.map(ts.getPreEmitDiagnostics(program), describe)
 }
