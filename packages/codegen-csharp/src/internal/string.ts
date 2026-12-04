@@ -72,6 +72,9 @@ const longestRun = (value: string, runs: RegExp): number =>
 // sets the indentation removed from every line.
 const trailingWhitespace = /[ \t](?:\n|$)/
 
+/** How many braces open a hole in an interpolated raw string holding `text`. */
+export const rawBraces = (text: string): number => longestRun(text, /\{+|\}+/g) + 1
+
 /**
  * Whether a raw string holding `value` must span lines: one on a single
  * line can't hold a line break, or start or end with a quote, which would

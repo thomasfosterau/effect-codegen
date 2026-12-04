@@ -1,0 +1,145 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Printer.expression > breaks long calls and binary chains 1`] = `
+"builder.Append(
+  (firstValue + secondValue) *
+    thirdValue,
+  "a fairly long string argument"
+)"
+`;
+
+exports[`Printer.expression > parenthesises operator pairs exactly where precedence needs it 1`] = `
+[
+  "7 * 3 * 2",
+  "7 * (5 * 2)",
+  "7 / 3 * 2",
+  "7 * (5 / 2)",
+  "7 % 3 * 2",
+  "7 * (5 % 2)",
+  "(7 + 3) * 2",
+  "7 * (5 + 2)",
+  "-(7 - 3)",
+  "-(-4)",
+  "-(-4)",
+  "~(6 & 3)",
+  "-3 * 2",
+  "8 - -2",
+  "8 - -2",
+]
+`;
+
+exports[`Printer.expression > prints interpolated strings in every form 1`] = `
+[
+  [
+    "$"plain {1} text"",
+    "$"quotes \\" and {{braces}} and \\\\ {2,4}|"",
+    "$"{{{{{3:D3}}}}}"",
+    "$"cond {(true ? 1 : 0)}"",
+    "$"line one\\nline {2}\\n"",
+    "$"\\"{"nested"}\\""",
+    "$"tab\\tnul\\0"",
+  ],
+  [
+    "$@"plain {1} text"",
+    "$@"quotes "" and {{braces}} and \\ {2,4}|"",
+    "$@"{{{{{3:D3}}}}}"",
+    "$@"cond {(true ? 1 : 0)}"",
+    "$@"line one
+line {2}
+"",
+    "$@"""{"nested"}"""",
+    "$"tab\\tnul\\0"",
+  ],
+  [
+    "$"""plain {1} text"""",
+    "$$"""quotes " and {braces} and \\ {{2,4}}|"""",
+    "$$$"""{{{{{3:D3}}}}}"""",
+    "$"""cond {(true ? 1 : 0)}"""",
+    "$"""
+line one
+line {2}
+
+"""",
+    "$"""
+"{"nested"}"
+"""",
+    "$"tab\\tnul\\0"",
+  ],
+]
+`;
+
+exports[`Printer.expression > prints the cases the grammar makes ambiguous, and every expression kind 1`] = `
+[
+  "(A)(-b)",
+  "(int)(-1)",
+  "(A)(&b)",
+  "(int)(a + b)",
+  "((A)b).Length",
+  "F((a < b), c > (x))",
+  "(a < b) > (c)",
+  "(x is int) ? a : b",
+  "a ? b : c ? x : 0",
+  "(a ? b : c) ? x : 0",
+  "a ?? b ?? c",
+  "(a ?? b) ?? c",
+  "a ?? throw new System.Exception()",
+  "a = b = c",
+  "a.Count += 1",
+  "a ??= b",
+  "a?.b!",
+  "a!.b",
+  "a?.b.c",
+  "a?[0]",
+  "(new int[3])[0]",
+  "new int[2, 3][]",
+  "new int[] { 1, 2 }",
+  "new[] { 1 }",
+  "(-5).ToString",
+  "(await GetAsync()).Result",
+  "await a.ReadAsync()",
+  "1..^1",
+  "..(a + 1)",
+  "..",
+  "[1, ..xs, ..(a ?? b)]",
+  "[]",
+  "(n => n * 2).Invoke(3)",
+  "n => n + 1",
+  "(int a, int b) => a + b",
+  "async () =>
+{
+  await Run();
+}",
+  "static int (x) => x",
+  "delegate (int x)
+{
+  return x;
+}",
+  "delegate
+{ }",
+  "new List<int>()",
+  "new Person { Name = "Ada", Age = 36 }",
+  "new Dictionary<string, int> { { "one", 1 }, { "two", 2 } }",
+  "new(1)",
+  "a with { X = 1 }",
+  "typeof(Dictionary<,>)",
+  "sizeof(int)",
+  "nameof(a.b)",
+  "default(int?)",
+  "default",
+  "checked(a * b)",
+  "(1, Name: "x")",
+  "TryParse("1", x, out var value, count: ref c)",
+  "(a ?? b) as string",
+  "a as string ?? """,
+  "(a + b) switch
+{
+  < 0 => "negative",
+  0 when c => "zero",
+  _ => "positive",
+}",
+  "(a switch
+{
+  _ => b,
+}).Length",
+]
+`;
