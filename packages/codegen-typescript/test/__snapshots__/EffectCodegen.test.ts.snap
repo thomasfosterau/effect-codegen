@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`modules > sits beside schemas the module generates 1`] = `
+"import * as Schema from "effect/Schema"
+
+export type User = { readonly "id": string }
+
+export const User = Schema.Struct({ "id": Schema.String })
+
+export const users = Schema.Array(User);
+"
+`;

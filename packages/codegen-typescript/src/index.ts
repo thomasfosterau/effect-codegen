@@ -46,3 +46,11 @@ export * as Printer from "./Printer.ts"
  * @since 0.0.0
  */
 export * as Lowering from "./Lowering.ts"
+
+/**
+ * Interop with Effect's `Codegen` module: syntax trees as its fragments, and
+ * its modules as source files.
+ *
+ * @since 0.0.0
+ */
+export * as EffectCodegen from "./EffectCodegen.ts"

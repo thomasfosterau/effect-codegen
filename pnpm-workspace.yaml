@@ -37,6 +37,9 @@ catalog:
 catalogs:
   peers:
     effect: ^4.0.0
+  # For packages that import `effect/Codegen`, which 4.1.5 added.
+  peers-codegen:
+    effect: ^4.1.5
 
 # Don't keep the `minimumReleaseAgeExclude` entries `vp migrate` adds.
 overrides:

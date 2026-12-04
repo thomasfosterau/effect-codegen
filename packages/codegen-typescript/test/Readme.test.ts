@@ -3,8 +3,10 @@ import { expect, it } from "@effect/vitest"
 import * as SourceFile from "@thomasfosterau/effect-codegen/SourceFile"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
+import * as EffectCodegen from "@thomasfosterau/effect-codegen-typescript/EffectCodegen"
 import * as Identifier from "@thomasfosterau/effect-codegen-typescript/Identifier"
 import * as TypeScriptPrinter from "@thomasfosterau/effect-codegen-typescript/Printer"
+import * as Codegen from "effect/Codegen"
 import * as Result from "effect/Result"
 
 // README: start
@@ -45,5 +47,41 @@ it("runs the README example", () => {
     Result.succeed(
       "/** Says hello. */\nexport function greet(name: string): string {\n  return `Hello, ${name}!`;\n}\n"
     )
+  )
+})
+
+// README: Codegen start
+const SchemaModule = Codegen.importNamespace("effect/Schema", "Schema")
+
+const file = Result.map(Identifier.makeName("String"), (string) => {
+  const module = new Codegen.Module()
+  const name = module.declare("Name")
+  module.define(name, [
+    EffectCodegen.statement(
+      (resolve) =>
+        new Ast.VariableStatement({
+          modifiers: ["export"],
+          declarationList: new Ast.VariableDeclarationList({
+            kind: "const",
+            declarations: [
+              new Ast.VariableDeclaration({
+                name: resolve(name),
+                initializer: new Ast.PropertyAccessExpression({
+                  expression: new Ast.IdentifierReference({ name: resolve(SchemaModule) }),
+                  name: string
+                })
+              })
+            ]
+          })
+        })
+    )
+  ])
+  return EffectCodegen.toSourceFile(module, { path: "name.ts" })
+})
+// README: Codegen end
+
+it("runs the README's Codegen example", () => {
+  expect(Result.map(file, SourceFile.print)).toEqual(
+    Result.succeed('import * as Schema from "effect/Schema"\n\nexport const Name = Schema.String;\n')
   )
 })
