@@ -2,5 +2,5 @@
   "$schema": "http://json.schemastore.org/tsconfig",
   "extends": "./tsconfig.base.json",
   "include": [],
-  "references": [{ "path": "packages/codegen" }]
+  "references": [{ "path": "packages/codegen" }, { "path": "packages/codegen-rust" }]
 }

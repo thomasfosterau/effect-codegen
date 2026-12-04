@@ -6,6 +6,8 @@
     // A tsconfig plugin, which fallow cannot see a use of.
     "@effect/language-service"
   ],
+  // The Rust toolchain, which the Rust package's tests run and CI installs.
+  "ignoreBinaries": ["rustfmt", "rustc"],
   "rules": {
     "unused-files": "error",
     "unused-exports": "error",
@@ -27,12 +29,20 @@
       {
         "name": "codegen",
         "patterns": ["packages/codegen/**"]
+      },
+      {
+        "name": "codegen-rust",
+        "patterns": ["packages/codegen-rust/**"]
       }
     ],
     "rules": [
       {
         "from": "codegen",
         "allow": []
+      },
+      {
+        "from": "codegen-rust",
+        "allow": ["codegen"]
       }
     ]
   },
