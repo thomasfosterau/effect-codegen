@@ -1088,12 +1088,22 @@ export class StmtMacro extends Schema.TaggedClass<StmtMacro, { readonly StmtMacr
 }) {}
 
 /**
+ * An item declared inside a block: a nested `fn`, `struct`, `use` and so on.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class StmtItem extends Schema.TaggedClass<StmtItem, { readonly StmtItem: unique symbol }>()("StmtItem", {
+  item: Schema.suspend((): Schema.Schema<Item> => Item)
+}) {}
+
+/**
  * Any statement.
  *
  * @since 0.0.0
  * @category statements
  */
-export const Stmt = Schema.Union([Local, StmtExpr, StmtMacro])
+export const Stmt = Schema.Union([Local, StmtExpr, StmtMacro, StmtItem])
 
 /**
  * @since 0.0.0
@@ -1673,3 +1683,707 @@ export const Expr: Schema.Schema<Expr> = Schema.Union([
   ExprUnsafe,
   ExprWhile
 ])
+
+// ---------------------------------------------------------------------------
+// Attributes and visibility
+// ---------------------------------------------------------------------------
+
+/**
+ * An attribute's content that is just a path: `test` in `#[test]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class MetaPath extends Schema.TaggedClass<MetaPath, { readonly MetaPath: unique symbol }>()("MetaPath", {
+  path: Path
+}) {}
+
+/**
+ * An attribute's content with arguments: `derive(Debug, Clone)`,
+ * `unsafe(no_mangle)`. The tokens pass through unchecked, like a macro's.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class MetaList extends Schema.TaggedClass<MetaList, { readonly MetaList: unique symbol }>()("MetaList", {
+  path: Path,
+  tokens: Schema.String
+}) {}
+
+/**
+ * An attribute's content with a value: `path = "x"` in `#[path = "x"]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class MetaNameValue extends Schema.TaggedClass<MetaNameValue, { readonly MetaNameValue: unique symbol }>()(
+  "MetaNameValue",
+  {
+    path: Path,
+    value: suspendExpr
+  }
+) {}
+
+/**
+ * An attribute's content.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export const Meta = Schema.Union([MetaPath, MetaList, MetaNameValue])
+
+/**
+ * @since 0.0.0
+ * @category attributes
+ */
+export type Meta = typeof Meta.Type
+
+/**
+ * An attribute: `#[derive(Debug)]`, or `#![allow(dead_code)]` when `inner`,
+ * applying to the enclosing module or file. `unsafety` wraps the content as
+ * Rust 2024 requires for attributes such as `#[unsafe(no_mangle)]`.
+ * Documentation goes in a node's trivia as a `DocComment` rather than as
+ * `#[doc]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class Attribute extends Schema.TaggedClass<Attribute, { readonly Attribute: unique symbol }>()("Attribute", {
+  inner: Schema.optionalKey(Schema.Boolean),
+  unsafety: Schema.optionalKey(Schema.Boolean),
+  meta: Meta
+}) {}
+
+/**
+ * Visible within a module given by path: `pub(in crate::model)`.
+ *
+ * @since 0.0.0
+ * @category visibility
+ */
+export class VisRestricted extends Schema.TaggedClass<VisRestricted, { readonly VisRestricted: unique symbol }>()(
+  "VisRestricted",
+  {
+    path: Path
+  }
+) {}
+
+/**
+ * A visibility: `pub`, `pub(crate)`, `pub(super)`, `pub(self)` or
+ * `pub(in path)`. Leave it out for private.
+ *
+ * @since 0.0.0
+ * @category visibility
+ */
+export const Visibility = Schema.Union([
+  Schema.Literals(["pub", "pub(crate)", "pub(super)", "pub(self)"]),
+  VisRestricted
+])
+
+/**
+ * @since 0.0.0
+ * @category visibility
+ */
+export type Visibility = typeof Visibility.Type
+
+const attrs = Schema.optionalKey(Schema.Array(Attribute))
+const vis = Schema.optionalKey(Visibility)
+const generics = Schema.optionalKey(Generics)
+const flag = Schema.optionalKey(Schema.Boolean)
+
+// ---------------------------------------------------------------------------
+// Functions
+// ---------------------------------------------------------------------------
+
+/**
+ * `self` by value: `self`, `mut self`, or with an explicit type,
+ * `self: Box<Self>`.
+ *
+ * @since 0.0.0
+ * @category functions
+ */
+export class Receiver extends Schema.TaggedClass<Receiver, { readonly Receiver: unique symbol }>()("Receiver", {
+  mutable: flag,
+  ty: Schema.optionalKey(Type)
+}) {}
+
+/**
+ * `self` by reference: `&self`, `&mut self`, `&'a self`.
+ *
+ * @since 0.0.0
+ * @category functions
+ */
+export class RefReceiver extends Schema.TaggedClass<RefReceiver, { readonly RefReceiver: unique symbol }>()(
+  "RefReceiver",
+  {
+    lifetime: Schema.optionalKey(Lifetime),
+    mutable: flag
+  }
+) {}
+
+/**
+ * A typed function parameter: `x: u8`, `(a, b): (u8, u8)`.
+ *
+ * @since 0.0.0
+ * @category functions
+ */
+export class PatType extends Schema.TaggedClass<PatType, { readonly PatType: unique symbol }>()("PatType", {
+  attrs,
+  pat: suspendPat,
+  ty: Type
+}) {}
+
+/**
+ * A function parameter.
+ *
+ * @since 0.0.0
+ * @category functions
+ */
+export const FnArg = Schema.Union([Receiver, RefReceiver, PatType])
+
+/**
+ * @since 0.0.0
+ * @category functions
+ */
+export type FnArg = typeof FnArg.Type
+
+/**
+ * A function signature: `const async unsafe extern "C" fn name<T>(args) -> R where …`.
+ *
+ * @since 0.0.0
+ * @category functions
+ */
+export class Signature extends Schema.TaggedClass<Signature, { readonly Signature: unique symbol }>()("Signature", {
+  constness: flag,
+  asyncness: flag,
+  unsafety: flag,
+  abi: Schema.optionalKey(LitStr),
+  ident: Ident,
+  generics,
+  inputs: Schema.Array(FnArg),
+  output: Schema.optionalKey(Type)
+}) {}
+
+// ---------------------------------------------------------------------------
+// Structs and enums
+// ---------------------------------------------------------------------------
+
+/**
+ * A named field: `pub name: String`.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export class Field extends Schema.TaggedClass<Field, { readonly Field: unique symbol }>()("Field", {
+  attrs,
+  vis,
+  ident: Ident,
+  ty: Type,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A tuple struct's or variant's field: `pub u8`.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export class TupleField extends Schema.TaggedClass<TupleField, { readonly TupleField: unique symbol }>()("TupleField", {
+  attrs,
+  vis,
+  ty: Type
+}) {}
+
+/**
+ * `{ a: A, b: B }`.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export class FieldsNamed extends Schema.TaggedClass<FieldsNamed, { readonly FieldsNamed: unique symbol }>()(
+  "FieldsNamed",
+  {
+    named: Schema.Array(Field)
+  }
+) {}
+
+/**
+ * `(A, B)`.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export class FieldsUnnamed extends Schema.TaggedClass<FieldsUnnamed, { readonly FieldsUnnamed: unique symbol }>()(
+  "FieldsUnnamed",
+  {
+    unnamed: Schema.Array(TupleField)
+  }
+) {}
+
+/**
+ * No fields: a unit struct or variant.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export class FieldsUnit extends Schema.TaggedClass<FieldsUnit, { readonly FieldsUnit: unique symbol }>()(
+  "FieldsUnit",
+  {}
+) {}
+
+/**
+ * A struct's or variant's fields.
+ *
+ * @since 0.0.0
+ * @category structs
+ */
+export const Fields = Schema.Union([FieldsNamed, FieldsUnnamed, FieldsUnit])
+
+/**
+ * @since 0.0.0
+ * @category structs
+ */
+export type Fields = typeof Fields.Type
+
+/**
+ * An enum variant: `A`, `B(u8)`, `C { x: u8 }`, `D = 4`.
+ *
+ * @since 0.0.0
+ * @category enums
+ */
+export class Variant extends Schema.TaggedClass<Variant, { readonly Variant: unique symbol }>()("Variant", {
+  attrs,
+  ident: Ident,
+  fields: Fields,
+  discriminant: Schema.optionalKey(suspendExpr),
+  ...Trivia.fields
+}) {}
+
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
+
+const suspendItem = Schema.suspend((): Schema.Schema<Item> => Item)
+
+/**
+ * `const NAME: Type = expr;`, or `const _: () = …;` for an unnamed constant.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemConst extends Schema.TaggedClass<ItemConst, { readonly ItemConst: unique symbol }>()("ItemConst", {
+  attrs,
+  vis,
+  ident: Schema.Union([Ident, Schema.Literal("_")]),
+  ty: Type,
+  expr: suspendExpr,
+  ...Trivia.fields
+}) {}
+
+/**
+ * An enum.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemEnum extends Schema.TaggedClass<ItemEnum, { readonly ItemEnum: unique symbol }>()("ItemEnum", {
+  attrs,
+  vis,
+  ident: Ident,
+  generics,
+  variants: Schema.Array(Variant),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A function.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemFn extends Schema.TaggedClass<ItemFn, { readonly ItemFn: unique symbol }>()("ItemFn", {
+  attrs,
+  vis,
+  sig: Signature,
+  block: Block,
+  ...Trivia.fields
+}) {}
+
+/**
+ * The trait an `impl` implements: `Display`, or `!Send` when `negative`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ImplTrait extends Schema.TaggedClass<ImplTrait, { readonly ImplTrait: unique symbol }>()("ImplTrait", {
+  negative: flag,
+  path: Path
+}) {}
+
+/**
+ * An associated constant in an `impl`.
+ *
+ * @since 0.0.0
+ * @category impls
+ */
+export class ImplItemConst extends Schema.TaggedClass<ImplItemConst, { readonly ImplItemConst: unique symbol }>()(
+  "ImplItemConst",
+  {
+    attrs,
+    vis,
+    ident: Ident,
+    ty: Type,
+    expr: suspendExpr,
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * A method or associated function in an `impl`.
+ *
+ * @since 0.0.0
+ * @category impls
+ */
+export class ImplItemFn extends Schema.TaggedClass<ImplItemFn, { readonly ImplItemFn: unique symbol }>()("ImplItemFn", {
+  attrs,
+  vis,
+  sig: Signature,
+  block: Block,
+  ...Trivia.fields
+}) {}
+
+/**
+ * An associated type in an `impl`: `type Item = u8;`.
+ *
+ * @since 0.0.0
+ * @category impls
+ */
+export class ImplItemType extends Schema.TaggedClass<ImplItemType, { readonly ImplItemType: unique symbol }>()(
+  "ImplItemType",
+  {
+    attrs,
+    vis,
+    ident: Ident,
+    generics,
+    ty: Type,
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * A macro invocation in an `impl`, trait or module: `my_macro!(…);`, or
+ * `macro_rules! name { … }` with an `ident`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemMacro extends Schema.TaggedClass<ItemMacro, { readonly ItemMacro: unique symbol }>()("ItemMacro", {
+  attrs,
+  ident: Schema.optionalKey(Ident),
+  mac: Macro,
+  ...Trivia.fields
+}) {}
+
+/**
+ * An item in an `impl` block.
+ *
+ * @since 0.0.0
+ * @category impls
+ */
+export const ImplItem = Schema.Union([ImplItemConst, ImplItemFn, ImplItemType, ItemMacro])
+
+/**
+ * @since 0.0.0
+ * @category impls
+ */
+export type ImplItem = typeof ImplItem.Type
+
+/**
+ * An `impl` block: inherent (`impl<T> Stack<T>`) or of a trait
+ * (`unsafe impl Send for Handle`).
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemImpl extends Schema.TaggedClass<ItemImpl, { readonly ItemImpl: unique symbol }>()("ItemImpl", {
+  attrs,
+  unsafety: flag,
+  generics,
+  trait: Schema.optionalKey(ImplTrait),
+  selfTy: Type,
+  items: Schema.Array(ImplItem),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A module: `mod name;` when `content` is absent, otherwise `mod name { … }`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemMod extends Schema.TaggedClass<ItemMod, { readonly ItemMod: unique symbol }>()("ItemMod", {
+  attrs,
+  vis,
+  ident: Ident,
+  content: Schema.optionalKey(Schema.Array(suspendItem)),
+  ...Trivia.fields
+}) {}
+
+/**
+ * `static NAME: Type = expr;` or `static mut`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemStatic extends Schema.TaggedClass<ItemStatic, { readonly ItemStatic: unique symbol }>()("ItemStatic", {
+  attrs,
+  vis,
+  mutable: flag,
+  ident: Ident,
+  ty: Type,
+  expr: suspendExpr,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A struct: named (`struct P { x: u8 }`), tuple (`struct P(u8);`) or unit
+ * (`struct P;`).
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemStruct extends Schema.TaggedClass<ItemStruct, { readonly ItemStruct: unique symbol }>()("ItemStruct", {
+  attrs,
+  vis,
+  ident: Ident,
+  generics,
+  fields: Fields,
+  ...Trivia.fields
+}) {}
+
+/**
+ * An associated constant in a trait, with an optional default.
+ *
+ * @since 0.0.0
+ * @category traits
+ */
+export class TraitItemConst extends Schema.TaggedClass<TraitItemConst, { readonly TraitItemConst: unique symbol }>()(
+  "TraitItemConst",
+  {
+    attrs,
+    ident: Ident,
+    ty: Type,
+    default: Schema.optionalKey(suspendExpr),
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * A method in a trait: a signature, with a default body when given.
+ *
+ * @since 0.0.0
+ * @category traits
+ */
+export class TraitItemFn extends Schema.TaggedClass<TraitItemFn, { readonly TraitItemFn: unique symbol }>()(
+  "TraitItemFn",
+  {
+    attrs,
+    sig: Signature,
+    default: Schema.optionalKey(Block),
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * An associated type in a trait: `type Item: Clone = u8;`.
+ *
+ * @since 0.0.0
+ * @category traits
+ */
+export class TraitItemType extends Schema.TaggedClass<TraitItemType, { readonly TraitItemType: unique symbol }>()(
+  "TraitItemType",
+  {
+    attrs,
+    ident: Ident,
+    generics,
+    bounds: Schema.Array(TypeParamBound),
+    default: Schema.optionalKey(Type),
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * An item in a trait.
+ *
+ * @since 0.0.0
+ * @category traits
+ */
+export const TraitItem = Schema.Union([TraitItemConst, TraitItemFn, TraitItemType, ItemMacro])
+
+/**
+ * @since 0.0.0
+ * @category traits
+ */
+export type TraitItem = typeof TraitItem.Type
+
+/**
+ * A trait: `pub unsafe trait Name<T>: Super + 'static { … }`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemTrait extends Schema.TaggedClass<ItemTrait, { readonly ItemTrait: unique symbol }>()("ItemTrait", {
+  attrs,
+  vis,
+  unsafety: flag,
+  ident: Ident,
+  generics,
+  supertraits: Schema.Array(TypeParamBound),
+  items: Schema.Array(TraitItem),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A type alias: `type Result<T> = std::result::Result<T, Error>;`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemType extends Schema.TaggedClass<ItemType, { readonly ItemType: unique symbol }>()("ItemType", {
+  attrs,
+  vis,
+  ident: Ident,
+  generics,
+  ty: Type,
+  ...Trivia.fields
+}) {}
+
+const UseIdent = Schema.Union([Ident, PathKeyword])
+const suspendUseTree = Schema.suspend((): Schema.Schema<UseTree> => UseTree)
+
+/**
+ * `name::rest` in a `use` tree.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export class UsePath extends Schema.TaggedClass<UsePath, { readonly UsePath: unique symbol }>()("UsePath", {
+  ident: UseIdent,
+  tree: suspendUseTree
+}) {}
+
+/**
+ * The name a `use` tree ends in: `HashMap`, or `self` inside a group.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export class UseName extends Schema.TaggedClass<UseName, { readonly UseName: unique symbol }>()("UseName", {
+  ident: UseIdent
+}) {}
+
+/**
+ * `name as rename`, or `name as _` to import a trait's methods only.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export class UseRename extends Schema.TaggedClass<UseRename, { readonly UseRename: unique symbol }>()("UseRename", {
+  ident: UseIdent,
+  rename: Schema.Union([Ident, Schema.Literal("_")])
+}) {}
+
+/**
+ * `*`.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export class UseGlob extends Schema.TaggedClass<UseGlob, { readonly UseGlob: unique symbol }>()("UseGlob", {}) {}
+
+/**
+ * `{a, b::c}`.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export class UseGroup extends Schema.TaggedClass<UseGroup, { readonly UseGroup: unique symbol }>()("UseGroup", {
+  items: Schema.Array(suspendUseTree)
+}) {}
+
+/**
+ * A `use` tree.
+ *
+ * @since 0.0.0
+ * @category use
+ */
+export type UseTree = UsePath | UseName | UseRename | UseGlob | UseGroup
+
+/**
+ * @since 0.0.0
+ * @category use
+ */
+export const UseTree: Schema.Schema<UseTree> = Schema.Union([UsePath, UseName, UseRename, UseGlob, UseGroup])
+
+/**
+ * A `use` declaration: `use std::{fmt, io};`, `pub use crate::model::*;`.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export class ItemUse extends Schema.TaggedClass<ItemUse, { readonly ItemUse: unique symbol }>()("ItemUse", {
+  attrs,
+  vis,
+  leadingColon: flag,
+  tree: UseTree,
+  ...Trivia.fields
+}) {}
+
+/**
+ * Any item.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export type Item =
+  | ItemConst
+  | ItemEnum
+  | ItemFn
+  | ItemImpl
+  | ItemMacro
+  | ItemMod
+  | ItemStatic
+  | ItemStruct
+  | ItemTrait
+  | ItemType
+  | ItemUse
+
+/**
+ * @since 0.0.0
+ * @category items
+ */
+export const Item: Schema.Schema<Item> = Schema.Union([
+  ItemConst,
+  ItemEnum,
+  ItemFn,
+  ItemImpl,
+  ItemMacro,
+  ItemMod,
+  ItemStatic,
+  ItemStruct,
+  ItemTrait,
+  ItemType,
+  ItemUse
+])
+
+/**
+ * A whole source file: inner documentation (`//!`), inner attributes
+ * (`#![…]`) and items.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export class File extends Schema.TaggedClass<File, { readonly File: unique symbol }>()("File", {
+  docs: Schema.optionalKey(Schema.String),
+  attrs,
+  items: Schema.Array(suspendItem)
+}) {}
