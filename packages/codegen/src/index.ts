@@ -18,3 +18,10 @@ export const packageName = "@thomasfosterau/effect-codegen"
  * @since 0.0.0
  */
 export * as Doc from "./Doc.ts"
+
+/**
+ * Lays documents out and prints them as strings.
+ *
+ * @since 0.0.0
+ */
+export * as Printer from "./Printer.ts"

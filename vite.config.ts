@@ -55,6 +55,22 @@ export default defineConfig({
         rules: {
           "eslint/no-console": "off"
         }
+      },
+      {
+        // The Doc layout engine runs over an explicit, mutable work stack so
+        // document depth never reaches the call stack, and its per-node
+        // dispatch indexes a handler table by `_tag`.
+        files: ["packages/codegen/src/internal/layout.ts"],
+        rules: {
+          "effect/imperative-loops": "off",
+          "effect/prefer-arr-match": "off",
+          "effect/prefer-option-over-null": "off",
+          "effect/avoid-native-object-helpers": "off",
+          "effect/casting-awareness": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+          // `remaining` changes inside the handlers the loop calls.
+          "eslint/no-unmodified-loop-condition": "off"
+        }
       }
     ],
     // tsrs types a file with its nearest tsconfig.json, so each package's
