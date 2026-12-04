@@ -35,7 +35,9 @@
       "@thomasfosterau/effect-codegen-wgsl": ["./packages/codegen-wgsl/src/index.ts"],
       "@thomasfosterau/effect-codegen-wgsl/*": ["./packages/codegen-wgsl/src/*.ts"],
       "@thomasfosterau/effect-codegen-wasm": ["./packages/codegen-wasm/src/index.ts"],
-      "@thomasfosterau/effect-codegen-wasm/*": ["./packages/codegen-wasm/src/*.ts"]
+      "@thomasfosterau/effect-codegen-wasm/*": ["./packages/codegen-wasm/src/*.ts"],
+      "@thomasfosterau/effect-codegen-typescript": ["./packages/codegen-typescript/src/index.ts"],
+      "@thomasfosterau/effect-codegen-typescript/*": ["./packages/codegen-typescript/src/*.ts"]
     },
     "plugins": [
       {
