@@ -50,6 +50,158 @@ export const expr = (node: Ast.Expr): Doc.Doc =>
       printString(lit, (segment) => Doc.join(Arr.map(segment.expressions, labeled), Doc.text(", ")))
   })
 
+// Types -----------------------------------------------------------------------
+
+// A comma-separated list between brackets: on one line when it fits,
+// otherwise one item per line.
+const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string): Doc.Doc =>
+  Doc.enclose(Doc.join(items, Doc.concat(Doc.text(","), Doc.line)), Doc.text(open), Doc.text(close))
+
+const genericArguments = (node: { readonly genericArguments?: ReadonlyArray<Ast.Type> }): Doc.Doc =>
+  node.genericArguments === undefined ? Doc.empty : list("<", Arr.map(node.genericArguments, type), ">")
+
+// `Type` and `Protocol` after a dot would read as a metatype.
+const memberName = (name: Ast.MemberType["name"]): string =>
+  name.text === "Type" || name.text === "Protocol" ? `\`${name.text}\`` : name.text
+
+// Types that bind loosely and need parentheses before a postfix `?`, `!` or
+// `.Type`: `(() -> Void)?`, `(any P).Type`, `(A & B)?`.
+const isLoose = (node: Ast.Type): boolean =>
+  P.isTagged(node, "FunctionType") ||
+  P.isTagged(node, "SomeOrAnyType") ||
+  P.isTagged(node, "CompositionType") ||
+  P.isTagged(node, "AttributedType") ||
+  P.isTagged(node, "PackExpansionType") ||
+  P.isTagged(node, "PackElementType")
+
+const postfixBase = (node: Ast.Type): Doc.Doc =>
+  isLoose(node) ? Doc.concat(Doc.text("("), type(node), Doc.text(")")) : type(node)
+
+const tupleTypeElement = (node: Ast.TupleTypeElement): Doc.Doc => {
+  const names = Arr.filter([node.firstName, node.secondName], P.isNotUndefined)
+  const label = Arr.match(names, {
+    onEmpty: () => "",
+    onNonEmpty: (all) => `${Arr.map(all, (n) => (P.isString(n) ? n : n.text)).join(" ")}: `
+  })
+  return Doc.concat(Doc.text(label), type(node.type), Doc.text(node.ellipsis === true ? "..." : ""))
+}
+
+/**
+ * Prints `async` and `throws`, each with a leading space.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const effectSpecifiers = (node: Ast.EffectSpecifiers): Doc.Doc => {
+  const thrown = node.throws
+  return Doc.concat(
+    Doc.text(node.async === true ? " async" : ""),
+    thrown === undefined || thrown === false
+      ? Doc.empty
+      : thrown === true
+        ? Doc.text(" throws")
+        : Doc.concat(Doc.text(" throws("), type(thrown), Doc.text(")"))
+  )
+}
+
+/**
+ * Prints an attribute: `@name` and its arguments, if any.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const attribute = (node: Ast.Attribute): Doc.Doc =>
+  Doc.concat(
+    Doc.text("@"),
+    type(node.attributeName),
+    node.arguments === undefined ? Doc.empty : list("(", Arr.map(node.arguments, labeled), ")")
+  )
+
+/**
+ * Prints a type.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const type = (node: Ast.Type): Doc.Doc =>
+  Match.valueTags(node, {
+    IdentifierType: (t) => Doc.concat(Doc.text(P.isString(t.name) ? t.name : t.name.text), genericArguments(t)),
+    MemberType: (t) => Doc.concat(type(t.baseType), Doc.text(`.${memberName(t.name)}`), genericArguments(t)),
+    OptionalType: (t) => Doc.concat(postfixBase(t.wrappedType), Doc.text("?")),
+    ImplicitlyUnwrappedOptionalType: (t) => Doc.concat(postfixBase(t.wrappedType), Doc.text("!")),
+    ArrayType: (t) => Doc.concat(Doc.text("["), type(t.element), Doc.text("]")),
+    DictionaryType: (t) => Doc.concat(Doc.text("["), type(t.key), Doc.text(": "), type(t.value), Doc.text("]")),
+    TupleType: (t) => list("(", Arr.map(t.elements, tupleTypeElement), ")"),
+    FunctionType: (t) =>
+      Doc.group(
+        Doc.concat(
+          list("(", Arr.map(t.parameters, tupleTypeElement), ")"),
+          t.effectSpecifiers === undefined ? Doc.empty : effectSpecifiers(t.effectSpecifiers),
+          Doc.text(" -> "),
+          type(t.returnType)
+        )
+      ),
+    CompositionType: (t) => Doc.join(Arr.map(t.elements, type), Doc.text(" & ")),
+    SomeOrAnyType: (t) => Doc.concat(Doc.text(`${t.specifier} `), type(t.constraint)),
+    MetatypeType: (t) => Doc.concat(postfixBase(t.baseType), Doc.text(`.${t.metatypeSpecifier}`)),
+    AttributedType: (t) =>
+      Doc.concat(
+        ...Arr.map(t.specifiers ?? [], (specifier) => Doc.text(`${specifier} `)),
+        ...Arr.map(t.attributes ?? [], (attr) => Doc.concat(attribute(attr), Doc.text(" "))),
+        type(t.baseType)
+      ),
+    PackExpansionType: (t) => Doc.concat(Doc.text("repeat "), type(t.repetitionPattern)),
+    PackElementType: (t) => Doc.concat(Doc.text("each "), type(t.pack))
+  })
+
+/**
+ * Prints `<T, U: Hashable>`.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const genericParameterClause = (node: Ast.GenericParameterClause): Doc.Doc =>
+  list(
+    "<",
+    Arr.map(node.parameters, (param) =>
+      Doc.concat(
+        Doc.text(`${param.each === true ? "each " : ""}${param.name.text}`),
+        param.inheritedType === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(param.inheritedType))
+      )
+    ),
+    ">"
+  )
+
+/**
+ * Prints `where T: Equatable, T.Element == Int`, with a leading space so it
+ * can follow a declaration's signature. Breaks before `where` and between
+ * requirements when it doesn't fit.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const genericWhereClause = (node: Ast.GenericWhereClause): Doc.Doc =>
+  Doc.group(
+    Doc.indent(
+      Doc.concat(
+        Doc.line,
+        Doc.text("where "),
+        Doc.align(
+          Doc.join(
+            Arr.map(node.requirements, (req) =>
+              Doc.concat(
+                type(req.leftType),
+                Doc.text(P.isTagged(req, "SameTypeRequirement") ? " == " : ": "),
+                type(req.rightType)
+              )
+            ),
+            Doc.concat(Doc.text(","), Doc.line)
+          )
+        )
+      )
+    )
+  )
+
 // Whether a block comment's text can sit between `/*` and `*/`: Swift nests
 // block comments, so every `/*` in it needs a matching `*/` after it.
 const isBalanced = (text: string): boolean => {
