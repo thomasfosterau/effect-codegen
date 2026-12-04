@@ -95,10 +95,14 @@ describe("Comment.withTrivia", () => {
 })
 
 layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
-  syntax.effect("prints comments Kotlin parses", (ctx) => {
-    const source = Arr.map(comments, (comment, i) =>
-      Printer.print(Comment.withTrivia(Doc.text(`val v${i} = 0`), { trivia: trivia([comment], [comment]) }))
-    ).join("\n")
-    return KotlinSyntax.check(ctx, { "comments.kt": `${source}\n` })
-  })
+  syntax.effect(
+    "prints comments Kotlin parses",
+    (ctx) => {
+      const source = Arr.map(comments, (comment, i) =>
+        Printer.print(Comment.withTrivia(Doc.text(`val v${i} = 0`), { trivia: trivia([comment], [comment]) }))
+      ).join("\n")
+      return KotlinSyntax.check(ctx, { "comments.kt": `${source}\n` })
+    },
+    KotlinSyntax.timeout
+  )
 })

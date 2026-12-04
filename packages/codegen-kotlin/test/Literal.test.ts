@@ -189,21 +189,25 @@ describe("other literals", () => {
 })
 
 layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
-  syntax.effect("parses every literal the printer writes", (ctx) => {
-    const literals: ReadonlyArray<Literal.Literal> = [
-      ...Arr.flatMap(edgeCases, (value) => [Literal.string(value), Literal.string(value, { raw: true })]),
-      ...Arr.map(["a", "'", '"', "$", "\\", "\n", "\u0000", "\uFFFF"], Literal.char),
-      Literal.integer(-(2n ** 63n - 1n), { suffix: "L" }),
-      Literal.integer(0xffn, { radix: "hexadecimal", suffix: "u" }),
-      Literal.integer(2n ** 64n - 1n, { radix: "binary", suffix: "uL" }),
-      Literal.float(1e21),
-      Literal.float(5e-7),
-      Literal.float(-0),
-      Literal.float(1e21, { type: "Float" }),
-      Literal.boolean(true),
-      Literal.nullConstant
-    ]
-    const source = Arr.map(literals, (literal, i) => `val v${i} = ${print(literal)}`).join("\n")
-    return KotlinSyntax.check(ctx, { "literals.kt": source })
-  })
+  syntax.effect(
+    "parses every literal the printer writes",
+    (ctx) => {
+      const literals: ReadonlyArray<Literal.Literal> = [
+        ...Arr.flatMap(edgeCases, (value) => [Literal.string(value), Literal.string(value, { raw: true })]),
+        ...Arr.map(["a", "'", '"', "$", "\\", "\n", "\u0000", "\uFFFF"], Literal.char),
+        Literal.integer(-(2n ** 63n - 1n), { suffix: "L" }),
+        Literal.integer(0xffn, { radix: "hexadecimal", suffix: "u" }),
+        Literal.integer(2n ** 64n - 1n, { radix: "binary", suffix: "uL" }),
+        Literal.float(1e21),
+        Literal.float(5e-7),
+        Literal.float(-0),
+        Literal.float(1e21, { type: "Float" }),
+        Literal.boolean(true),
+        Literal.nullConstant
+      ]
+      const source = Arr.map(literals, (literal, i) => `val v${i} = ${print(literal)}`).join("\n")
+      return KotlinSyntax.check(ctx, { "literals.kt": source })
+    },
+    KotlinSyntax.timeout
+  )
 })

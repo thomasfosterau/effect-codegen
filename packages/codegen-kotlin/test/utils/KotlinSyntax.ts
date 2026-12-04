@@ -85,3 +85,9 @@ export const check = (ctx: TestContext, sources: Record<string, string>) =>
       ? Effect.fail(new KtfmtError({ message: "KTFMT_JAR is not set: CI must install ktfmt so the syntax check runs" }))
       : Effect.sync(() => ctx.skip("KTFMT_JAR is not set"))
   })
+
+/**
+ * A timeout for tests that run {@link check}: each starts a JVM, and several
+ * start at once when the suites run concurrently.
+ */
+export const timeout = 60_000

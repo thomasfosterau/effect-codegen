@@ -83,8 +83,12 @@ describe("Identifier.make", () => {
 })
 
 layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
-  syntax.effect("prints names Kotlin parses", (ctx) => {
-    const source = Arr.map(accepted, (name, i) => `val ${text(name)} = ${i}`).join("\n")
-    return KotlinSyntax.check(ctx, { "identifiers.kt": source })
-  })
+  syntax.effect(
+    "prints names Kotlin parses",
+    (ctx) => {
+      const source = Arr.map(accepted, (name, i) => `val ${text(name)} = ${i}`).join("\n")
+      return KotlinSyntax.check(ctx, { "identifiers.kt": source })
+    },
+    KotlinSyntax.timeout
+  )
 })
