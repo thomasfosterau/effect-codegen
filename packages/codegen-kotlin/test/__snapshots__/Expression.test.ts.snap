@@ -1,0 +1,264 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`expressions > breaks long expressions after operators and before calls in a chain 1`] = `
+[
+  "zeroth +
+  firstValue +
+  secondValue +
+  thirdValue +
+  fourthValue +
+  fifthValue",
+  "items
+  .filter { isVisible }
+  .map { label }
+  .joinToString(", ")",
+  "Column(modifier = Modifier.padding(16.dp)) {
+  Text("Hello")
+  Button(onClick = { increment() }) { Text("Add one") }
+}",
+]
+`;
+
+exports[`expressions > parenthesises each pair of operator levels 1`] = `
+[
+  "a * b * c",
+  "a * (b * c)",
+  "(a + b) * c",
+  "a * (b + c)",
+  "(a..b) * c",
+  "a * (b..c)",
+  "(a shl b) * c",
+  "a * (b shl c)",
+  "(a ?: b) * c",
+  "a * (b ?: c)",
+  "(a in b) * c",
+  "a * (b in c)",
+  "(a < b) * c",
+  "a * (b < c)",
+  "(a == b) * c",
+  "a * (b == c)",
+  "(a && b) * c",
+  "a * (b && c)",
+  "(a || b) * c",
+  "a * (b || c)",
+  "a * b + c",
+  "a + b * c",
+  "a + b + c",
+  "a + (b + c)",
+  "(a..b) + c",
+  "a + (b..c)",
+  "(a shl b) + c",
+  "a + (b shl c)",
+  "(a ?: b) + c",
+  "a + (b ?: c)",
+  "(a in b) + c",
+  "a + (b in c)",
+  "(a < b) + c",
+  "a + (b < c)",
+  "(a == b) + c",
+  "a + (b == c)",
+  "(a && b) + c",
+  "a + (b && c)",
+  "(a || b) + c",
+  "a + (b || c)",
+  "a * b..c",
+  "a..b * c",
+  "a + b..c",
+  "a..b + c",
+  "a..b..c",
+  "a..(b..c)",
+  "(a shl b)..c",
+  "a..(b shl c)",
+  "(a ?: b)..c",
+  "a..(b ?: c)",
+  "(a in b)..c",
+  "a..(b in c)",
+  "(a < b)..c",
+  "a..(b < c)",
+  "(a == b)..c",
+  "a..(b == c)",
+  "(a && b)..c",
+  "a..(b && c)",
+  "(a || b)..c",
+  "a..(b || c)",
+  "a * b shl c",
+  "a shl b * c",
+  "a + b shl c",
+  "a shl b + c",
+  "a..b shl c",
+  "a shl b..c",
+  "a shl b shl c",
+  "a shl (b shl c)",
+  "(a ?: b) shl c",
+  "a shl (b ?: c)",
+  "(a in b) shl c",
+  "a shl (b in c)",
+  "(a < b) shl c",
+  "a shl (b < c)",
+  "(a == b) shl c",
+  "a shl (b == c)",
+  "(a && b) shl c",
+  "a shl (b && c)",
+  "(a || b) shl c",
+  "a shl (b || c)",
+  "a * b ?: c",
+  "a ?: b * c",
+  "a + b ?: c",
+  "a ?: b + c",
+  "a..b ?: c",
+  "a ?: b..c",
+  "a shl b ?: c",
+  "a ?: b shl c",
+  "a ?: b ?: c",
+  "a ?: (b ?: c)",
+  "(a in b) ?: c",
+  "a ?: (b in c)",
+  "(a < b) ?: c",
+  "a ?: (b < c)",
+  "(a == b) ?: c",
+  "a ?: (b == c)",
+  "(a && b) ?: c",
+  "a ?: (b && c)",
+  "(a || b) ?: c",
+  "a ?: (b || c)",
+  "a * b in c",
+  "a in b * c",
+  "a + b in c",
+  "a in b + c",
+  "a..b in c",
+  "a in b..c",
+  "a shl b in c",
+  "a in b shl c",
+  "a ?: b in c",
+  "a in b ?: c",
+  "a in b in c",
+  "a in (b in c)",
+  "(a < b) in c",
+  "a in (b < c)",
+  "(a == b) in c",
+  "a in (b == c)",
+  "(a && b) in c",
+  "a in (b && c)",
+  "(a || b) in c",
+  "a in (b || c)",
+  "a * b < c",
+  "a < b * c",
+  "a + b < c",
+  "a < b + c",
+  "a..b < c",
+  "a < b..c",
+  "a shl b < c",
+  "a < b shl c",
+  "a ?: b < c",
+  "a < b ?: c",
+  "a in b < c",
+  "a < b in c",
+  "(a < b) < c",
+  "a < (b < c)",
+  "(a == b) < c",
+  "a < (b == c)",
+  "(a && b) < c",
+  "a < (b && c)",
+  "(a || b) < c",
+  "a < (b || c)",
+  "a * b == c",
+  "a == b * c",
+  "a + b == c",
+  "a == b + c",
+  "a..b == c",
+  "a == b..c",
+  "a shl b == c",
+  "a == b shl c",
+  "a ?: b == c",
+  "a == b ?: c",
+  "a in b == c",
+  "a == b in c",
+  "a < b == c",
+  "a == b < c",
+  "a == b == c",
+  "a == (b == c)",
+  "(a && b) == c",
+  "a == (b && c)",
+  "(a || b) == c",
+  "a == (b || c)",
+  "a * b && c",
+  "a && b * c",
+  "a + b && c",
+  "a && b + c",
+  "a..b && c",
+  "a && b..c",
+  "a shl b && c",
+  "a && b shl c",
+  "a ?: b && c",
+  "a && b ?: c",
+  "a in b && c",
+  "a && b in c",
+  "a < b && c",
+  "a && b < c",
+  "a == b && c",
+  "a && b == c",
+  "a && b && c",
+  "a && (b && c)",
+  "(a || b) && c",
+  "a && (b || c)",
+  "a * b || c",
+  "a || b * c",
+  "a + b || c",
+  "a || b + c",
+  "a..b || c",
+  "a || b..c",
+  "a shl b || c",
+  "a || b shl c",
+  "a ?: b || c",
+  "a || b ?: c",
+  "a in b || c",
+  "a || b in c",
+  "a < b || c",
+  "a || b < c",
+  "a == b || c",
+  "a || b == c",
+  "a && b || c",
+  "a || b && c",
+  "a || b || c",
+  "a || (b || c)",
+]
+`;
+
+exports[`expressions > prints when and try 1`] = `
+[
+  "when (x) {
+  0, 1 -> "small"
+  in 2..9 -> {
+    println(x)
+    "digit"
+  }
+  !is Int -> throw IllegalArgumentException()
+  else -> "large"
+}",
+  "when {}",
+  "try {
+  parse(x)
+} catch (e: NumberFormatException) {
+  null
+} finally {
+  close()
+}",
+]
+`;
+
+exports[`statements > breaks a single-statement body onto its own line when it doesn't fit 1`] = `
+[
+  "if (a)
+  println(
+    "a message long enough to wrap",
+  )
+else
+  println(
+    "a message long enough to wrap",
+  )",
+  "while (a)
+  println(
+    "a message long enough to wrap",
+  )",
+]
+`;

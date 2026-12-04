@@ -1,6 +1,7 @@
 /**
- * Kotlin literals: string templates (escaped and raw), characters, integers,
- * floating-point numbers, booleans and `null`, and how each is written.
+ * Kotlin constants (characters, integers, floating-point numbers, booleans
+ * and `null`), and how they and string literals' text are written. String
+ * templates are `Ast.StringTemplate`, since their entries hold expressions.
  *
  * @since 0.0.0
  */
@@ -9,37 +10,6 @@ import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
-
-/**
- * A part of a string template. Literal text for now; expression entries
- * (`$name`, `${expr}`) come with expressions.
- *
- * @since 0.0.0
- * @category models
- */
-export const StringTemplateEntry = Schema.Union([CoreLiteral.StringLiteral])
-
-/**
- * @since 0.0.0
- * @category models
- */
-export type StringTemplateEntry = typeof StringTemplateEntry.Type
-
-/**
- * A string literal (`"…"`) or, when `raw`, a raw string (`"""…"""`). Any text
- * prints: characters a raw string can't hold are written as template entries
- * such as `${'$'}`.
- *
- * @since 0.0.0
- * @category models
- */
-export class StringTemplate extends Schema.TaggedClass<StringTemplate, { readonly StringTemplate: unique symbol }>()(
-  "StringTemplate",
-  {
-    entries: Schema.Array(StringTemplateEntry),
-    raw: Schema.Boolean
-  }
-) {}
 
 const isBmp = (s: string): boolean => (s.codePointAt(0) ?? 0) <= 0xffff
 
@@ -182,29 +152,13 @@ export class NullConstant extends Schema.TaggedClass<NullConstant, { readonly Nu
  * @since 0.0.0
  * @category models
  */
-export const Literal = Schema.Union([
-  StringTemplate,
-  CharConstant,
-  IntegerConstant,
-  FloatConstant,
-  BooleanConstant,
-  NullConstant
-])
+export const Literal = Schema.Union([CharConstant, IntegerConstant, FloatConstant, BooleanConstant, NullConstant])
 
 /**
  * @since 0.0.0
  * @category models
  */
 export type Literal = typeof Literal.Type
-
-/**
- * A string literal holding `value`, escaped or raw.
- *
- * @since 0.0.0
- * @category constructors
- */
-export const string = (value: string, options?: { readonly raw?: boolean }): StringTemplate =>
-  new StringTemplate({ entries: [new CoreLiteral.StringLiteral({ value })], raw: options?.raw ?? false })
 
 /**
  * @since 0.0.0
@@ -290,19 +244,32 @@ const rawUnwritable = /[^\n\t]/gu
 const dollarEntry = "${'$'}"
 const quoteEntry = `\${'"'}`
 
-const rawText = (value: string): string =>
+/**
+ * Writes text for a quoted string literal, without the quotes: `"`, `\`
+ * and `$` are escaped, and so is anything invisible.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const escapedText = (value: string): string => CoreLiteral.quote(stringEscaper, value)
+
+/**
+ * Writes text for a raw string literal (`"""…"""`), without the quotes.
+ * Raw strings have no escapes, so what they can't hold is written as a
+ * template entry: `${'$'}` before an identifier or `{`, `${'"'}` for a third
+ * quote in a row or a final quote, and `${"\u0000"}` for invisible
+ * characters and carriage returns. `isEnd` says whether the closing quotes
+ * follow directly.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const rawText = (value: string, isEnd: boolean): string =>
   value
     .replace(templateDollar, () => dollarEntry)
     .replace(tripleQuote, () => `""${quoteEntry}`)
-    .replace(finalQuote, () => quoteEntry)
-    .replace(rawUnwritable, (c) =>
-      c === "\r" || !CoreLiteral.isPrintable(c) ? `\${"${CoreLiteral.quote(stringEscaper, c)}"}` : c
-    )
-
-const printStringTemplate = (self: StringTemplate): Doc.Doc => {
-  const text = self.entries.map((entry) => entry.value).join("")
-  return Doc.text(self.raw ? `"""${rawText(text)}"""` : `"${CoreLiteral.quote(stringEscaper, text)}"`)
-}
+    .replace(finalQuote, () => (isEnd ? quoteEntry : '"'))
+    .replace(rawUnwritable, (c) => (c === "\r" || !CoreLiteral.isPrintable(c) ? `\${"${escapedText(c)}"}` : c))
 
 const radixPrefix: Record<Radix, string> = { decimal: "", hexadecimal: "0x", binary: "0b" }
 const radixBase: Record<Radix, number> = { decimal: 10, hexadecimal: 16, binary: 2 }
@@ -316,7 +283,7 @@ const printInteger = (self: IntegerConstant): Doc.Doc => {
 }
 
 /**
- * Prints a literal. Negative numbers print with a leading `-`: an enclosing
+ * Prints a constant. Negative numbers print with a leading `-`: an enclosing
  * expression printer should treat them as unary minus.
  *
  * @since 0.0.0
@@ -324,7 +291,6 @@ const printInteger = (self: IntegerConstant): Doc.Doc => {
  */
 export const print = (self: Literal): Doc.Doc =>
   Match.valueTags(self, {
-    StringTemplate: printStringTemplate,
     CharConstant: (node) => Doc.text(CoreLiteral.quote(charEscaper, node.value.value)),
     IntegerConstant: printInteger,
     FloatConstant: (node) => Doc.text(`${CoreLiteral.floatText(node.value.value)}${node.type === "Float" ? "f" : ""}`),
