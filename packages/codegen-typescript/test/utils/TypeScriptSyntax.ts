@@ -97,7 +97,8 @@ const checkOptions: ts.CompilerOptions = {
   allowImportingTsExtensions: true,
   verbatimModuleSyntax: true,
   noUnusedLocals: true,
-  exactOptionalPropertyTypes: true
+  exactOptionalPropertyTypes: true,
+  jsx: ts.JsxEmit.Preserve
 }
 
 /**
@@ -126,4 +127,55 @@ export const checkErrors = (sources: R.ReadonlyRecord<string, string>): Readonly
     }
   })
   return Arr.map(ts.getPreEmitDiagnostics(program), describe)
+}
+
+const jsxLineBreak = /\r\n|[\r\n\u2028\u2029]/
+const jsxEntity = /&(?:amp|lt|gt|quot|#(\d+));/g
+const namedEntities: R.ReadonlyRecord<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"' }
+
+const decodeEntities = (text: string): string =>
+  text.replace(jsxEntity, (entity, code?: string) =>
+    code === undefined ? (namedEntities[entity] ?? entity) : String.fromCodePoint(Number(code))
+  )
+
+const isBlank = (line: string): boolean => /^[\s\u0085\u200B]*$/u.test(line)
+
+const unparenthesized = (node: ts.Expression): ts.Expression =>
+  ts.isParenthesizedExpression(node) ? unparenthesized(node.expression) : node
+
+// JSX text as an element receives it: whitespace next to a line break goes,
+// lines that are left join with a space, and entities are decoded.
+const cleanJsxText = (raw: string): string => {
+  const lines = raw.split(jsxLineBreak)
+  const lastNonBlank = Option.getOrElse(
+    Arr.findLastIndex(lines, (line) => !isBlank(line)),
+    () => 0
+  )
+  return Arr.map(lines, (line, i) => {
+    const start = i === 0 ? line : line.replace(/^[\s\u0085\u200B]+/u, "")
+    const trimmed = i === lines.length - 1 ? start : start.replace(/[\s\u0085\u200B]+$/u, "")
+    return trimmed === "" ? "" : i === lastNonBlank ? trimmed : `${trimmed} `
+  }).join("")
+}
+
+/**
+ * Parses `source`, a single JSX element, as TSX and returns the text its
+ * children amount to: text as the element receives it, string expressions
+ * as their value, and other children as `<>`. `None` if it doesn't parse.
+ */
+export const jsxChildText = (source: string): Option.Option<string> => {
+  const file = ts.createSourceFile("child.tsx", `(${source});`, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX)
+  const statement = file.statements[0]
+  if (statement === undefined || !ts.isExpressionStatement(statement)) return Option.none()
+  const expression = unparenthesized(statement.expression)
+  if (!ts.isJsxElement(expression)) return Option.none()
+  return Option.some(
+    Arr.map(expression.children, (child) =>
+      ts.isJsxText(child)
+        ? decodeEntities(cleanJsxText(child.text))
+        : ts.isJsxExpression(child) && child.expression !== undefined && ts.isStringLiteral(child.expression)
+          ? child.expression.text
+          : "<>"
+    ).join("")
+  )
 }
