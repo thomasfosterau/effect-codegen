@@ -267,6 +267,17 @@ export const hardline: Doc = make<HardLine>({ _tag: "HardLine" })
  */
 export const breakParent: Doc = make<BreakParent>({ _tag: "BreakParent" })
 
+// Takes an array rather than spread arguments, which overflow the call stack
+// for long lists.
+const concatAll = (docs: ReadonlyArray<Doc>): Doc =>
+  Arr.match(
+    Arr.flatMap(docs, (doc): ReadonlyArray<Doc> => (isConcat(doc) ? doc.docs : isEmpty(doc) ? [] : [doc])),
+    {
+      onEmpty: () => empty,
+      onNonEmpty: (flat) => (flat.length === 1 ? flat[0] : make<Concat>({ _tag: "Concat", docs: flat }))
+    }
+  )
+
 /**
  * Prints documents one after another. Nested concatenations are flattened
  * and empty documents dropped, so concatenation is associative with
@@ -275,14 +286,7 @@ export const breakParent: Doc = make<BreakParent>({ _tag: "BreakParent" })
  * @since 0.0.0
  * @category combinators
  */
-export const concat = (...docs: ReadonlyArray<Doc>): Doc =>
-  Arr.match(
-    Arr.flatMap(docs, (doc): ReadonlyArray<Doc> => (isConcat(doc) ? doc.docs : isEmpty(doc) ? [] : [doc])),
-    {
-      onEmpty: () => empty,
-      onNonEmpty: (flat) => (flat.length === 1 ? flat[0] : make<Concat>({ _tag: "Concat", docs: flat }))
-    }
-  )
+export const concat = (...docs: ReadonlyArray<Doc>): Doc => concatAll(docs)
 
 /**
  * Prints `that` after `self`.
@@ -430,7 +434,7 @@ export const lineSuffix = (self: Doc): Doc =>
 export const join: {
   (separator: Doc): (self: Iterable<Doc>) => Doc
   (self: Iterable<Doc>, separator: Doc): Doc
-} = dual(2, (self: Iterable<Doc>, separator: Doc): Doc => concat(...Arr.intersperse(self, separator)))
+} = dual(2, (self: Iterable<Doc>, separator: Doc): Doc => concatAll(Arr.intersperse(self, separator)))
 
 /**
  * Prints `left` before and `right` after a document, with no layout of its
