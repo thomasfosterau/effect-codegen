@@ -25,3 +25,24 @@ export * as Doc from "./Doc.ts"
  * @since 0.0.0
  */
 export * as Printer from "./Printer.ts"
+
+/**
+ * Generated source files: a path, a document and an optional header.
+ *
+ * @since 0.0.0
+ */
+export * as SourceFile from "./SourceFile.ts"
+
+/**
+ * Prints and writes source files through Effect's `FileSystem`.
+ *
+ * @since 0.0.0
+ */
+export * as Emitter from "./Emitter.ts"
+
+/**
+ * An in-memory `FileSystem` for tests and dry runs.
+ *
+ * @since 0.0.0
+ */
+export * as MemoryFileSystem from "./MemoryFileSystem.ts"
