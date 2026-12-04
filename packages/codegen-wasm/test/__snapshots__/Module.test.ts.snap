@@ -1,0 +1,75 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`module fields > breaks a field that doesn't fit across lines, and still validates 1`] = `
+"(module
+  (type $binop (func (param i32 i32)))
+  (import "env" "log"
+    (func $log (param $value i32)))
+  (import "env" "base"
+    (global $base i32))
+  (import "env" "host"
+    (table 0 externref))
+  (func $add
+    (export "add")
+    (type $binop)
+    (param $a i32)
+    (param $b i32)
+    (local i64 f32)
+    (local $tmp f64)
+    (local funcref))
+  (func $init)
+  (table $fns 2 10 funcref)
+  (memory $mem (export "memory") 1 2)
+  (global $counter
+    (mut i32)
+    (global.get $base))
+  (global funcref (ref.func $add))
+  (export "fns" (table $fns))
+  (export "counter" (global 1))
+  (data
+    (i32.const 16)
+    "hi \\"there\\"\\n😀"
+    "\\00A\\5c\\22\\7f\\ff")
+  (data $lazy "later")
+  (elem
+    (table $fns)
+    (i32.const 0)
+    func
+    $add
+    $init)
+  (elem $refs
+    funcref
+    (ref.func $add)
+    (ref.null func))
+  (elem declare func $init)
+  (start $init))"
+`;
+
+exports[`module fields > prints every field and validates 1`] = `
+"(module
+  (type $binop (func (param i32 i32)))
+  (import "env" "log" (func $log (param $value i32)))
+  (import "env" "base" (global $base i32))
+  (import "env" "host" (table 0 externref))
+  (func $add
+    (export "add")
+    (type $binop)
+    (param $a i32)
+    (param $b i32)
+    (local i64 f32)
+    (local $tmp f64)
+    (local funcref))
+  (func $init)
+  (table $fns 2 10 funcref)
+  (memory $mem (export "memory") 1 2)
+  (global $counter (mut i32) (global.get $base))
+  (global funcref (ref.func $add))
+  (export "fns" (table $fns))
+  (export "counter" (global 1))
+  (data (i32.const 16) "hi \\"there\\"\\n😀" "\\00A\\5c\\22\\7f\\ff")
+  (data $lazy "later")
+  (elem (table $fns) (i32.const 0) func $add $init)
+  (elem $refs funcref (ref.func $add) (ref.null func))
+  (elem declare func $init)
+  (start $init))"
+`;

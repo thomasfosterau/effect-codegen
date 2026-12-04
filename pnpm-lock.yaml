@@ -48,6 +48,9 @@ catalogs:
     vite-plus:
       specifier: 1.8.0
       version: 1.8.0
+    wabt:
+      specifier: 1.0.39
+      version: 1.0.39
 
 overrides:
   effect: 4.1.5
@@ -157,6 +160,22 @@ importers:
       effect:
         specifier: 4.1.5
         version: 4.1.5
+
+  packages/codegen-wasm:
+    dependencies:
+      '@thomasfosterau/effect-codegen':
+        specifier: workspace:^
+        version: link:../codegen
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)(vitest@5.1.1)
+      effect:
+        specifier: 4.1.5
+        version: 4.1.5
+      wabt:
+        specifier: 'catalog:'
+        version: 1.0.39
 
   packages/codegen-wgsl:
     dependencies:
@@ -1682,6 +1701,10 @@ packages:
       jsdom:
         optional: true
 
+  wabt@1.0.39:
+    resolution: {integrity: sha512-ba+dRL/75VQQY7RkU/CgriGbkoWAfS8TDyUlJfJhJ8KhtXgMl5dhNvoPNUcQ9IWRhW8u41glMSuZeTvsYq2rRg==}
+    hasBin: true
+
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
     engines: {node: '>=20.11'}
@@ -2908,6 +2931,8 @@ snapshots:
       '@vitest/ui': 5.1.1(vitest@5.1.1)
     transitivePeerDependencies:
       - msw
+
+  wabt@1.0.39: {}
 
   why-is-node-running@3.2.1: {}
 
