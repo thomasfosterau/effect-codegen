@@ -13,6 +13,7 @@ import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Ast from "./Ast.ts"
+import * as Comment from "./Comment.ts"
 import * as Identifier from "./Identifier.ts"
 import * as Strings from "./internal/string.ts"
 import * as Literal from "./Literal.ts"
@@ -150,6 +151,41 @@ export const type = (node: Ast.Type): Doc.Doc =>
 // Type parameters
 // ---------------------------------------------------------------------------
 
+const attributeArgument = (node: Ast.AttributeArgument): Doc.Doc =>
+  Doc.concat(
+    node.parameter === undefined ? Doc.empty : Doc.concat(Identifier.print(node.parameter), Doc.text(": ")),
+    node.property === undefined ? Doc.empty : Doc.concat(Identifier.print(node.property), Doc.text(" = ")),
+    expression(node.expression)
+  )
+
+const attribute = (node: Ast.Attribute): Doc.Doc =>
+  Doc.concat(
+    name(node.name),
+    node.arguments === undefined ? Doc.empty : list("(", Arr.map(node.arguments, attributeArgument), ")")
+  )
+
+/**
+ * Prints an attribute list, `[return: NotNull]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export const attributeList = (node: Ast.AttributeList): Doc.Doc =>
+  Doc.concat(
+    Doc.text("["),
+    node.target === undefined ? Doc.empty : Doc.text(`${node.target}: `),
+    Doc.join(Arr.map(node.attributes, attribute), Doc.text(", ")),
+    Doc.text("]")
+  )
+
+// Attribute lists on a parameter, or anything else that stays on one line.
+const inlineAttributes = (nodes: ReadonlyArray<Ast.AttributeList>): Doc.Doc =>
+  Doc.concat(...Arr.map(nodes, (node) => Doc.concat(attributeList(node), Doc.text(" "))))
+
+// Attribute lists on a declaration, each on its own line.
+const attributeLines = (nodes: ReadonlyArray<Ast.AttributeList>): Doc.Doc =>
+  Doc.concat(...Arr.map(nodes, (node) => Doc.concat(attributeList(node), Doc.hardline)))
+
 /**
  * Prints a type parameter list, `<T, out TResult>`, or nothing when there
  * are none.
@@ -162,7 +198,11 @@ export const typeParameterList = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.
     ? list(
         "<",
         Arr.map(nodes, (node) =>
-          Doc.concat(Doc.text(node.variance === "none" ? "" : `${node.variance} `), Identifier.print(node.identifier))
+          Doc.concat(
+            inlineAttributes(node.attributes),
+            Doc.text(node.variance === "none" ? "" : `${node.variance} `),
+            Identifier.print(node.identifier)
+          )
         ),
         ">"
       )
@@ -238,6 +278,7 @@ const words = (items: ReadonlyArray<string>): Doc.Doc => Doc.concat(...Arr.map(i
  */
 export const parameter = (node: Ast.Parameter): Doc.Doc =>
   Doc.concat(
+    inlineAttributes(node.attributes),
     words(Arr.sort(node.modifiers, byParameterModifier)),
     node.type === undefined ? Doc.empty : Doc.concat(type(node.type), Doc.text(" ")),
     Identifier.print(node.identifier),
@@ -534,10 +575,12 @@ const interpolatedString = (node: Ast.InterpolatedString): Doc.Doc =>
     )
   )
 
-// `(T)-x` reads as a subtraction, `(T)&x` as a bitwise and: an operand that
-// starts with an operator that also has a binary form gets parentheses.
+// `(T)-x` reads as a subtraction, `(T)&x` as a bitwise and, `(T)[x]` as an
+// element access: an operand that starts with an operator that also has a
+// binary form, or with `[`, gets parentheses.
 const startsWithBinaryOperator = (node: Ast.Expression): boolean =>
   isNegativeNumber(node) ||
+  P.isTagged(node, "CollectionExpression") ||
   (P.isTagged(node, "PrefixUnary") && ["+", "-", "++", "--", "&", "*", "^"].includes(node.operator))
 
 const cast = (node: Ast.Cast): Doc.Doc =>
@@ -1004,7 +1047,9 @@ const keywordWith = (keyword: string, node: { readonly expression?: Ast.Expressi
  * @since 0.0.0
  * @category statements
  */
-export const statement = (node: Ast.Statement): Doc.Doc =>
+export const statement = (node: Ast.Statement): Doc.Doc => Comment.withTrivia(statementBody(node), node)
+
+const statementBody = (node: Ast.Statement): Doc.Doc =>
   Match.valueTags(node, {
     Block: block,
     LocalDeclaration: (local) =>
@@ -1075,3 +1120,356 @@ export const statement = (node: Ast.Statement): Doc.Doc =>
       Doc.concat(Identifier.print(labeled.identifier), Doc.text(":"), Doc.hardline, statement(labeled.statement)),
     LocalFunction: localFunction
   })
+
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+
+const modifierRank = (modifier: Ast.Modifier): number => Ast.Modifier.literals.indexOf(modifier)
+
+const modifiers = (nodes: ReadonlyArray<Ast.Modifier>): Doc.Doc =>
+  words(Arr.sort(nodes, Order.mapInput(Order.Number, modifierRank)))
+
+// Attributes on their own lines, then modifiers.
+const memberHead = (node: {
+  readonly attributes: ReadonlyArray<Ast.AttributeList>
+  readonly modifiers: ReadonlyArray<Ast.Modifier>
+}): Doc.Doc => Doc.concat(attributeLines(node.attributes), modifiers(node.modifiers))
+
+// `{`, the items on their own lines, `}`, starting on a new line.
+const bracedLines = (items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(items)
+    ? Doc.concat(
+        Doc.hardline,
+        Doc.text("{"),
+        Doc.indent(Doc.concat(Doc.hardline, Doc.join(items, Doc.hardline))),
+        Doc.hardline,
+        Doc.text("}")
+      )
+    : Doc.concat(Doc.hardline, Doc.text("{ }"))
+
+// A body after a signature: `;` when there is none.
+const body = (node: { readonly body?: Ast.Body }): Doc.Doc =>
+  node.body === undefined
+    ? Doc.text(";")
+    : P.isTagged(node.body, "Block")
+      ? Doc.concat(Doc.hardline, block(node.body))
+      : Doc.concat(arrowBody(node.body), Doc.text(";"))
+
+const explicitInterface = (node: { readonly explicitInterface?: Ast.Name }): Doc.Doc =>
+  node.explicitInterface === undefined ? Doc.empty : Doc.concat(name(node.explicitInterface), Doc.text("."))
+
+const argumentsOf = (nodes: ReadonlyArray<Ast.Argument>): Doc.Doc => argumentList("(", nodes, ")")
+
+const baseList = (nodes: ReadonlyArray<Ast.BaseType>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(nodes)
+    ? Doc.concat(
+        Doc.text(" : "),
+        Doc.join(
+          Arr.map(nodes, (node) =>
+            Doc.concat(type(node.type), node.arguments === undefined ? Doc.empty : argumentsOf(node.arguments))
+          ),
+          Doc.text(", ")
+        )
+      )
+    : Doc.empty
+
+const isAutoAccessor = (node: Ast.Accessor): boolean =>
+  node.body === undefined && Arr.isReadonlyArrayEmpty(node.attributes) && node.trivia === undefined
+
+const accessor = (node: Ast.Accessor): Doc.Doc =>
+  Comment.withTrivia(Doc.concat(memberHead(node), Doc.text(node.kind), body(node)), node)
+
+// `{ get; set; }` on the signature's line when every accessor is automatic,
+// otherwise a block of accessors.
+const accessorList = (nodes: ReadonlyArray<Ast.Accessor>): Doc.Doc =>
+  Arr.every(nodes, isAutoAccessor)
+    ? Doc.concat(Doc.text(" { "), Doc.join(Arr.map(nodes, accessor), Doc.text(" ")), Doc.text(" }"))
+    : bracedLines(Arr.map(nodes, accessor))
+
+// A property or indexer: accessors (with an initializer) or an expression body.
+const propertyBody = (node: {
+  readonly accessors?: ReadonlyArray<Ast.Accessor>
+  readonly expressionBody?: Ast.Expression
+  readonly initializer?: Ast.Expression
+}): Doc.Doc =>
+  Doc.concat(
+    node.accessors === undefined ? Doc.empty : accessorList(node.accessors),
+    node.expressionBody === undefined ? Doc.empty : Doc.concat(arrowBody(node.expressionBody), Doc.text(";")),
+    node.initializer === undefined
+      ? Doc.empty
+      : Doc.concat(Doc.text(" = "), expression(node.initializer), Doc.text(";"))
+  )
+
+const enumMember = (node: Ast.EnumMember): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      attributeLines(node.attributes),
+      Identifier.print(node.identifier),
+      node.value === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expression(node.value))
+    ),
+    node
+  )
+
+// Fields and field-like events sit together; every other member gets a
+// blank line around it.
+const isFieldLike = (node: Ast.Member): boolean =>
+  P.isTagged(node, "FieldDeclaration") || P.isTagged(node, "EventFieldDeclaration")
+
+/**
+ * Prints members one after another, with a blank line between them except
+ * between consecutive fields.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const members = (nodes: ReadonlyArray<Ast.Member>): Doc.Doc =>
+  Doc.concat(
+    ...Arr.map(nodes, (node, i) => {
+      const previous = nodes[i - 1]
+      const separator =
+        previous === undefined
+          ? Doc.empty
+          : isFieldLike(previous) && isFieldLike(node)
+            ? Doc.hardline
+            : Doc.concat(Doc.hardline, Doc.hardline)
+      return Doc.concat(separator, member(node))
+    })
+  )
+
+const memberBlock = (nodes: ReadonlyArray<Ast.Member>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(nodes) ? bracedLines([members(nodes)]) : bracedLines([])
+
+const typeDeclaration = (node: Ast.TypeDeclaration): Doc.Doc =>
+  Doc.concat(
+    memberHead(node),
+    Doc.text(`${node.kind} `),
+    Identifier.print(node.identifier),
+    typeParameterList(node.typeParameters),
+    node.parameters === undefined ? Doc.empty : parameterList(node.parameters),
+    baseList(node.baseList),
+    constraintClauses(node.constraints),
+    node.members === undefined ? Doc.text(";") : memberBlock(node.members)
+  )
+
+const usings = (
+  externs: ReadonlyArray<Ast.ExternAlias>,
+  directives: ReadonlyArray<Ast.UsingDirective>
+): ReadonlyArray<Doc.Doc> => {
+  const ordered = [
+    ...Arr.filter(directives, (node) => node.isGlobal),
+    ...Arr.filter(directives, (node) => !node.isGlobal)
+  ]
+  return [...Arr.map(externs, externAlias), ...Arr.map(ordered, usingDirective)]
+}
+
+const externAlias = (node: Ast.ExternAlias): Doc.Doc =>
+  Comment.withTrivia(Doc.concat(Doc.text("extern alias "), Identifier.print(node.identifier), Doc.text(";")), node)
+
+/**
+ * Prints a `using` directive.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export const usingDirective = (node: Ast.UsingDirective): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      Doc.text(node.isGlobal ? "global using " : "using "),
+      Doc.text(node.isStatic ? "static " : ""),
+      node.alias === undefined ? Doc.empty : Doc.concat(Identifier.print(node.alias), Doc.text(" = ")),
+      type(node.target),
+      Doc.text(";")
+    ),
+    node
+  )
+
+// Sections of a file or namespace body, a blank line apart.
+const sections = (parts: ReadonlyArray<ReadonlyArray<Doc.Doc>>): Doc.Doc =>
+  Doc.join(
+    Arr.map(
+      Arr.filter(parts, (part) => Arr.isReadonlyArrayNonEmpty(part)),
+      (part) => Doc.join(part, Doc.hardline)
+    ),
+    Doc.concat(Doc.hardline, Doc.hardline)
+  )
+
+const namespaceDeclaration = (node: Ast.NamespaceDeclaration): Doc.Doc => {
+  const inside = [
+    usings(node.externs, node.usings),
+    Arr.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
+  ]
+  const hasContent = Arr.some(inside, Arr.isReadonlyArrayNonEmpty)
+  return Doc.concat(
+    Doc.text("namespace "),
+    name(node.name),
+    hasContent ? bracedLines([sections(inside)]) : bracedLines([])
+  )
+}
+
+const operatorToken = (node: { readonly isChecked: boolean }): string =>
+  node.isChecked ? "operator checked " : "operator "
+
+/**
+ * Prints a member declaration, with its comments.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const member = (node: Ast.Member): Doc.Doc =>
+  Comment.withTrivia(
+    Match.valueTags(node, {
+      TypeDeclaration: typeDeclaration,
+      EnumDeclaration: (enumNode) =>
+        Doc.concat(
+          memberHead(enumNode),
+          Doc.text("enum "),
+          Identifier.print(enumNode.identifier),
+          enumNode.baseType === undefined ? Doc.empty : Doc.concat(Doc.text(" : "), type(enumNode.baseType)),
+          bracedLines(Arr.map(enumNode.members, (entry) => Doc.concat(enumMember(entry), Doc.text(","))))
+        ),
+      DelegateDeclaration: (delegate) =>
+        Doc.concat(
+          memberHead(delegate),
+          Doc.text("delegate "),
+          type(delegate.returnType),
+          Doc.text(" "),
+          Identifier.print(delegate.identifier),
+          typeParameterList(delegate.typeParameters),
+          parameterList(delegate.parameters),
+          constraintClauses(delegate.constraints),
+          Doc.text(";")
+        ),
+      MethodDeclaration: (method) =>
+        Doc.concat(
+          memberHead(method),
+          type(method.returnType),
+          Doc.text(" "),
+          explicitInterface(method),
+          Identifier.print(method.identifier),
+          typeParameterList(method.typeParameters),
+          parameterList(method.parameters),
+          constraintClauses(method.constraints),
+          body(method)
+        ),
+      ConstructorDeclaration: (constructor) =>
+        Doc.concat(
+          memberHead(constructor),
+          Doc.group(
+            Doc.concat(
+              Identifier.print(constructor.identifier),
+              parameterList(constructor.parameters),
+              constructor.initializer === undefined
+                ? Doc.empty
+                : Doc.indent(
+                    Doc.concat(
+                      Doc.line,
+                      Doc.text(`: ${constructor.initializer.kind}`),
+                      argumentsOf(constructor.initializer.arguments)
+                    )
+                  )
+            )
+          ),
+          body(constructor)
+        ),
+      DestructorDeclaration: (destructor) =>
+        Doc.concat(
+          memberHead(destructor),
+          Doc.text("~"),
+          Identifier.print(destructor.identifier),
+          Doc.text("()"),
+          body(destructor)
+        ),
+      FieldDeclaration: (field) => Doc.concat(memberHead(field), variableDeclaration(field.declaration), Doc.text(";")),
+      EventFieldDeclaration: (event) =>
+        Doc.concat(memberHead(event), Doc.text("event "), variableDeclaration(event.declaration), Doc.text(";")),
+      PropertyDeclaration: (property) =>
+        Doc.concat(
+          memberHead(property),
+          type(property.type),
+          Doc.text(" "),
+          explicitInterface(property),
+          Identifier.print(property.identifier),
+          propertyBody(property)
+        ),
+      IndexerDeclaration: (indexer) =>
+        Doc.concat(
+          memberHead(indexer),
+          type(indexer.type),
+          Doc.text(" "),
+          explicitInterface(indexer),
+          Doc.text("this"),
+          list("[", Arr.map(indexer.parameters, parameter), "]"),
+          propertyBody(indexer)
+        ),
+      EventDeclaration: (event) =>
+        Doc.concat(
+          memberHead(event),
+          Doc.text("event "),
+          type(event.type),
+          Doc.text(" "),
+          explicitInterface(event),
+          Identifier.print(event.identifier),
+          bracedLines(Arr.map(event.accessors, accessor))
+        ),
+      OperatorDeclaration: (operator) =>
+        Doc.concat(
+          memberHead(operator),
+          type(operator.returnType),
+          Doc.text(" "),
+          explicitInterface(operator),
+          Doc.text(`${operatorToken(operator)}${operator.operator}`),
+          parameterList(operator.parameters),
+          body(operator)
+        ),
+      ConversionOperatorDeclaration: (conversion) =>
+        Doc.concat(
+          memberHead(conversion),
+          Doc.text(`${conversion.kind} `),
+          explicitInterface(conversion),
+          Doc.text(operatorToken(conversion)),
+          type(conversion.type),
+          parameterList(conversion.parameters),
+          body(conversion)
+        ),
+      ExtensionBlockDeclaration: (extension) =>
+        Doc.concat(
+          attributeLines(extension.attributes),
+          Doc.text("extension"),
+          typeParameterList(extension.typeParameters),
+          Doc.text("("),
+          words(Arr.sort(extension.receiverModifiers, byParameterModifier)),
+          type(extension.receiverType),
+          extension.receiver === undefined
+            ? Doc.empty
+            : Doc.concat(Doc.text(" "), Identifier.print(extension.receiver)),
+          Doc.text(")"),
+          constraintClauses(extension.constraints),
+          memberBlock(extension.members)
+        ),
+      NamespaceDeclaration: namespaceDeclaration
+    }),
+    node
+  )
+
+/**
+ * Prints a whole file.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export const compilationUnit = (node: Ast.CompilationUnit): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      sections([
+        node.nullable === undefined ? [] : [Doc.text(`#nullable ${node.nullable}`)],
+        usings(node.externs, node.usings),
+        Arr.map(node.attributes, attributeList),
+        Arr.isReadonlyArrayNonEmpty(node.statements) ? [statementList(node.statements)] : [],
+        node.namespace === undefined ? [] : [Doc.concat(Doc.text("namespace "), name(node.namespace), Doc.text(";"))],
+        Arr.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
+      ]),
+      Doc.hardline
+    ),
+    node
+  )

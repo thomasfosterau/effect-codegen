@@ -3,7 +3,7 @@
 C# syntax trees and printers for [`@thomasfosterau/effect-codegen`](../codegen).
 
 > [!WARNING]
-> This package is highly experimental and not yet functional: so far it covers C#'s identifiers, literals, comments, types, expressions, patterns and statements, and the API will change.
+> This package is highly experimental: it covers C# from identifiers to whole files, but the API will change.
 
 Nodes follow [Roslyn's syntax API](https://learn.microsoft.com/dotnet/api/microsoft.codeanalysis.csharp.syntax), named without the `Syntax` suffix, and print to a core `Doc`.
 
@@ -14,8 +14,61 @@ Nodes follow [Roslyn's syntax API](https://learn.microsoft.com/dotnet/api/micros
 | `Identifier` | C#'s identifier rules: keywords, and contextual keywords a name could be mistaken for, get an `@` prefix    |
 | `Literal`    | Character, string (regular, verbatim, raw and UTF-8), integer, real, `decimal`, boolean and `null` literals |
 | `Comment`    | Line and block comments, `///` documentation comments, and the comments around a node                       |
-| `Ast`        | Names, types, type parameters and constraints, expressions, patterns and statements                         |
+| `Ast`        | Names, types, expressions, patterns, statements, attributes, declarations and compilation units             |
 | `Printer`    | Prints nodes, adding the parentheses, spacing and ordering the grammar needs                                |
+
+## Usage
+
+```ts
+import * as Printer from "@thomasfosterau/effect-codegen/Printer"
+import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
+import * as Identifier from "@thomasfosterau/effect-codegen-csharp/Identifier"
+import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
+import * as Result from "effect/Result"
+
+const id = (name: string) => Result.getOrThrow(Identifier.make(name))
+const string = new Ast.PredefinedType({ keyword: "string" })
+
+const greeter = new Ast.TypeDeclaration({
+  modifiers: ["public"],
+  kind: "record",
+  identifier: id("Greeter"),
+  parameters: [new Ast.Parameter({ type: string, identifier: id("Name") })],
+  members: [
+    new Ast.MethodDeclaration({
+      modifiers: ["public"],
+      returnType: string,
+      identifier: id("Greet"),
+      body: new Ast.InterpolatedString({
+        form: "regular",
+        contents: [
+          "Hello, ",
+          new Ast.Interpolation({ expression: new Ast.IdentifierName({ identifier: id("Name") }) }),
+          "!"
+        ]
+      })
+    })
+  ]
+})
+
+const file = new Ast.CompilationUnit({
+  namespace: new Ast.IdentifierName({ identifier: id("Example") }),
+  members: [greeter]
+})
+
+Printer.print(CSharpPrinter.compilationUnit(file))
+```
+
+prints
+
+```csharp
+namespace Example;
+
+public record Greeter(string Name)
+{
+  public string Greet() => $"Hello, {Name}!";
+}
+```
 
 ## Testing
 

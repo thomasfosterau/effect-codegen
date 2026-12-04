@@ -92,6 +92,7 @@ const showcase: ReadonlyArray<Ast.Expression> = [
   new Ast.Cast({ type: named("A"), expression: prefix("-", b) }),
   new Ast.Cast({ type: int, expression: num(-1) }),
   new Ast.Cast({ type: named("A"), expression: prefix("&", b) }),
+  new Ast.Cast({ type: named("A"), expression: new Ast.CollectionExpression({ elements: [b] }) }),
   new Ast.Cast({ type: int, expression: binary(a, "+", b) }),
   member(new Ast.Cast({ type: named("A"), expression: b }), "Length"),
   // Generic ambiguities.

@@ -8,6 +8,7 @@
  * @since 0.0.0
  */
 import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
+import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
@@ -423,6 +424,96 @@ export const TypeArgument: Schema.Schema<TypeArgument> = Schema.Union([Type, Omi
 export type TypeArgument = Type | OmittedTypeArgument
 
 // ---------------------------------------------------------------------------
+// Attributes
+// ---------------------------------------------------------------------------
+
+/**
+ * An attribute argument: positional, a constructor parameter by name
+ * (`parameter: value`), or a property or field (`Property = value`).
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class AttributeArgument extends Schema.TaggedClass<
+  AttributeArgument,
+  { readonly AttributeArgument: unique symbol }
+>()(
+  "AttributeArgument",
+  Schema.Struct({
+    parameter: Schema.optionalKey(Identifier.Identifier),
+    property: Schema.optionalKey(Identifier.Identifier),
+    expression: ExpressionRef
+  }).check(
+    Schema.makeFilter(
+      (self: {
+        readonly parameter?: Identifier.Identifier
+        readonly property?: Identifier.Identifier
+      }): true | string =>
+        self.parameter === undefined ||
+        self.property === undefined ||
+        "an attribute argument names a parameter or a property, not both",
+      {
+        identifier: "CSharpAttributeArgument",
+        title: "C# attribute argument",
+        description: "an argument naming at most one of a parameter and a property"
+      }
+    )
+  )
+) {}
+
+/**
+ * An attribute, `Name(arguments)`. Leaving `arguments` out prints no
+ * parentheses.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class Attribute extends Schema.TaggedClass<Attribute, { readonly Attribute: unique symbol }>()("Attribute", {
+  name: Schema.suspend((): Schema.Schema<Name> => Name),
+  arguments: Schema.optionalKey(Schema.Array(AttributeArgument))
+}) {}
+
+/**
+ * What an attribute list applies to when it isn't the declaration it's on:
+ * `[return: …]`, `[assembly: …]` and the rest.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export const AttributeTarget = Schema.Literals([
+  "assembly",
+  "module",
+  "field",
+  "event",
+  "method",
+  "param",
+  "property",
+  "return",
+  "type",
+  "typevar"
+])
+
+/**
+ * @since 0.0.0
+ * @category attributes
+ */
+export type AttributeTarget = typeof AttributeTarget.Type
+
+/**
+ * A bracketed list of attributes, `[target: A, B(1)]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export class AttributeList extends Schema.TaggedClass<AttributeList, { readonly AttributeList: unique symbol }>()(
+  "AttributeList",
+  {
+    target: Schema.optionalKey(AttributeTarget),
+    attributes: Schema.NonEmptyArray(Attribute)
+  }
+) {}
+
+// ---------------------------------------------------------------------------
 // Type parameters
 // ---------------------------------------------------------------------------
 
@@ -436,6 +527,7 @@ export type TypeArgument = Type | OmittedTypeArgument
 export class TypeParameter extends Schema.TaggedClass<TypeParameter, { readonly TypeParameter: unique symbol }>()(
   "TypeParameter",
   {
+    attributes: list(AttributeList),
     variance: Schema.Literals(["none", "in", "out"]),
     identifier: Identifier.Identifier
   }
@@ -577,6 +669,7 @@ export type ParameterModifier = typeof ParameterModifier.Type
  * @category parameters
  */
 export class Parameter extends Schema.TaggedClass<Parameter, { readonly Parameter: unique symbol }>()("Parameter", {
+  attributes: list(AttributeList),
   modifiers: list(ParameterModifier),
   type: Schema.optionalKey(TypeRef),
   identifier: Identifier.Identifier,
@@ -1594,7 +1687,8 @@ export type Pattern =
  * @category statements
  */
 export class Block extends Schema.TaggedClass<Block, { readonly Block: unique symbol }>()("Block", {
-  statements: Schema.Array(StatementRef)
+  statements: Schema.Array(StatementRef),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1638,7 +1732,8 @@ export class LocalDeclaration extends Schema.TaggedClass<
   { readonly LocalDeclaration: unique symbol }
 >()("LocalDeclaration", {
   kind: Schema.Literals(["plain", "const", "using", "await using"]),
-  declaration: VariableDeclaration
+  declaration: VariableDeclaration,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1651,7 +1746,8 @@ export class ExpressionStatement extends Schema.TaggedClass<
   ExpressionStatement,
   { readonly ExpressionStatement: unique symbol }
 >()("ExpressionStatement", {
-  expression: ExpressionRef
+  expression: ExpressionRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1662,7 +1758,7 @@ export class ExpressionStatement extends Schema.TaggedClass<
  */
 export class EmptyStatement extends Schema.TaggedClass<EmptyStatement, { readonly EmptyStatement: unique symbol }>()(
   "EmptyStatement",
-  {}
+  { ...Trivia.fields }
 ) {}
 
 /**
@@ -1675,7 +1771,8 @@ export class EmptyStatement extends Schema.TaggedClass<EmptyStatement, { readonl
 export class If extends Schema.TaggedClass<If, { readonly If: unique symbol }>()("If", {
   condition: ExpressionRef,
   statement: StatementRef,
-  else: Schema.optionalKey(StatementRef)
+  else: Schema.optionalKey(StatementRef),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1716,7 +1813,8 @@ export class SwitchSection extends Schema.TaggedClass<SwitchSection, { readonly 
  */
 export class Switch extends Schema.TaggedClass<Switch, { readonly Switch: unique symbol }>()("Switch", {
   expression: ExpressionRef,
-  sections: list(SwitchSection)
+  sections: list(SwitchSection),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1727,7 +1825,8 @@ export class Switch extends Schema.TaggedClass<Switch, { readonly Switch: unique
  */
 export class While extends Schema.TaggedClass<While, { readonly While: unique symbol }>()("While", {
   condition: ExpressionRef,
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1738,7 +1837,8 @@ export class While extends Schema.TaggedClass<While, { readonly While: unique sy
  */
 export class Do extends Schema.TaggedClass<Do, { readonly Do: unique symbol }>()("Do", {
   statement: StatementRef,
-  condition: ExpressionRef
+  condition: ExpressionRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1752,7 +1852,8 @@ export class For extends Schema.TaggedClass<For, { readonly For: unique symbol }
   initializer: Schema.optionalKey(Schema.Union([VariableDeclaration, Schema.NonEmptyArray(ExpressionRef)])),
   condition: Schema.optionalKey(ExpressionRef),
   incrementors: list(ExpressionRef),
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1767,7 +1868,8 @@ export class ForEach extends Schema.TaggedClass<ForEach, { readonly ForEach: uni
   type: Schema.Union([Schema.Literal("var"), TypeRef]),
   designation: Designation,
   expression: ExpressionRef,
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1776,7 +1878,9 @@ export class ForEach extends Schema.TaggedClass<ForEach, { readonly ForEach: uni
  * @since 0.0.0
  * @category statements
  */
-export class Break extends Schema.TaggedClass<Break, { readonly Break: unique symbol }>()("Break", {}) {}
+export class Break extends Schema.TaggedClass<Break, { readonly Break: unique symbol }>()("Break", {
+  ...Trivia.fields
+}) {}
 
 /**
  * `continue;`.
@@ -1784,7 +1888,9 @@ export class Break extends Schema.TaggedClass<Break, { readonly Break: unique sy
  * @since 0.0.0
  * @category statements
  */
-export class Continue extends Schema.TaggedClass<Continue, { readonly Continue: unique symbol }>()("Continue", {}) {}
+export class Continue extends Schema.TaggedClass<Continue, { readonly Continue: unique symbol }>()("Continue", {
+  ...Trivia.fields
+}) {}
 
 /**
  * `return;` or `return x;`.
@@ -1793,7 +1899,8 @@ export class Continue extends Schema.TaggedClass<Continue, { readonly Continue: 
  * @category statements
  */
 export class Return extends Schema.TaggedClass<Return, { readonly Return: unique symbol }>()("Return", {
-  expression: Schema.optionalKey(ExpressionRef)
+  expression: Schema.optionalKey(ExpressionRef),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1803,7 +1910,8 @@ export class Return extends Schema.TaggedClass<Return, { readonly Return: unique
  * @category statements
  */
 export class Throw extends Schema.TaggedClass<Throw, { readonly Throw: unique symbol }>()("Throw", {
-  expression: Schema.optionalKey(ExpressionRef)
+  expression: Schema.optionalKey(ExpressionRef),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1813,7 +1921,8 @@ export class Throw extends Schema.TaggedClass<Throw, { readonly Throw: unique sy
  * @category statements
  */
 export class Goto extends Schema.TaggedClass<Goto, { readonly Goto: unique symbol }>()("Goto", {
-  target: Schema.Union([Identifier.Identifier, Schema.Literal("default"), Schema.Struct({ case: ExpressionRef })])
+  target: Schema.Union([Identifier.Identifier, Schema.Literal("default"), Schema.Struct({ case: ExpressionRef })]),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1823,7 +1932,8 @@ export class Goto extends Schema.TaggedClass<Goto, { readonly Goto: unique symbo
  * @category statements
  */
 export class Yield extends Schema.TaggedClass<Yield, { readonly Yield: unique symbol }>()("Yield", {
-  expression: Schema.optionalKey(ExpressionRef)
+  expression: Schema.optionalKey(ExpressionRef),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1852,7 +1962,8 @@ export class Try extends Schema.TaggedClass<Try, { readonly Try: unique symbol }
   Schema.Struct({
     block: Block,
     catches: list(Catch),
-    finally: Schema.optionalKey(Block)
+    finally: Schema.optionalKey(Block),
+    ...Trivia.fields
   }).check(
     Schema.makeFilter(
       (self: { readonly catches: ReadonlyArray<Catch>; readonly finally?: Block }): true | string =>
@@ -1878,7 +1989,8 @@ export class Try extends Schema.TaggedClass<Try, { readonly Try: unique symbol }
 export class Using extends Schema.TaggedClass<Using, { readonly Using: unique symbol }>()("Using", {
   isAwait: Schema.Boolean,
   resource: Schema.Union([VariableDeclaration, ExpressionRef]),
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1889,7 +2001,8 @@ export class Using extends Schema.TaggedClass<Using, { readonly Using: unique sy
  */
 export class Lock extends Schema.TaggedClass<Lock, { readonly Lock: unique symbol }>()("Lock", {
   expression: ExpressionRef,
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1900,7 +2013,8 @@ export class Lock extends Schema.TaggedClass<Lock, { readonly Lock: unique symbo
  */
 export class Fixed extends Schema.TaggedClass<Fixed, { readonly Fixed: unique symbol }>()("Fixed", {
   declaration: VariableDeclaration,
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1913,7 +2027,8 @@ export class KeywordBlock extends Schema.TaggedClass<KeywordBlock, { readonly Ke
   "KeywordBlock",
   {
     keyword: Schema.Literals(["checked", "unchecked", "unsafe"]),
-    block: Block
+    block: Block,
+    ...Trivia.fields
   }
 ) {}
 
@@ -1925,7 +2040,8 @@ export class KeywordBlock extends Schema.TaggedClass<KeywordBlock, { readonly Ke
  */
 export class Labeled extends Schema.TaggedClass<Labeled, { readonly Labeled: unique symbol }>()("Labeled", {
   identifier: Identifier.Identifier,
-  statement: StatementRef
+  statement: StatementRef,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1958,7 +2074,8 @@ export class LocalFunction extends Schema.TaggedClass<LocalFunction, { readonly 
     typeParameters: list(TypeParameter),
     parameters: list(Parameter),
     constraints: list(TypeParameterConstraintClause),
-    body: Schema.Union([Block, ExpressionRef])
+    body: Schema.Union([Block, ExpressionRef]),
+    ...Trivia.fields
   }
 ) {}
 
@@ -2022,3 +2139,696 @@ export type Statement =
   | KeywordBlock
   | Labeled
   | LocalFunction
+
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+
+/**
+ * A declaration modifier. The printer writes them in the order .NET's
+ * coding conventions recommend, with `ref` and `partial` last, where C#
+ * requires them.
+ *
+ * @see https://learn.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/ide0036
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Modifier = Schema.Literals([
+  "public",
+  "private",
+  "protected",
+  "internal",
+  "file",
+  "const",
+  "static",
+  "extern",
+  "new",
+  "virtual",
+  "abstract",
+  "sealed",
+  "override",
+  "readonly",
+  "unsafe",
+  "required",
+  "volatile",
+  "async",
+  "ref",
+  "partial"
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Modifier = typeof Modifier.Type
+
+const NameRef = Schema.suspend((): Schema.Schema<Name> => Name)
+const MemberRef = Schema.suspend((): Schema.Schema<Member> => Member)
+
+// The attributes, modifiers and comments every member can carry.
+const memberFields = {
+  attributes: list(AttributeList),
+  modifiers: list(Modifier),
+  ...Trivia.fields
+}
+
+/**
+ * An entry in a type's base list, with constructor arguments for the base
+ * class of a type with a primary constructor (`class B(int x) : A(x)`).
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class BaseType extends Schema.TaggedClass<BaseType, { readonly BaseType: unique symbol }>()("BaseType", {
+  type: TypeRef,
+  arguments: Schema.optionalKey(Schema.Array(Schema.suspend((): Schema.Schema<Argument> => Argument)))
+}) {}
+
+/**
+ * The kinds of type declaration that hold members.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const TypeKind = Schema.Literals(["class", "struct", "interface", "record", "record struct"])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type TypeKind = typeof TypeKind.Type
+
+/**
+ * A class, struct, interface or record. `parameters` is a primary
+ * constructor (or a record's positional parameters); leaving out `members`
+ * ends the declaration with `;`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class TypeDeclaration extends Schema.TaggedClass<TypeDeclaration, { readonly TypeDeclaration: unique symbol }>()(
+  "TypeDeclaration",
+  Schema.Struct({
+    ...memberFields,
+    kind: TypeKind,
+    identifier: Identifier.Identifier,
+    typeParameters: list(TypeParameter),
+    parameters: Schema.optionalKey(Schema.Array(Parameter)),
+    baseList: list(BaseType),
+    constraints: list(TypeParameterConstraintClause),
+    members: Schema.optionalKey(Schema.Array(MemberRef))
+  }).check(
+    Schema.makeFilter(
+      (self: { readonly kind: TypeKind; readonly parameters?: ReadonlyArray<Parameter> }): true | string =>
+        self.kind !== "interface" || self.parameters === undefined || "an interface can't have a primary constructor",
+      {
+        identifier: "CSharpTypeDeclaration",
+        title: "C# type declaration",
+        description: "a type declaration whose kind allows its parts"
+      }
+    ),
+    Schema.makeFilter(
+      (self: {
+        readonly baseList: ReadonlyArray<BaseType>
+        readonly parameters?: ReadonlyArray<Parameter>
+      }): true | string =>
+        Arr.every(
+          self.baseList,
+          (base, i) => base.arguments === undefined || (i === 0 && self.parameters !== undefined)
+        ) || "only the first base type, of a type with a primary constructor, takes arguments",
+      {
+        identifier: "CSharpBaseArguments",
+        title: "C# base arguments",
+        description: "base constructor arguments only where C# allows them"
+      }
+    )
+  )
+) {}
+
+/**
+ * A member of an enum, with an optional value.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumMember extends Schema.TaggedClass<EnumMember, { readonly EnumMember: unique symbol }>()("EnumMember", {
+  attributes: list(AttributeList),
+  identifier: Identifier.Identifier,
+  value: Schema.optionalKey(ExpressionRef),
+  ...Trivia.fields
+}) {}
+
+/**
+ * An enum, with an optional underlying type.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumDeclaration extends Schema.TaggedClass<EnumDeclaration, { readonly EnumDeclaration: unique symbol }>()(
+  "EnumDeclaration",
+  {
+    ...memberFields,
+    identifier: Identifier.Identifier,
+    baseType: Schema.optionalKey(TypeRef),
+    members: list(EnumMember)
+  }
+) {}
+
+/**
+ * A delegate type.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class DelegateDeclaration extends Schema.TaggedClass<
+  DelegateDeclaration,
+  { readonly DelegateDeclaration: unique symbol }
+>()("DelegateDeclaration", {
+  ...memberFields,
+  returnType: TypeRef,
+  identifier: Identifier.Identifier,
+  typeParameters: list(TypeParameter),
+  parameters: list(Parameter),
+  constraints: list(TypeParameterConstraintClause)
+}) {}
+
+/**
+ * A body: a block, or an expression after `=>`. Leaving a body out prints
+ * `;`, for an abstract, interface, `extern` or `partial` member.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Body = Schema.Union([Schema.suspend((): Schema.Schema<Block> => Block), ExpressionRef])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Body = Block | Expression
+
+/**
+ * A method. `explicitInterface` names the interface an explicit
+ * implementation is for.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class MethodDeclaration extends Schema.TaggedClass<
+  MethodDeclaration,
+  { readonly MethodDeclaration: unique symbol }
+>()("MethodDeclaration", {
+  ...memberFields,
+  returnType: TypeRef,
+  explicitInterface: Schema.optionalKey(NameRef),
+  identifier: Identifier.Identifier,
+  typeParameters: list(TypeParameter),
+  parameters: list(Parameter),
+  constraints: list(TypeParameterConstraintClause),
+  body: Schema.optionalKey(Body)
+}) {}
+
+/**
+ * A constructor's call of another, `: base(…)` or `: this(…)`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ConstructorInitializer extends Schema.TaggedClass<
+  ConstructorInitializer,
+  { readonly ConstructorInitializer: unique symbol }
+>()("ConstructorInitializer", {
+  kind: Schema.Literals(["base", "this"]),
+  arguments: list(Schema.suspend((): Schema.Schema<Argument> => Argument))
+}) {}
+
+/**
+ * A constructor, or a static constructor with the `static` modifier. Its
+ * identifier must be its type's.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ConstructorDeclaration extends Schema.TaggedClass<
+  ConstructorDeclaration,
+  { readonly ConstructorDeclaration: unique symbol }
+>()("ConstructorDeclaration", {
+  ...memberFields,
+  identifier: Identifier.Identifier,
+  parameters: list(Parameter),
+  initializer: Schema.optionalKey(ConstructorInitializer),
+  body: Schema.optionalKey(Body)
+}) {}
+
+/**
+ * A finalizer, `~Name()`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class DestructorDeclaration extends Schema.TaggedClass<
+  DestructorDeclaration,
+  { readonly DestructorDeclaration: unique symbol }
+>()("DestructorDeclaration", {
+  ...memberFields,
+  identifier: Identifier.Identifier,
+  body: Schema.optionalKey(Body)
+}) {}
+
+const explicitlyTyped = Schema.makeFilter(
+  (self: { readonly declaration: VariableDeclaration }): true | string =>
+    self.declaration.type !== "var" || "a field's type can't be var",
+  {
+    identifier: "CSharpFieldType",
+    title: "C# field type",
+    description: "a field declared with a type, not var"
+  }
+)
+
+/**
+ * A field, or a constant with the `const` modifier.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class FieldDeclaration extends Schema.TaggedClass<
+  FieldDeclaration,
+  { readonly FieldDeclaration: unique symbol }
+>()(
+  "FieldDeclaration",
+  Schema.Struct({
+    ...memberFields,
+    declaration: VariableDeclaration
+  }).check(explicitlyTyped)
+) {}
+
+/**
+ * An event declared like a field, `event EventHandler? Changed;`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EventFieldDeclaration extends Schema.TaggedClass<
+  EventFieldDeclaration,
+  { readonly EventFieldDeclaration: unique symbol }
+>()(
+  "EventFieldDeclaration",
+  Schema.Struct({
+    ...memberFields,
+    declaration: VariableDeclaration
+  }).check(explicitlyTyped)
+) {}
+
+/**
+ * The kind of an accessor.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const AccessorKind = Schema.Literals(["get", "set", "init", "add", "remove"])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type AccessorKind = typeof AccessorKind.Type
+
+/**
+ * An accessor of a property, indexer or event. Without a body it is an
+ * auto-accessor, `get;`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class Accessor extends Schema.TaggedClass<Accessor, { readonly Accessor: unique symbol }>()("Accessor", {
+  ...memberFields,
+  kind: AccessorKind,
+  body: Schema.optionalKey(Body)
+}) {}
+
+/**
+ * A property: accessors, optionally with an initializer, or an expression
+ * body (`int X => 1;`).
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class PropertyDeclaration extends Schema.TaggedClass<
+  PropertyDeclaration,
+  { readonly PropertyDeclaration: unique symbol }
+>()(
+  "PropertyDeclaration",
+  Schema.Struct({
+    ...memberFields,
+    type: TypeRef,
+    explicitInterface: Schema.optionalKey(NameRef),
+    identifier: Identifier.Identifier,
+    accessors: Schema.optionalKey(Schema.NonEmptyArray(Accessor)),
+    expressionBody: Schema.optionalKey(ExpressionRef),
+    initializer: Schema.optionalKey(ExpressionRef)
+  }).check(
+    Schema.makeFilter(
+      (self: {
+        readonly accessors?: ReadonlyArray<Accessor>
+        readonly expressionBody?: Expression
+        readonly initializer?: Expression
+      }): true | string =>
+        (self.accessors === undefined) !== (self.expressionBody === undefined) &&
+        (self.initializer === undefined || self.accessors !== undefined)
+          ? true
+          : "a property has accessors (and perhaps an initializer) or an expression body",
+      {
+        identifier: "CSharpProperty",
+        title: "C# property",
+        description: "a property with accessors or an expression body"
+      }
+    )
+  )
+) {}
+
+/**
+ * An indexer, `this[int i]`, with accessors or an expression body.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class IndexerDeclaration extends Schema.TaggedClass<
+  IndexerDeclaration,
+  { readonly IndexerDeclaration: unique symbol }
+>()(
+  "IndexerDeclaration",
+  Schema.Struct({
+    ...memberFields,
+    type: TypeRef,
+    explicitInterface: Schema.optionalKey(NameRef),
+    parameters: Schema.NonEmptyArray(Parameter),
+    accessors: Schema.optionalKey(Schema.NonEmptyArray(Accessor)),
+    expressionBody: Schema.optionalKey(ExpressionRef)
+  }).check(
+    Schema.makeFilter(
+      (self: { readonly accessors?: ReadonlyArray<Accessor>; readonly expressionBody?: Expression }): true | string =>
+        (self.accessors === undefined) !== (self.expressionBody === undefined) ||
+        "an indexer has accessors or an expression body",
+      {
+        identifier: "CSharpIndexer",
+        title: "C# indexer",
+        description: "an indexer with accessors or an expression body"
+      }
+    )
+  )
+) {}
+
+/**
+ * An event with `add` and `remove` accessors.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EventDeclaration extends Schema.TaggedClass<
+  EventDeclaration,
+  { readonly EventDeclaration: unique symbol }
+>()("EventDeclaration", {
+  ...memberFields,
+  type: TypeRef,
+  explicitInterface: Schema.optionalKey(NameRef),
+  identifier: Identifier.Identifier,
+  accessors: Schema.NonEmptyArray(Accessor)
+}) {}
+
+/**
+ * The operators a type can overload. Which are unary and which binary is
+ * up to the parameters.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const OverloadableOperator = Schema.Literals([
+  "+",
+  "-",
+  "!",
+  "~",
+  "++",
+  "--",
+  "true",
+  "false",
+  "*",
+  "/",
+  "%",
+  "&",
+  "|",
+  "^",
+  "<<",
+  ">>",
+  ">>>",
+  "==",
+  "!=",
+  "<",
+  ">",
+  "<=",
+  ">="
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type OverloadableOperator = typeof OverloadableOperator.Type
+
+/**
+ * A user-defined operator, `operator +`, or `operator checked +` when
+ * `isChecked`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class OperatorDeclaration extends Schema.TaggedClass<
+  OperatorDeclaration,
+  { readonly OperatorDeclaration: unique symbol }
+>()("OperatorDeclaration", {
+  ...memberFields,
+  returnType: TypeRef,
+  explicitInterface: Schema.optionalKey(NameRef),
+  operator: OverloadableOperator,
+  isChecked: Schema.Boolean,
+  parameters: Schema.NonEmptyArray(Parameter),
+  body: Schema.optionalKey(Body)
+}) {}
+
+/**
+ * A user-defined conversion, `implicit operator T(…)` or `explicit operator
+ * T(…)`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ConversionOperatorDeclaration extends Schema.TaggedClass<
+  ConversionOperatorDeclaration,
+  { readonly ConversionOperatorDeclaration: unique symbol }
+>()("ConversionOperatorDeclaration", {
+  ...memberFields,
+  kind: Schema.Literals(["implicit", "explicit"]),
+  explicitInterface: Schema.optionalKey(NameRef),
+  isChecked: Schema.Boolean,
+  type: TypeRef,
+  parameters: Schema.NonEmptyArray(Parameter),
+  body: Schema.optionalKey(Body)
+}) {}
+
+/**
+ * An extension block, `extension<T>(Receiver receiver) { … }`, which
+ * belongs in a static, non-generic class. The receiver parameter may leave
+ * out its name when only static members use it.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ExtensionBlockDeclaration extends Schema.TaggedClass<
+  ExtensionBlockDeclaration,
+  { readonly ExtensionBlockDeclaration: unique symbol }
+>()("ExtensionBlockDeclaration", {
+  attributes: list(AttributeList),
+  typeParameters: list(TypeParameter),
+  receiverType: TypeRef,
+  receiver: Schema.optionalKey(Identifier.Identifier),
+  receiverModifiers: list(ParameterModifier),
+  constraints: list(TypeParameterConstraintClause),
+  members: list(MemberRef),
+  ...Trivia.fields
+}) {}
+
+/**
+ * `extern alias Name;`.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export class ExternAlias extends Schema.TaggedClass<ExternAlias, { readonly ExternAlias: unique symbol }>()(
+  "ExternAlias",
+  {
+    identifier: Identifier.Identifier,
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * A `using` directive: of a namespace, `static` for a type's members, or
+ * an alias for any type. `global` ones print before the rest, as C#
+ * requires.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export class UsingDirective extends Schema.TaggedClass<UsingDirective, { readonly UsingDirective: unique symbol }>()(
+  "UsingDirective",
+  Schema.Struct({
+    isGlobal: Schema.Boolean,
+    isStatic: Schema.Boolean,
+    alias: Schema.optionalKey(Identifier.Identifier),
+    target: TypeRef,
+    ...Trivia.fields
+  }).check(
+    Schema.makeFilter(
+      (self: {
+        readonly isStatic: boolean
+        readonly alias?: Identifier.Identifier
+        readonly target: Type
+      }): true | string =>
+        self.isStatic && self.alias !== undefined
+          ? "a using directive is static or an alias, not both"
+          : self.isStatic || self.alias !== undefined || isName(self.target) || "a namespace using names a namespace",
+      {
+        identifier: "CSharpUsingDirective",
+        title: "C# using directive",
+        description: "a namespace, static or alias using directive"
+      }
+    )
+  )
+) {}
+
+const nameTags = ["IdentifierName", "GenericName", "QualifiedName", "AliasQualifiedName"] as const
+
+const isName = (node: Type): node is Name => Arr.some(nameTags, (tag) => P.isTagged(node, tag))
+
+/**
+ * A namespace with a body, which may nest.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export class NamespaceDeclaration extends Schema.TaggedClass<
+  NamespaceDeclaration,
+  { readonly NamespaceDeclaration: unique symbol }
+>()("NamespaceDeclaration", {
+  name: NameRef,
+  externs: list(ExternAlias),
+  usings: list(UsingDirective),
+  members: list(MemberRef),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A member of a type, namespace or compilation unit. Which members a
+ * container accepts is up to C#.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Member: Schema.Schema<Member> = Schema.Union([
+  TypeDeclaration,
+  EnumDeclaration,
+  DelegateDeclaration,
+  MethodDeclaration,
+  ConstructorDeclaration,
+  DestructorDeclaration,
+  FieldDeclaration,
+  EventFieldDeclaration,
+  PropertyDeclaration,
+  IndexerDeclaration,
+  EventDeclaration,
+  OperatorDeclaration,
+  ConversionOperatorDeclaration,
+  ExtensionBlockDeclaration,
+  NamespaceDeclaration
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Member =
+  | TypeDeclaration
+  | EnumDeclaration
+  | DelegateDeclaration
+  | MethodDeclaration
+  | ConstructorDeclaration
+  | DestructorDeclaration
+  | FieldDeclaration
+  | EventFieldDeclaration
+  | PropertyDeclaration
+  | IndexerDeclaration
+  | EventDeclaration
+  | OperatorDeclaration
+  | ConversionOperatorDeclaration
+  | ExtensionBlockDeclaration
+  | NamespaceDeclaration
+
+/**
+ * The `#nullable` setting a file starts with.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export const NullableContext = Schema.Literals(["enable", "disable", "restore"])
+
+/**
+ * @since 0.0.0
+ * @category compilation units
+ */
+export type NullableContext = typeof NullableContext.Type
+
+/**
+ * A whole file: directives, `extern alias`es and `using`s, assembly and
+ * module attributes, top-level statements, an optional file-scoped
+ * namespace, and members. Top-level statements come before the members, as
+ * C# requires, and can't share a file with a file-scoped namespace.
+ *
+ * @since 0.0.0
+ * @category compilation units
+ */
+export class CompilationUnit extends Schema.TaggedClass<CompilationUnit, { readonly CompilationUnit: unique symbol }>()(
+  "CompilationUnit",
+  Schema.Struct({
+    nullable: Schema.optionalKey(NullableContext),
+    externs: list(ExternAlias),
+    usings: list(UsingDirective),
+    attributes: list(AttributeList),
+    statements: list(StatementRef),
+    namespace: Schema.optionalKey(NameRef),
+    members: list(MemberRef),
+    ...Trivia.fields
+  }).check(
+    Schema.makeFilter(
+      (self: { readonly statements: ReadonlyArray<Statement>; readonly namespace?: Name }): true | string =>
+        Arr.isReadonlyArrayEmpty(self.statements) ||
+        self.namespace === undefined ||
+        "top-level statements can't share a file with a file-scoped namespace",
+      {
+        identifier: "CSharpCompilationUnit",
+        title: "C# compilation unit",
+        description: "a file with top-level statements or a file-scoped namespace"
+      }
+    ),
+    Schema.makeFilter(
+      (self: { readonly attributes: ReadonlyArray<AttributeList> }): true | string =>
+        Arr.every(
+          self.attributes,
+          (attributes) => attributes.target === "assembly" || attributes.target === "module"
+        ) || "a file's attributes must target the assembly or the module",
+      {
+        identifier: "CSharpGlobalAttributes",
+        title: "C# global attributes",
+        description: "assembly and module attributes"
+      }
+    )
+  )
+) {}
