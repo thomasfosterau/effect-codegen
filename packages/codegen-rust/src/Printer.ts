@@ -10,6 +10,7 @@ import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
 import type * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Arr from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as P from "effect/Predicate"
@@ -669,10 +670,12 @@ const delimiters = { paren: ["(", ")"], bracket: ["[", "]"], brace: [" {", "}"] 
  * @since 0.0.0
  * @category macros
  */
-export const macro = (node: Ast.Macro): Doc.Doc => {
+export const macro = (node: Ast.Macro): Doc.Doc => Doc.concat(path(node.path, "expr"), Doc.text("!"), macroBody(node))
+
+const macroBody = (node: Ast.Macro): Doc.Doc => {
   const [open, close] = delimiters[node.delimiter]
   const inner = node.delimiter === "brace" && node.tokens !== "" ? ` ${node.tokens} ` : node.tokens
-  return Doc.concat(path(node.path, "expr"), Doc.text("!"), Doc.text(open), Doc.text(inner), Doc.text(close))
+  return Doc.concat(Doc.text(open), Doc.text(inner), Doc.text(close))
 }
 
 // ---------------------------------------------------------------------------
@@ -704,9 +707,9 @@ const letInit = (init: Ast.LocalInit): Doc.Doc => {
 }
 
 const stmt = (node: Ast.Stmt, last: boolean): Doc.Doc =>
-  withTrivia(
-    Match.valueTags(node, {
-      Local: (local) =>
+  Match.valueTags(node, {
+    Local: (local) =>
+      withTrivia(
         Doc.concat(
           Doc.text("let "),
           pat(local.pat),
@@ -714,17 +717,21 @@ const stmt = (node: Ast.Stmt, last: boolean): Doc.Doc =>
           local.init === undefined ? Doc.empty : letInit(local.init),
           Doc.text(";")
         ),
-      StmtExpr: (s) =>
+        local
+      ),
+    StmtExpr: (s) =>
+      withTrivia(
         Doc.concat(
           statementExpr(s.expr),
           // Only a block-like expression can end a statement without `;`
           // anywhere but last.
           s.semi || (!last && !isBlockLike(s.expr)) ? Doc.text(";") : Doc.empty
         ),
-      StmtMacro: (s) => Doc.concat(macro(s.mac), s.mac.delimiter === "brace" ? Doc.empty : Doc.text(";"))
-    }),
-    node
-  )
+        s
+      ),
+    StmtMacro: (s) => withTrivia(Doc.concat(macro(s.mac), s.mac.delimiter === "brace" ? Doc.empty : Doc.text(";")), s),
+    StmtItem: (s) => item(s.item)
+  })
 
 /**
  * Prints a block, one statement per line.
@@ -1012,3 +1019,498 @@ const typeNoPlus = (node: Ast.Type): Doc.Doc =>
   (P.isTagged(node, "TypeImplTrait") || P.isTagged(node, "TypeTraitObject")) && node.bounds.length > 1
     ? Doc.concat(Doc.text("("), type(node), Doc.text(")"))
     : type(node)
+
+// ---------------------------------------------------------------------------
+// Attributes and visibility
+// ---------------------------------------------------------------------------
+
+const meta: (node: Ast.Meta) => Doc.Doc = Match.type<Ast.Meta>().pipe(
+  Match.tagsExhaustive({
+    MetaPath: (node) => path(node.path, "expr"),
+    MetaList: (node) => Doc.concat(path(node.path, "expr"), Doc.text("("), Doc.text(node.tokens), Doc.text(")")),
+    MetaNameValue: (node) => Doc.concat(path(node.path, "expr"), Doc.text(" = "), expr(node.value))
+  })
+)
+
+/**
+ * Prints an attribute: `#[derive(Debug)]` or `#![allow(dead_code)]`.
+ *
+ * @since 0.0.0
+ * @category attributes
+ */
+export const attribute = (node: Ast.Attribute): Doc.Doc =>
+  Doc.concat(
+    Doc.text(node.inner === true ? "#![" : "#["),
+    node.unsafety === true ? Doc.concat(Doc.text("unsafe("), meta(node.meta), Doc.text(")")) : meta(node.meta),
+    Doc.text("]")
+  )
+
+// Outer attributes, each on its own line above what they apply to.
+const outerAttrs = (node: { readonly attrs?: ReadonlyArray<Ast.Attribute> }): Doc.Doc =>
+  Doc.concat(...Arr.map(node.attrs ?? [], (attr) => Doc.concat(attribute(attr), Doc.hardline)))
+
+// Attributes on a parameter or tuple field stay on its line.
+const inlineAttrs = (node: { readonly attrs?: ReadonlyArray<Ast.Attribute> }): Doc.Doc =>
+  Doc.concat(...Arr.map(node.attrs ?? [], (attr) => Doc.concat(attribute(attr), Doc.text(" "))))
+
+/**
+ * Prints a visibility followed by a space, or nothing for private.
+ *
+ * @since 0.0.0
+ * @category visibility
+ */
+export const visibility = (node: { readonly vis?: Ast.Visibility }): Doc.Doc =>
+  node.vis === undefined
+    ? Doc.empty
+    : Doc.concat(
+        P.isString(node.vis) ? Doc.text(node.vis) : Doc.concat(Doc.text("pub(in "), path(node.vis.path), Doc.text(")")),
+        Doc.text(" ")
+      )
+
+// ---------------------------------------------------------------------------
+// Items
+// ---------------------------------------------------------------------------
+
+// The `where` clause, then what follows it (`{`, `;`, `= …`). A short clause
+// stays on the line; a long one, or one before a multi-line body, puts each
+// predicate on its own line and what follows on the next.
+const whereThen = (node: { readonly generics?: Ast.Generics }, next: Doc.Doc, spaced: boolean): Doc.Doc => {
+  const predicates = node.generics?.whereClause ?? []
+  return Arr.isReadonlyArrayNonEmpty(predicates)
+    ? Doc.group(
+        Doc.concat(
+          Doc.line,
+          Doc.text("where"),
+          Doc.indent(
+            Doc.concat(
+              Doc.line,
+              Doc.join(Arr.map(predicates, wherePredicate), Doc.concat(Doc.text(","), Doc.line)),
+              Doc.ifBreak(Doc.text(","))
+            )
+          ),
+          spaced ? Doc.line : Doc.softline,
+          next
+        )
+      )
+    : Doc.concat(spaced ? Doc.text(" ") : Doc.empty, next)
+}
+
+const params = (node: { readonly generics?: Ast.Generics }): Doc.Doc =>
+  node.generics === undefined ? Doc.empty : genericParams(node.generics)
+
+const fnArg: (node: Ast.FnArg) => Doc.Doc = Match.type<Ast.FnArg>().pipe(
+  Match.tagsExhaustive({
+    Receiver: (node) =>
+      Doc.concat(
+        node.mutable === true ? Doc.text("mut self") : Doc.text("self"),
+        node.ty === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(node.ty))
+      ),
+    RefReceiver: (node) =>
+      Doc.concat(
+        Doc.text("&"),
+        node.lifetime === undefined ? Doc.empty : Doc.concat(lifetime(node.lifetime), Doc.text(" ")),
+        node.mutable === true ? Doc.text("mut ") : Doc.empty,
+        Doc.text("self")
+      ),
+    PatType: (node) =>
+      Doc.concat(
+        inlineAttrs(node),
+        // Function parameters can't be bare or-patterns.
+        P.isTagged(node.pat, "PatOr") ? parens(pat(node.pat)) : pat(node.pat),
+        Doc.text(": "),
+        type(node.ty)
+      )
+  })
+)
+
+const signature = (node: Ast.Signature): Doc.Doc =>
+  Doc.concat(
+    node.constness === true ? Doc.text("const ") : Doc.empty,
+    node.asyncness === true ? Doc.text("async ") : Doc.empty,
+    node.unsafety === true ? Doc.text("unsafe ") : Doc.empty,
+    node.abi === undefined ? Doc.empty : Doc.concat(Doc.text("extern "), literal(node.abi), Doc.text(" ")),
+    Doc.text("fn "),
+    ident(node.ident),
+    params(node),
+    list("(", ")", Arr.map(node.inputs, fnArg)),
+    returnType(node)
+  )
+
+// `{ items }`, with a blank line between items unless both are one-liners of
+// the same kind, such as consecutive `use` declarations.
+const itemsBlock = (docs: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(docs)
+    ? Doc.concat(Doc.text("{"), Doc.indent(Doc.concat(Doc.hardline, ...docs)), Doc.hardline, Doc.text("}"))
+    : Doc.text("{}")
+
+const groupable = HashSet.make(
+  "ItemUse",
+  "ItemConst",
+  "ItemStatic",
+  "ItemType",
+  "ImplItemConst",
+  "ImplItemType",
+  "TraitItemConst",
+  "TraitItemType"
+)
+
+const separated = <A extends { readonly _tag: string }>(
+  nodes: ReadonlyArray<A>,
+  print: (node: A) => Doc.Doc
+): ReadonlyArray<Doc.Doc> =>
+  Arr.map(nodes, (node, i) => {
+    const previous = i === 0 ? undefined : nodes[i - 1]
+    const tight = previous !== undefined && previous._tag === node._tag && HashSet.has(groupable, node._tag)
+    return i === 0
+      ? print(node)
+      : Doc.concat(tight ? Doc.hardline : Doc.concat(Doc.hardline, Doc.hardline), print(node))
+  })
+
+const fieldNamed = (node: Ast.Field): Doc.Doc =>
+  withTrivia(
+    Doc.concat(outerAttrs(node), visibility(node), ident(node.ident), Doc.text(": "), type(node.ty), Doc.text(",")),
+    node
+  )
+
+const tupleField = (node: Ast.TupleField): Doc.Doc => Doc.concat(inlineAttrs(node), visibility(node), type(node.ty))
+
+const namedFields = (fields: ReadonlyArray<Ast.Field>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(fields)
+    ? Doc.concat(
+        Doc.text("{"),
+        Doc.indent(Doc.concat(Doc.hardline, Doc.join(Arr.map(fields, fieldNamed), Doc.hardline))),
+        Doc.hardline,
+        Doc.text("}")
+      )
+    : Doc.text("{}")
+
+// A struct's body: the `where` clause goes before named fields but after
+// tuple fields.
+const structBody = (node: { readonly generics?: Ast.Generics; readonly fields: Ast.Fields }): Doc.Doc =>
+  Match.valueTags(node.fields, {
+    FieldsNamed: (fields) => whereThen(node, namedFields(fields.named), true),
+    FieldsUnnamed: (fields) =>
+      Doc.concat(list("(", ")", Arr.map(fields.unnamed, tupleField)), whereThen(node, Doc.text(";"), false)),
+    FieldsUnit: () => whereThen(node, Doc.text(";"), false)
+  })
+
+const variant = (node: Ast.Variant): Doc.Doc =>
+  withTrivia(
+    Doc.concat(
+      outerAttrs(node),
+      ident(node.ident),
+      Match.valueTags(node.fields, {
+        FieldsNamed: (fields) =>
+          braced(
+            Doc.empty,
+            Arr.map(fields.named, (field) =>
+              Doc.concat(inlineAttrs(field), visibility(field), ident(field.ident), Doc.text(": "), type(field.ty))
+            )
+          ),
+        FieldsUnnamed: (fields) => list("(", ")", Arr.map(fields.unnamed, tupleField)),
+        FieldsUnit: () => Doc.empty
+      }),
+      node.discriminant === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expr(node.discriminant)),
+      Doc.text(",")
+    ),
+    node
+  )
+
+const itemMacro = (node: Ast.ItemMacro): Doc.Doc =>
+  withTrivia(
+    Doc.concat(
+      outerAttrs(node),
+      node.ident === undefined
+        ? macro(node.mac)
+        : Doc.concat(path(node.mac.path, "expr"), Doc.text("! "), ident(node.ident), macroBody(node.mac)),
+      node.mac.delimiter === "brace" ? Doc.empty : Doc.text(";")
+    ),
+    node
+  )
+
+const implItem: (node: Ast.ImplItem) => Doc.Doc = Match.type<Ast.ImplItem>().pipe(
+  Match.tagsExhaustive({
+    ImplItemConst: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("const "),
+          ident(node.ident),
+          Doc.text(": "),
+          type(node.ty),
+          Doc.text(" = "),
+          expr(node.expr),
+          Doc.text(";")
+        ),
+        node
+      ),
+    ImplItemFn: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          signature(node.sig),
+          whereThen(node.sig, block(node.block), true)
+        ),
+        node
+      ),
+    ImplItemType: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("type "),
+          ident(node.ident),
+          params(node),
+          Doc.text(" = "),
+          type(node.ty),
+          whereThen(node, Doc.text(";"), false)
+        ),
+        node
+      ),
+    ItemMacro: itemMacro
+  })
+)
+
+const traitItem: (node: Ast.TraitItem) => Doc.Doc = Match.type<Ast.TraitItem>().pipe(
+  Match.tagsExhaustive({
+    TraitItemConst: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          Doc.text("const "),
+          ident(node.ident),
+          Doc.text(": "),
+          type(node.ty),
+          node.default === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expr(node.default)),
+          Doc.text(";")
+        ),
+        node
+      ),
+    TraitItemFn: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          signature(node.sig),
+          whereThen(
+            node.sig,
+            node.default === undefined ? Doc.text(";") : block(node.default),
+            node.default !== undefined
+          )
+        ),
+        node
+      ),
+    TraitItemType: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          Doc.text("type "),
+          ident(node.ident),
+          params(node),
+          Arr.isReadonlyArrayNonEmpty(node.bounds) ? Doc.concat(Doc.text(": "), bounds(node.bounds)) : Doc.empty,
+          whereThen(
+            node,
+            Doc.concat(
+              node.default === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), type(node.default)),
+              Doc.text(";")
+            ),
+            false
+          )
+        ),
+        node
+      ),
+    ItemMacro: itemMacro
+  })
+)
+
+const useIdent = (node: Identifier.Identifier | Ast.PathKeyword): Doc.Doc => identOrKeyword(node)
+
+const useTree: (node: Ast.UseTree) => Doc.Doc = Match.type<Ast.UseTree>().pipe(
+  Match.tagsExhaustive({
+    UsePath: (node) => Doc.concat(useIdent(node.ident), Doc.text("::"), useTree(node.tree)),
+    UseName: (node) => useIdent(node.ident),
+    UseRename: (node) => Doc.concat(useIdent(node.ident), Doc.text(" as "), identOrKeyword(node.rename)),
+    UseGlob: () => Doc.text("*"),
+    UseGroup: (node) => list("{", "}", Arr.map(node.items, useTree))
+  })
+)
+
+/**
+ * Prints an item with its documentation, attributes and visibility.
+ * Generic items with a long `where` clause put each predicate on its own
+ * line and the body's `{` on the next.
+ *
+ * @since 0.0.0
+ * @category items
+ */
+export const item: (node: Ast.Item) => Doc.Doc = Match.type<Ast.Item>().pipe(
+  Match.tagsExhaustive({
+    ItemConst: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("const "),
+          identOrKeyword(node.ident),
+          Doc.text(": "),
+          type(node.ty),
+          Doc.text(" = "),
+          expr(node.expr),
+          Doc.text(";")
+        ),
+        node
+      ),
+    ItemEnum: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("enum "),
+          ident(node.ident),
+          params(node),
+          whereThen(
+            node,
+            Arr.isReadonlyArrayNonEmpty(node.variants)
+              ? Doc.concat(
+                  Doc.text("{"),
+                  Doc.indent(Doc.concat(Doc.hardline, Doc.join(Arr.map(node.variants, variant), Doc.hardline))),
+                  Doc.hardline,
+                  Doc.text("}")
+                )
+              : Doc.text("{}"),
+            true
+          )
+        ),
+        node
+      ),
+    ItemFn: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          signature(node.sig),
+          whereThen(node.sig, block(node.block), true)
+        ),
+        node
+      ),
+    ItemImpl: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          node.unsafety === true ? Doc.text("unsafe ") : Doc.empty,
+          Doc.text("impl"),
+          params(node),
+          Doc.text(" "),
+          node.trait === undefined
+            ? Doc.empty
+            : Doc.concat(
+                node.trait.negative === true ? Doc.text("!") : Doc.empty,
+                path(node.trait.path),
+                Doc.text(" for ")
+              ),
+          typeNoPlus(node.selfTy),
+          whereThen(node, itemsBlock(separated(node.items, implItem)), true)
+        ),
+        node
+      ),
+    ItemMacro: itemMacro,
+    ItemMod: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("mod "),
+          ident(node.ident),
+          node.content === undefined
+            ? Doc.text(";")
+            : Doc.concat(Doc.text(" "), itemsBlock(separated(node.content, item)))
+        ),
+        node
+      ),
+    ItemStatic: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text(node.mutable === true ? "static mut " : "static "),
+          ident(node.ident),
+          Doc.text(": "),
+          type(node.ty),
+          Doc.text(" = "),
+          expr(node.expr),
+          Doc.text(";")
+        ),
+        node
+      ),
+    ItemStruct: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("struct "),
+          ident(node.ident),
+          params(node),
+          structBody(node)
+        ),
+        node
+      ),
+    ItemTrait: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          node.unsafety === true ? Doc.text("unsafe ") : Doc.empty,
+          Doc.text("trait "),
+          ident(node.ident),
+          params(node),
+          Arr.isReadonlyArrayNonEmpty(node.supertraits)
+            ? Doc.concat(Doc.text(": "), bounds(node.supertraits))
+            : Doc.empty,
+          whereThen(node, itemsBlock(separated(node.items, traitItem)), true)
+        ),
+        node
+      ),
+    ItemType: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text("type "),
+          ident(node.ident),
+          params(node),
+          whereThen(node, Doc.concat(Doc.text("= "), type(node.ty), Doc.text(";")), true)
+        ),
+        node
+      ),
+    ItemUse: (node) =>
+      withTrivia(
+        Doc.concat(
+          outerAttrs(node),
+          visibility(node),
+          Doc.text(node.leadingColon === true ? "use ::" : "use "),
+          useTree(node.tree),
+          Doc.text(";")
+        ),
+        node
+      )
+  })
+)
+
+/**
+ * Prints a whole source file: `//!` documentation, inner attributes, then
+ * the items with blank lines between them. Print the result with
+ * `SourceFile.make` and `SourceFile.print` (or `Emitter.emit`) from the core
+ * package to get the final newline.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export const file = (node: Ast.File): Doc.Doc => {
+  const docs = node.docs === undefined ? [] : [commentLines("//!", new Trivia.DocComment({ text: node.docs }))]
+  const attrs = Arr.isReadonlyArrayNonEmpty(node.attrs ?? [])
+    ? [Doc.join(Arr.map(node.attrs ?? [], attribute), Doc.hardline)]
+    : []
+  const items = Arr.isReadonlyArrayNonEmpty(node.items) ? [Doc.concat(...separated(node.items, item))] : []
+  return Doc.join([...docs, ...attrs, ...items], Doc.concat(Doc.hardline, Doc.hardline))
+}

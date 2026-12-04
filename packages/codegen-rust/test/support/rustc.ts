@@ -2,6 +2,7 @@
 // so tests can check a printed literal reads back as the value it was made
 // from. Like the rustfmt check, suites using this skip without rustc locally.
 import { describe } from "@effect/vitest"
+import * as Option from "effect/Option"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -46,6 +47,24 @@ ${writes}
     const compiled = await run("rustc", ["--edition", "2024", "-o", binary, "-"], program)
     if (compiled.status !== 0) throw new Error(compiled.stderr)
     return split((await run(binary, [])).stdout, 0)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Type-checks `source` as a Rust 2024 library crate, returning rustc's
+ * errors if it doesn't compile.
+ */
+export const compileErrors = async (source: string): Promise<Option.Option<string>> => {
+  const dir = mkdtempSync(join(tmpdir(), "codegen-rust-"))
+  try {
+    const result = await run(
+      "rustc",
+      ["--edition", "2024", "--crate-type", "lib", "--emit", "metadata", "--out-dir", dir, "-"],
+      source
+    )
+    return result.status === 0 ? Option.none() : Option.some(result.stderr)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
