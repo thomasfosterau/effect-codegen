@@ -61,7 +61,10 @@ export interface Emitted {
  * @since 0.0.0
  * @category errors
  */
-export class DuplicatePathError extends Schema.TaggedError<DuplicatePathError>()("DuplicatePathError", {
+export class DuplicatePathError extends Schema.TaggedError<
+  DuplicatePathError,
+  { readonly DuplicatePathError: unique symbol }
+>()("DuplicatePathError", {
   path: Schema.String
 }) {
   override get message(): string {
@@ -75,7 +78,10 @@ export class DuplicatePathError extends Schema.TaggedError<DuplicatePathError>()
  * @since 0.0.0
  * @category errors
  */
-export class OutsideDirectoryError extends Schema.TaggedError<OutsideDirectoryError>()("OutsideDirectoryError", {
+export class OutsideDirectoryError extends Schema.TaggedError<
+  OutsideDirectoryError,
+  { readonly OutsideDirectoryError: unique symbol }
+>()("OutsideDirectoryError", {
   path: Schema.String,
   directory: Schema.String
 }) {
@@ -91,7 +97,7 @@ export class OutsideDirectoryError extends Schema.TaggedError<OutsideDirectoryEr
  * @since 0.0.0
  * @category errors
  */
-export class WriteError extends Schema.TaggedError<WriteError>()("WriteError", {
+export class WriteError extends Schema.TaggedError<WriteError, { readonly WriteError: unique symbol }>()("WriteError", {
   path: Schema.String,
   cause: Schema.declare(PlatformError.isPlatformError)
 }) {
