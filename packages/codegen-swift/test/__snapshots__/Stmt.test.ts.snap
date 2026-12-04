@@ -29,8 +29,10 @@ exports[`Swift statements > prints every statement, with conditions holding clos
   case .success(let value):
     print(value)
   case .failure(let error as URLError) where error.isRetryable,
-       1 ... 5:
+       .failure(let error):
     fallthrough
+  case 1 ... 5:
+    break
   default:
     break
   }

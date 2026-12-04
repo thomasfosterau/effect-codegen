@@ -77,11 +77,17 @@ const body: ReadonlyArray<Ast.Stmt> = [
               ),
               whereClause: Ast.member(ref("error"), id("isRetryable"))
             }),
+            new Ast.SwitchCaseItem({ pattern: enumCase("failure", letP(ident("error"))) })
+          ],
+          statements: [new Ast.FallThroughStmt({})]
+        }),
+        new Ast.SwitchCase({
+          items: [
             new Ast.SwitchCaseItem({
               pattern: new Ast.ExpressionPattern({ expression: Ast.infix(Ast.integer(1n), "...", Ast.integer(5n)) })
             })
           ],
-          statements: [new Ast.FallThroughStmt({})]
+          statements: [new Ast.BreakStmt({})]
         }),
         new Ast.SwitchCase({ statements: [new Ast.BreakStmt({})] })
       ]
