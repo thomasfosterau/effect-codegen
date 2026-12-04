@@ -1,0 +1,182 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`declarations > prints and parses ambient declarations 1`] = `
+"import fs = require("fs");
+import Units = Geometry.Units;
+
+declare module "untyped";
+
+declare module "lib" {
+  export function run(): void;
+
+  export class Client {
+    constructor(url: string);
+    close(): void;
+  }
+}
+
+export = fs;"
+`;
+
+exports[`declarations > prints every declaration 1`] = `
+"import "./setup.ts";
+import React from "react";
+import lodash, {
+  map,
+  default as other,
+  "a-b" as ab,
+  type Options,
+} from "lodash";
+import * as path from "node:path";
+import type { Config } from "./config.ts";
+import data from "./data.json" with { type: "json" };
+
+export function parse(input: string): number;
+export function parse(input: number): number;
+/** Reads a number. */
+export function parse(input: string | number): number {
+  return Number(input);
+}
+
+async function* ticks<T>(value: T) {
+  yield value;
+}
+
+@sealed
+@Reflect.metadata("kind")
+export abstract class Shape<T extends object>
+  extends Base<T>
+  implements Drawable, Comparable<Shape<T>>
+{
+  static count = 0;
+  private readonly id: string;
+  label?: string;
+  size!: number;
+  declare kind: string;
+  accessor color = "red";
+  @observable
+  [Symbol.species]: string;
+  [key: string]: unknown;
+
+  /** Makes a shape. */
+  constructor(
+    public readonly name: string,
+    id: string,
+  ) {
+    super();
+    this.id = id;
+  }
+
+  abstract area(): number;
+
+  @(first ?? second)
+  override async draw(scale?: number) {}
+
+  get description(): string {
+    return "shape";
+  }
+
+  set description(value: string) {}
+
+  static {
+    Shape.count = 1;
+  }
+}
+
+class Empty {}
+
+export interface Point<T> extends Base, Tagged<"point"> {
+  readonly x: T;
+  /** The vertical coordinate. */
+  y: T;
+  move(by: T): Point<T>;
+}
+
+interface Marker {}
+
+export type Id<T> = string | T;
+
+enum Color {
+  Red,
+  /** A string-named member. */
+  "light-green" = 2,
+}
+
+export const enum Direction {
+  Up = "UP",
+}
+
+export namespace Geometry.Units {
+  export const scale = 2;
+}
+
+declare global {}
+
+export { Color, Empty as "empty-class", type Marker as M };
+
+export * from "./a.ts";
+export * as b from "./b.ts";
+export type { T } from "./c.ts";
+
+export default { version: 1 };"
+`;
+
+exports[`end to end > prints a small program 1`] = `
+"/** A point in the plane. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export type Kind = "circle" | "square";
+
+export abstract class Shape {
+  constructor(readonly origin: Point) {}
+
+  abstract area(): number;
+
+  describe(): string {
+    return \`area \${this.area()}\`;
+  }
+}
+
+export class Circle extends Shape {
+  readonly kind = "circle";
+
+  constructor(
+    origin: Point,
+    private readonly radius: number,
+  ) {
+    super(origin);
+  }
+
+  override area(): number {
+    return Math.PI * this.radius ** 2;
+  }
+}
+
+export enum Unit {
+  Metre = 1,
+}"
+`;
+
+exports[`end to end > prints a small program 2`] = `
+"import { Circle, type Point } from "./geometry.ts";
+
+export const origin: Point = { x: 0, y: 0 };
+
+export function unitCircle(): string {
+  return new Circle(origin, 1).describe();
+}"
+`;
+
+exports[`layout > breaks a long import list one name per line 1`] = `
+"import {
+  someExport0,
+  someExport1,
+  someExport2,
+  someExport3,
+  someExport4,
+  someExport5,
+} from "./some/module.ts";"
+`;

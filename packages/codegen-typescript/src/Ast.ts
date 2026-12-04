@@ -7,6 +7,7 @@
  * @since 0.0.0
  */
 import * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
+import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as P from "effect/Predicate"
@@ -200,13 +201,61 @@ export class TypeParameter extends Schema.TaggedClass<TypeParameter, { readonly 
 ) {}
 
 /**
+ * A modifier keyword on a declaration or member. Which ones a node may
+ * carry is TypeScript's rule; the printer writes them in the order
+ * TypeScript requires.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Modifier = Schema.Literals([
+  "export",
+  "default",
+  "declare",
+  "public",
+  "protected",
+  "private",
+  "static",
+  "override",
+  "abstract",
+  "readonly",
+  "accessor",
+  "async",
+  "const"
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Modifier = typeof Modifier.Type
+
+const modifiers = list(Modifier)
+
+/**
+ * A decorator, `@sealed` or `@Component({ … })`, on a class or class
+ * member. These are ECMAScript decorators, not TypeScript's legacy
+ * `experimentalDecorators`, so parameters can't have them.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class Decorator extends Schema.TaggedClass<Decorator, { readonly Decorator: unique symbol }>()("Decorator", {
+  expression
+}) {}
+
+const decorators = list(Decorator)
+
+/**
  * A parameter: `x: T`, `x?: T`, `x = 1`, `...rest: T[]`, a destructuring
- * pattern, or `this: T` to type the receiver.
+ * pattern, or `this: T` to type the receiver. In a constructor, accessibility
+ * and `readonly` modifiers make it a parameter property.
  *
  * @since 0.0.0
  * @category parameters
  */
 export class Parameter extends Schema.TaggedClass<Parameter, { readonly Parameter: unique symbol }>()("Parameter", {
+  modifiers,
   isRest: flag,
   name: Schema.Union([bindingName, Schema.Literal("this")]),
   isOptional: flag,
@@ -497,7 +546,8 @@ export class PropertySignature extends Schema.TaggedClass<
   isReadonly: flag,
   name: PropertyName,
   isOptional: flag,
-  type: Schema.optionalKey(type)
+  type: Schema.optionalKey(type),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -513,7 +563,8 @@ export class MethodSignature extends Schema.TaggedClass<MethodSignature, { reado
     isOptional: flag,
     typeParameters: list(TypeParameter),
     parameters: list(Parameter),
-    type: Schema.optionalKey(returnType)
+    type: Schema.optionalKey(returnType),
+    ...Trivia.fields
   }
 ) {}
 
@@ -950,38 +1001,6 @@ export class SpreadAssignment extends Schema.TaggedClass<
 }) {}
 
 /**
- * A modifier keyword on a declaration or member. Which ones a node may
- * carry is TypeScript's rule; the printer writes them in the order
- * TypeScript requires.
- *
- * @since 0.0.0
- * @category declarations
- */
-export const Modifier = Schema.Literals([
-  "export",
-  "default",
-  "declare",
-  "public",
-  "protected",
-  "private",
-  "static",
-  "override",
-  "abstract",
-  "readonly",
-  "accessor",
-  "async",
-  "const"
-])
-
-/**
- * @since 0.0.0
- * @category declarations
- */
-export type Modifier = typeof Modifier.Type
-
-const modifiers = list(Modifier)
-
-/**
  * A block of statements, `{ … }`, as a statement or a function body.
  *
  * @since 0.0.0
@@ -1003,6 +1022,7 @@ export class MethodDeclaration extends Schema.TaggedClass<
   MethodDeclaration,
   { readonly MethodDeclaration: unique symbol }
 >()("MethodDeclaration", {
+  decorators,
   modifiers,
   isGenerator: flag,
   name: PropertyName,
@@ -1010,7 +1030,8 @@ export class MethodDeclaration extends Schema.TaggedClass<
   typeParameters: list(TypeParameter),
   parameters: list(Parameter),
   type: Schema.optionalKey(returnType),
-  body: Schema.optionalKey(Block)
+  body: Schema.optionalKey(Block),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1023,10 +1044,12 @@ export class GetAccessorDeclaration extends Schema.TaggedClass<
   GetAccessorDeclaration,
   { readonly GetAccessorDeclaration: unique symbol }
 >()("GetAccessorDeclaration", {
+  decorators,
   modifiers,
   name: PropertyName,
   type: Schema.optionalKey(type),
-  body: Schema.optionalKey(Block)
+  body: Schema.optionalKey(Block),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1039,10 +1062,12 @@ export class SetAccessorDeclaration extends Schema.TaggedClass<
   SetAccessorDeclaration,
   { readonly SetAccessorDeclaration: unique symbol }
 >()("SetAccessorDeclaration", {
+  decorators,
   modifiers,
   name: PropertyName,
   parameter: Parameter,
-  body: Schema.optionalKey(Block)
+  body: Schema.optionalKey(Block),
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1076,7 +1101,20 @@ export class ObjectLiteralExpression extends Schema.TaggedClass<
   ObjectLiteralExpression,
   { readonly ObjectLiteralExpression: unique symbol }
 >()("ObjectLiteralExpression", {
-  properties: list(ObjectLiteralElement)
+  properties: list(ObjectLiteralElement).check(
+    Schema.makeFilter(
+      (properties) =>
+        Arr.every(
+          properties,
+          (property) => !("decorators" in property) || Arr.isReadonlyArrayEmpty(property.decorators)
+        ) || "only class members can be decorated",
+      {
+        identifier: "TypeScriptObjectLiteralMembers",
+        title: "TypeScript object literal members",
+        description: "object literal members without decorators"
+      }
+    )
+  )
 }) {}
 
 /**
@@ -1598,7 +1636,8 @@ export class VariableStatement extends Schema.TaggedClass<
   { readonly VariableStatement: unique symbol }
 >()("VariableStatement", {
   modifiers,
-  declarationList: VariableDeclarationList
+  declarationList: VariableDeclarationList,
+  ...Trivia.fields
 }) {}
 
 /**
@@ -1872,8 +1911,479 @@ export class DebuggerStatement extends Schema.TaggedClass<
   { readonly DebuggerStatement: unique symbol }
 >()("DebuggerStatement", {}) {}
 
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+
+const hasModifier = (node: { readonly modifiers: ReadonlyArray<Modifier> }, modifier: Modifier): boolean =>
+  node.modifiers.includes(modifier)
+
+const defaultExportName = <A extends { readonly modifiers: ReadonlyArray<Modifier>; readonly name?: unknown }>(
+  kind: string
+) =>
+  Schema.makeFilter<A>(
+    (self) =>
+      self.name !== undefined || hasModifier(self, "default") || `only a default export ${kind} can be anonymous`,
+    {
+      identifier: `TypeScriptNamed${kind}`,
+      title: `TypeScript named ${kind}`,
+      description: `a ${kind} with a name, unless it is a default export`
+    }
+  )
+
 /**
- * Any statement.
+ * A function declaration, `function name(x: T): U { … }`, possibly async or
+ * a generator. Without a body it is an overload signature or an ambient
+ * (`declare`) function. Only a default export can leave out the name.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class FunctionDeclaration extends Schema.TaggedClass<
+  FunctionDeclaration,
+  { readonly FunctionDeclaration: unique symbol }
+>()(
+  "FunctionDeclaration",
+  Schema.Struct({
+    modifiers,
+    isGenerator: flag,
+    name: Schema.optionalKey(Identifier.Binding),
+    typeParameters: list(TypeParameter),
+    parameters: list(Parameter),
+    type: Schema.optionalKey(returnType),
+    body: Schema.optionalKey(Block),
+    ...Trivia.fields
+  }).check(defaultExportName("function"))
+) {}
+
+/**
+ * A field in a class, `name: T = value`, with its modifiers: `static`,
+ * accessibility, `readonly`, `declare`, `abstract`, `override` or
+ * `accessor`. `name!: T` marks it definitely assigned.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export class PropertyDeclaration extends Schema.TaggedClass<
+  PropertyDeclaration,
+  { readonly PropertyDeclaration: unique symbol }
+>()("PropertyDeclaration", {
+  decorators,
+  modifiers,
+  name: PropertyName,
+  isOptional: flag,
+  isDefinite: flag,
+  type: Schema.optionalKey(type),
+  initializer: Schema.optionalKey(expression),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A constructor, `constructor(private readonly x: T) { … }`. Without a body
+ * it is an overload signature.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export class ConstructorDeclaration extends Schema.TaggedClass<
+  ConstructorDeclaration,
+  { readonly ConstructorDeclaration: unique symbol }
+>()("ConstructorDeclaration", {
+  modifiers,
+  parameters: list(Parameter),
+  body: Schema.optionalKey(Block),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A static initialization block, `static { … }`.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export class ClassStaticBlockDeclaration extends Schema.TaggedClass<
+  ClassStaticBlockDeclaration,
+  { readonly ClassStaticBlockDeclaration: unique symbol }
+>()("ClassStaticBlockDeclaration", {
+  body: Block,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A member of a class body.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export const ClassElement = Schema.Union([
+  PropertyDeclaration,
+  MethodDeclaration,
+  GetAccessorDeclaration,
+  SetAccessorDeclaration,
+  ConstructorDeclaration,
+  IndexSignature,
+  ClassStaticBlockDeclaration
+])
+
+/**
+ * @since 0.0.0
+ * @category classes
+ */
+export type ClassElement = typeof ClassElement.Type
+
+/**
+ * A class declaration, `class Name<T> extends Base implements I { … }`. The
+ * superclass is any expression TypeScript accepts there (instantiate a
+ * generic one with `ExpressionWithTypeArguments`); interfaces are type
+ * references. Only a default export can leave out the name.
+ *
+ * @since 0.0.0
+ * @category classes
+ */
+export class ClassDeclaration extends Schema.TaggedClass<
+  ClassDeclaration,
+  { readonly ClassDeclaration: unique symbol }
+>()(
+  "ClassDeclaration",
+  Schema.Struct({
+    decorators,
+    modifiers,
+    name: Schema.optionalKey(Identifier.Binding),
+    typeParameters: list(TypeParameter),
+    superclass: Schema.optionalKey(expression),
+    implements: list(TypeReference),
+    members: list(ClassElement),
+    ...Trivia.fields
+  }).check(defaultExportName("class"))
+) {}
+
+/**
+ * An interface, `interface Name<T> extends A, B { … }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class InterfaceDeclaration extends Schema.TaggedClass<
+  InterfaceDeclaration,
+  { readonly InterfaceDeclaration: unique symbol }
+>()("InterfaceDeclaration", {
+  modifiers,
+  name: Identifier.Binding,
+  typeParameters: list(TypeParameter),
+  extends: list(TypeReference),
+  members: list(TypeElement),
+  ...Trivia.fields
+}) {}
+
+/**
+ * A type alias, `type Name<T> = …`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class TypeAliasDeclaration extends Schema.TaggedClass<
+  TypeAliasDeclaration,
+  { readonly TypeAliasDeclaration: unique symbol }
+>()("TypeAliasDeclaration", {
+  modifiers,
+  name: Identifier.Binding,
+  typeParameters: list(TypeParameter),
+  type,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A member of an enum, `Name` or `Name = value`. A name that isn't an
+ * identifier is a string literal.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumMember extends Schema.TaggedClass<EnumMember, { readonly EnumMember: unique symbol }>()("EnumMember", {
+  name: Schema.Union([CoreIdentifier.Identifier, Literal.StringLiteral]),
+  initializer: Schema.optionalKey(expression),
+  ...Trivia.fields
+}) {}
+
+/**
+ * An enum, `enum Name { … }`, or `const enum` with the `const` modifier.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumDeclaration extends Schema.TaggedClass<EnumDeclaration, { readonly EnumDeclaration: unique symbol }>()(
+  "EnumDeclaration",
+  {
+    modifiers,
+    name: Identifier.Binding,
+    members: list(EnumMember),
+    ...Trivia.fields
+  }
+) {}
+
+/**
+ * A namespace or module: `namespace A.B { … }`, `declare module "name" { … }`
+ * (or without a body, a shorthand ambient module), or `declare global { … }`
+ * when the name is `"global"`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ModuleDeclaration extends Schema.TaggedClass<
+  ModuleDeclaration,
+  { readonly ModuleDeclaration: unique symbol }
+>()("ModuleDeclaration", {
+  modifiers,
+  name: Schema.Union([EntityName, Literal.StringLiteral, Schema.Literal("global")]),
+  body: Schema.optionalKey(Schema.Array(statement)),
+  ...Trivia.fields
+}) {}
+
+// ---------------------------------------------------------------------------
+// Modules
+// ---------------------------------------------------------------------------
+
+/**
+ * A name an import or export uses for a module member: an identifier
+ * (reserved words allowed) or a string, as in `export { a as "a-b" }`.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export const ModuleExportName = Schema.Union([CoreIdentifier.Identifier, Literal.StringLiteral])
+
+/**
+ * @since 0.0.0
+ * @category modules
+ */
+export type ModuleExportName = typeof ModuleExportName.Type
+
+/**
+ * One import attribute, `type: "json"`.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ImportAttribute extends Schema.TaggedClass<ImportAttribute, { readonly ImportAttribute: unique symbol }>()(
+  "ImportAttribute",
+  {
+    name: ModuleExportName,
+    value: Literal.StringLiteral
+  }
+) {}
+
+/**
+ * `name` or `exported as name` in an import list, possibly `type`-only.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ImportSpecifier extends Schema.TaggedClass<ImportSpecifier, { readonly ImportSpecifier: unique symbol }>()(
+  "ImportSpecifier",
+  {
+    isTypeOnly: flag,
+    propertyName: Schema.optionalKey(ModuleExportName),
+    name: Identifier.Binding
+  }
+) {}
+
+/**
+ * `{ a, b as c }` in an import.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class NamedImports extends Schema.TaggedClass<NamedImports, { readonly NamedImports: unique symbol }>()(
+  "NamedImports",
+  {
+    elements: list(ImportSpecifier)
+  }
+) {}
+
+/**
+ * `* as name` in an import.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class NamespaceImport extends Schema.TaggedClass<NamespaceImport, { readonly NamespaceImport: unique symbol }>()(
+  "NamespaceImport",
+  {
+    name: Identifier.Binding
+  }
+) {}
+
+/**
+ * An import: `import name, { a } from "m"`, `import * as m from "m"`,
+ * `import type { T } from "m"`, or `import "m"` for its side effects alone,
+ * with optional attributes, `with { type: "json" }`.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ImportDeclaration extends Schema.TaggedClass<
+  ImportDeclaration,
+  { readonly ImportDeclaration: unique symbol }
+>()(
+  "ImportDeclaration",
+  Schema.Struct({
+    isTypeOnly: flag,
+    name: Schema.optionalKey(Identifier.Binding),
+    namedBindings: Schema.optionalKey(Schema.Union([NamedImports, NamespaceImport])),
+    moduleSpecifier: Literal.StringLiteral,
+    attributes: list(ImportAttribute),
+    ...Trivia.fields
+  }).check(
+    Schema.makeFilter(
+      (self) =>
+        !self.isTypeOnly ||
+        (self.name === undefined) !== (self.namedBindings === undefined) ||
+        "a type-only import has a default or named bindings, not both or neither",
+      {
+        identifier: "TypeScriptImportDeclaration",
+        title: "TypeScript import declaration",
+        description: "an import TypeScript accepts"
+      }
+    )
+  )
+) {}
+
+/**
+ * The right of an import alias: a module, `require("m")`, or a qualified
+ * name, `A.B`.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ExternalModuleReference extends Schema.TaggedClass<
+  ExternalModuleReference,
+  { readonly ExternalModuleReference: unique symbol }
+>()("ExternalModuleReference", {
+  expression: Literal.StringLiteral
+}) {}
+
+/**
+ * An import alias, `import name = require("m")` or `import name = A.B`.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ImportEqualsDeclaration extends Schema.TaggedClass<
+  ImportEqualsDeclaration,
+  { readonly ImportEqualsDeclaration: unique symbol }
+>()("ImportEqualsDeclaration", {
+  modifiers,
+  isTypeOnly: flag,
+  name: Identifier.Binding,
+  moduleReference: Schema.Union([ExternalModuleReference, EntityName]),
+  ...Trivia.fields
+}) {}
+
+/**
+ * `name` or `local as exported` in an export list, possibly `type`-only.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ExportSpecifier extends Schema.TaggedClass<ExportSpecifier, { readonly ExportSpecifier: unique symbol }>()(
+  "ExportSpecifier",
+  {
+    isTypeOnly: flag,
+    propertyName: Schema.optionalKey(ModuleExportName),
+    name: ModuleExportName
+  }
+) {}
+
+/**
+ * `{ a, b as c }` in an export.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class NamedExports extends Schema.TaggedClass<NamedExports, { readonly NamedExports: unique symbol }>()(
+  "NamedExports",
+  {
+    elements: list(ExportSpecifier)
+  }
+) {}
+
+/**
+ * `* as name` in a re-export.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class NamespaceExport extends Schema.TaggedClass<NamespaceExport, { readonly NamespaceExport: unique symbol }>()(
+  "NamespaceExport",
+  {
+    name: ModuleExportName
+  }
+) {}
+
+/**
+ * An export list or re-export: `export { a, b as c }`,
+ * `export { a } from "m"`, `export * from "m"` (no clause) or
+ * `export * as ns from "m"`. Only a re-export can leave out the clause.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ExportDeclaration extends Schema.TaggedClass<
+  ExportDeclaration,
+  { readonly ExportDeclaration: unique symbol }
+>()(
+  "ExportDeclaration",
+  Schema.Struct({
+    isTypeOnly: flag,
+    exportClause: Schema.optionalKey(Schema.Union([NamedExports, NamespaceExport])),
+    moduleSpecifier: Schema.optionalKey(Literal.StringLiteral),
+    attributes: list(ImportAttribute),
+    ...Trivia.fields
+  }).check(
+    Schema.makeFilter(
+      (self) =>
+        self.moduleSpecifier !== undefined ||
+        (P.isTagged(self.exportClause, "NamedExports") && Arr.isReadonlyArrayEmpty(self.attributes)) ||
+        "only a re-export can export a namespace or have attributes",
+      {
+        identifier: "TypeScriptExportDeclaration",
+        title: "TypeScript export declaration",
+        description: "an export TypeScript accepts"
+      }
+    )
+  )
+) {}
+
+/**
+ * `export default expression;`, or `export = expression;` for a CommonJS
+ * module when `isExportEquals` is set.
+ *
+ * @since 0.0.0
+ * @category modules
+ */
+export class ExportAssignment extends Schema.TaggedClass<
+  ExportAssignment,
+  { readonly ExportAssignment: unique symbol }
+>()("ExportAssignment", {
+  isExportEquals: flag,
+  expression,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A whole `.ts`, `.d.ts` or JavaScript file. Leading trivia is the file's
+ * header comment, followed by a blank line.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export class SourceFile extends Schema.TaggedClass<SourceFile, { readonly SourceFile: unique symbol }>()("SourceFile", {
+  statements: Schema.Array(statement),
+  ...Trivia.fields
+}) {}
+
+/**
+ * Any statement, declarations and imports and exports included.
  *
  * @since 0.0.0
  * @category statements
@@ -1897,6 +2407,16 @@ export type Statement =
   | TryStatement
   | EmptyStatement
   | DebuggerStatement
+  | FunctionDeclaration
+  | ClassDeclaration
+  | InterfaceDeclaration
+  | TypeAliasDeclaration
+  | EnumDeclaration
+  | ModuleDeclaration
+  | ImportDeclaration
+  | ImportEqualsDeclaration
+  | ExportDeclaration
+  | ExportAssignment
 
 /**
  * @since 0.0.0
@@ -1920,5 +2440,15 @@ export const Statement: Schema.Schema<Statement> = Schema.Union([
   LabeledStatement,
   TryStatement,
   EmptyStatement,
-  DebuggerStatement
+  DebuggerStatement,
+  FunctionDeclaration,
+  ClassDeclaration,
+  InterfaceDeclaration,
+  TypeAliasDeclaration,
+  EnumDeclaration,
+  ModuleDeclaration,
+  ImportDeclaration,
+  ImportEqualsDeclaration,
+  ExportDeclaration,
+  ExportAssignment
 ])
