@@ -3,7 +3,7 @@
 Kotlin syntax trees and printers for [`@thomasfosterau/effect-codegen`](../codegen).
 
 > [!WARNING]
-> This package is highly experimental and not yet functional: it covers Kotlin's lexical layer so far.
+> This package is highly experimental and not yet functional: it covers Kotlin's lexical layer and types so far.
 
 Nodes follow the [Kotlin grammar](https://kotlinlang.org/spec/syntax-and-grammar.html), named after the Kotlin compiler's PSI where practical, and print to a core `Doc`.
 
