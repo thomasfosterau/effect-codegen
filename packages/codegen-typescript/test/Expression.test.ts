@@ -237,7 +237,10 @@ describe("parentheses", () => {
     [new Ast.TypeOfExpression({ expression: new Ast.TypeOfExpression({ expression: a }) }), "typeof typeof a"],
     [call("f", binary(a, ",", b)), "f((a, b))"],
     [new Ast.ArrayLiteralExpression({ elements: [binary(a, ",", b)] }), "[(a, b)]"],
-    // `T ?` would read as an optional type.
+    // `T |` would continue the type, and `T ?` would read as an optional type.
+    [binary(new Ast.AsExpression({ expression: a, type: string }), "|", b), "(a as string) | b"],
+    [binary(new Ast.AsExpression({ expression: a, type: string }), "<", b), "(a as string) < b"],
+    [binary(new Ast.AsExpression({ expression: a, type: string }), "&&", b), "a as string && b"],
     [
       new Ast.ConditionalExpression({
         condition: new Ast.AsExpression({ expression: a, type: string }),

@@ -631,7 +631,9 @@ const isLogical = (node: Ast.Expression): boolean =>
 const mustParenthesize = (parent: Ast.BinaryExpression, child: Ast.Expression, side: Precedence.Side): boolean =>
   (parent.operator === "??" && isLogical(child)) ||
   ((parent.operator === "||" || parent.operator === "&&") && isCoalesce(child)) ||
-  (parent.operator === "**" && side === "left" && expressionLevel(child).precedence === unaryLevel.precedence)
+  (parent.operator === "**" && side === "left" && expressionLevel(child).precedence === unaryLevel.precedence) ||
+  // `x as T | y` would read `T | y` as a union type, and `T <` as type arguments.
+  (side === "left" && /^[|&<]/.test(parent.operator) && !/^(\|\||&&)/.test(parent.operator) && endsWithType(child))
 
 /**
  * Prints `node` where its parent binds as `parent` on `side`, in
@@ -900,7 +902,8 @@ const binaryExpression = (node: Ast.BinaryExpression): Doc.Doc => {
 }
 
 // Whether an expression ends with a type, as `x as T` does. A `?` after a
-// type would read as an optional type, `T?`.
+// type would read as an optional type, `T?`, and `|`, `&` or `<` would
+// continue the type.
 const endsWithType = (node: Ast.Expression): boolean =>
   Match.value(node).pipe(
     Match.tags({
