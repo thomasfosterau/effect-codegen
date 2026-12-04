@@ -41,6 +41,10 @@
       {
         "name": "codegen-swift",
         "patterns": ["packages/codegen-swift/**"]
+      },
+      {
+        "name": "codegen-wgsl",
+        "patterns": ["packages/codegen-wgsl/**"]
       }
     ],
     "rules": [
@@ -58,6 +62,10 @@
       },
       {
         "from": "codegen-swift",
+        "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-wgsl",
         "allow": ["codegen"]
       }
     ]

@@ -57,6 +57,17 @@ export default defineConfig({
         }
       },
       {
+        // The WGSL tests' validator runs the naga CLI. effect has no Node
+        // process spawner without @effect/platform-node, and the check that
+        // CI has naga runs at import time, outside any Effect.
+        files: ["packages/codegen-wgsl/test/validate.ts"],
+        rules: {
+          "effect/use-command-executor-service": "off",
+          "effect/avoid-process-env": "off",
+          "effect/avoid-untagged-errors": "off"
+        }
+      },
+      {
         // The Doc layout engine runs over an explicit, mutable work stack so
         // document depth never reaches the call stack, and its per-node
         // dispatch indexes a handler table by `_tag`.
