@@ -7,6 +7,7 @@
  * @since 0.0.0
  */
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
+import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Schema from "effect/Schema"
 import { Ident } from "./Ident.ts"
 
@@ -245,7 +246,7 @@ export const Lit = Schema.Union([LitStr, LitByteStr, LitCStr, LitByte, LitChar, 
 export type Lit = typeof Lit.Type
 
 // ---------------------------------------------------------------------------
-// Expressions
+// Literal and path expressions (the rest follow the types)
 // ---------------------------------------------------------------------------
 
 /**
@@ -271,19 +272,7 @@ export class ExprPath extends Schema.TaggedClass<ExprPath, { readonly ExprPath: 
   path: Path
 }) {}
 
-/**
- * Any expression.
- *
- * @since 0.0.0
- * @category expressions
- */
-export type Expr = ExprLit | ExprPath
-
-/**
- * @since 0.0.0
- * @category expressions
- */
-export const Expr: Schema.Schema<Expr> = Schema.Union([ExprLit, ExprPath])
+const suspendExpr = Schema.suspend((): Schema.Schema<Expr> => Expr)
 
 // ---------------------------------------------------------------------------
 // Generic arguments
@@ -315,7 +304,7 @@ export class AssocType extends Schema.TaggedClass<AssocType, { readonly AssocTyp
  */
 export class AssocConst extends Schema.TaggedClass<AssocConst, { readonly AssocConst: unique symbol }>()("AssocConst", {
   ident: Ident,
-  value: Expr
+  value: suspendExpr
 }) {}
 
 /**
@@ -339,7 +328,7 @@ export class Constraint extends Schema.TaggedClass<Constraint, { readonly Constr
 export class GenericConst extends Schema.TaggedClass<GenericConst, { readonly GenericConst: unique symbol }>()(
   "GenericConst",
   {
-    expr: Expr
+    expr: suspendExpr
   }
 ) {}
 
@@ -517,7 +506,7 @@ export class TypeParam extends Schema.TaggedClass<TypeParam, { readonly TypePara
 export class ConstParam extends Schema.TaggedClass<ConstParam, { readonly ConstParam: unique symbol }>()("ConstParam", {
   ident: Ident,
   ty: suspendType,
-  default: Schema.optionalKey(Expr)
+  default: Schema.optionalKey(suspendExpr)
 }) {}
 
 /**
@@ -601,7 +590,7 @@ export class Generics extends Schema.TaggedClass<Generics, { readonly Generics: 
  */
 export class TypeArray extends Schema.TaggedClass<TypeArray, { readonly TypeArray: unique symbol }>()("TypeArray", {
   elem: suspendType,
-  len: Expr
+  len: suspendExpr
 }) {}
 
 /**
@@ -772,4 +761,915 @@ export const Type: Schema.Schema<Type> = Schema.Union([
   TypeSlice,
   TypeTraitObject,
   TypeTuple
+])
+
+// ---------------------------------------------------------------------------
+// Macros
+// ---------------------------------------------------------------------------
+
+/**
+ * A macro invocation: `println!("{}", x)`, `vec![1, 2]`, `thread_local! { … }`.
+ * The tokens pass through as written, unchecked, so they must be valid Rust
+ * tokens with balanced delimiters.
+ *
+ * @since 0.0.0
+ * @category macros
+ */
+export class Macro extends Schema.TaggedClass<Macro, { readonly Macro: unique symbol }>()("Macro", {
+  path: Path,
+  delimiter: Schema.Literals(["paren", "bracket", "brace"]),
+  tokens: Schema.String
+}) {}
+
+// ---------------------------------------------------------------------------
+// Patterns
+// ---------------------------------------------------------------------------
+
+const suspendPat = Schema.suspend((): Schema.Schema<Pat> => Pat)
+
+/**
+ * A negative number in a pattern: `-1`, `-0.5`. Rust has no negative
+ * literals, but patterns accept a `-` before a numeric one.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class NegativeLit extends Schema.TaggedClass<NegativeLit, { readonly NegativeLit: unique symbol }>()(
+  "NegativeLit",
+  {
+    lit: Schema.Union([LitInt, LitFloat])
+  }
+) {}
+
+/**
+ * A binding: `x`, `mut x`, `ref mut x`, `x @ 1..=5`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatIdent extends Schema.TaggedClass<PatIdent, { readonly PatIdent: unique symbol }>()("PatIdent", {
+  byRef: Schema.optionalKey(Schema.Boolean),
+  mutable: Schema.optionalKey(Schema.Boolean),
+  ident: Ident,
+  subpat: Schema.optionalKey(suspendPat)
+}) {}
+
+/**
+ * A literal pattern: `1`, `"text"`, `-1`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatLit extends Schema.TaggedClass<PatLit, { readonly PatLit: unique symbol }>()("PatLit", {
+  lit: Schema.Union([Lit, NegativeLit])
+}) {}
+
+/**
+ * A macro in pattern position.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatMacro extends Schema.TaggedClass<PatMacro, { readonly PatMacro: unique symbol }>()("PatMacro", {
+  mac: Macro
+}) {}
+
+/**
+ * An or-pattern: `A | B | C`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatOr extends Schema.TaggedClass<PatOr, { readonly PatOr: unique symbol }>()("PatOr", {
+  cases: Schema.NonEmptyArray(suspendPat)
+}) {}
+
+/**
+ * A path pattern: a unit struct, unit variant or constant, such as `None`
+ * or `Ordering::Less`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatPath extends Schema.TaggedClass<PatPath, { readonly PatPath: unique symbol }>()("PatPath", {
+  qself: Schema.optionalKey(QSelf),
+  path: Path
+}) {}
+
+/**
+ * One end of a range pattern: a literal, a negative number or a constant.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export const RangeBound = Schema.Union([Lit, NegativeLit, Path])
+
+/**
+ * @since 0.0.0
+ * @category patterns
+ */
+export type RangeBound = typeof RangeBound.Type
+
+/**
+ * A range pattern: `0..=9`, `'a'..='z'`, `0..10`, `5..` or `..=5`.
+ * `inclusive` makes the end inclusive (`..=`), so it only applies with an
+ * end. Give at least one end: with neither it prints as `..`, a rest
+ * pattern.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatRange extends Schema.TaggedClass<PatRange, { readonly PatRange: unique symbol }>()("PatRange", {
+  start: Schema.optionalKey(RangeBound),
+  end: Schema.optionalKey(RangeBound),
+  inclusive: Schema.optionalKey(Schema.Boolean)
+}) {}
+
+/**
+ * A reference pattern: `&x`, `&mut x`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatReference extends Schema.TaggedClass<PatReference, { readonly PatReference: unique symbol }>()(
+  "PatReference",
+  {
+    mutable: Schema.Boolean,
+    pat: suspendPat
+  }
+) {}
+
+/**
+ * `..`, the rest of a tuple or slice pattern.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatRest extends Schema.TaggedClass<PatRest, { readonly PatRest: unique symbol }>()("PatRest", {}) {}
+
+/**
+ * A slice pattern: `[first, .., last]`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatSlice extends Schema.TaggedClass<PatSlice, { readonly PatSlice: unique symbol }>()("PatSlice", {
+  elems: Schema.Array(suspendPat)
+}) {}
+
+/**
+ * A field's name in a struct pattern or literal: an identifier, or a tuple
+ * index such as `0`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export const Member = Schema.Union([Ident, Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))])
+
+/**
+ * @since 0.0.0
+ * @category patterns
+ */
+export type Member = typeof Member.Type
+
+/**
+ * One field of a struct pattern. Printed shorthand (`x`, `ref mut x`) when
+ * the pattern binds a name equal to the field's.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class FieldPat extends Schema.TaggedClass<FieldPat, { readonly FieldPat: unique symbol }>()("FieldPat", {
+  member: Member,
+  pat: suspendPat
+}) {}
+
+/**
+ * A struct pattern: `Point { x, y: 0, .. }`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatStruct extends Schema.TaggedClass<PatStruct, { readonly PatStruct: unique symbol }>()("PatStruct", {
+  qself: Schema.optionalKey(QSelf),
+  path: Path,
+  fields: Schema.Array(FieldPat),
+  rest: Schema.optionalKey(Schema.Boolean)
+}) {}
+
+/**
+ * A tuple pattern: `(a, b)`, `(a,)`, `()`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatTuple extends Schema.TaggedClass<PatTuple, { readonly PatTuple: unique symbol }>()("PatTuple", {
+  elems: Schema.Array(suspendPat)
+}) {}
+
+/**
+ * A tuple struct or variant pattern: `Some(x)`, `Rgb(r, _, _)`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatTupleStruct extends Schema.TaggedClass<PatTupleStruct, { readonly PatTupleStruct: unique symbol }>()(
+  "PatTupleStruct",
+  {
+    qself: Schema.optionalKey(QSelf),
+    path: Path,
+    elems: Schema.Array(suspendPat)
+  }
+) {}
+
+/**
+ * `_`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export class PatWild extends Schema.TaggedClass<PatWild, { readonly PatWild: unique symbol }>()("PatWild", {}) {}
+
+/**
+ * Any pattern. There is no parenthesised-pattern node: the printer adds the
+ * parentheses the grammar needs, such as `&(0..=9)`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export type Pat =
+  | PatIdent
+  | PatLit
+  | PatMacro
+  | PatOr
+  | PatPath
+  | PatRange
+  | PatReference
+  | PatRest
+  | PatSlice
+  | PatStruct
+  | PatTuple
+  | PatTupleStruct
+  | PatWild
+
+/**
+ * @since 0.0.0
+ * @category patterns
+ */
+export const Pat: Schema.Schema<Pat> = Schema.Union([
+  PatIdent,
+  PatLit,
+  PatMacro,
+  PatOr,
+  PatPath,
+  PatRange,
+  PatReference,
+  PatRest,
+  PatSlice,
+  PatStruct,
+  PatTuple,
+  PatTupleStruct,
+  PatWild
+])
+
+// ---------------------------------------------------------------------------
+// Statements and blocks
+// ---------------------------------------------------------------------------
+
+const suspendBlock = Schema.suspend((): Schema.Schema<Block> => Block)
+
+/**
+ * A `let` initialiser, with the `else` block of a `let … else`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class LocalInit extends Schema.TaggedClass<LocalInit, { readonly LocalInit: unique symbol }>()("LocalInit", {
+  expr: suspendExpr,
+  diverge: Schema.optionalKey(suspendBlock)
+}) {}
+
+/**
+ * A `let` statement: `let x: u8 = 1;`, `let Some(x) = y else { return };`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class Local extends Schema.TaggedClass<Local, { readonly Local: unique symbol }>()("Local", {
+  pat: suspendPat,
+  ty: Schema.optionalKey(Type),
+  init: Schema.optionalKey(LocalInit),
+  ...Trivia.fields
+}) {}
+
+/**
+ * An expression statement. With `semi`, its value is discarded (`f();`);
+ * without, the last one in a block is the block's value. The printer adds
+ * the `;` that a non-block expression needs anywhere but last.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class StmtExpr extends Schema.TaggedClass<StmtExpr, { readonly StmtExpr: unique symbol }>()("StmtExpr", {
+  expr: suspendExpr,
+  semi: Schema.Boolean,
+  ...Trivia.fields
+}) {}
+
+/**
+ * A macro statement: `println!("hi");`. Brace-delimited macros take no `;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class StmtMacro extends Schema.TaggedClass<StmtMacro, { readonly StmtMacro: unique symbol }>()("StmtMacro", {
+  mac: Macro,
+  ...Trivia.fields
+}) {}
+
+/**
+ * Any statement.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export const Stmt = Schema.Union([Local, StmtExpr, StmtMacro])
+
+/**
+ * @since 0.0.0
+ * @category statements
+ */
+export type Stmt = typeof Stmt.Type
+
+/**
+ * A block: `{ stmts }`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class Block extends Schema.TaggedClass<Block, { readonly Block: unique symbol }>()("Block", {
+  stmts: Schema.Array(Stmt)
+}) {}
+
+// ---------------------------------------------------------------------------
+// Expressions
+// ---------------------------------------------------------------------------
+
+const label = Schema.optionalKey(Lifetime)
+
+/**
+ * The binary operators, including compound assignment (`+=`). Plain
+ * assignment is {@link ExprAssign}.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export const BinOp = Schema.Literals([
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "&&",
+  "||",
+  "^",
+  "&",
+  "|",
+  "<<",
+  ">>",
+  "==",
+  "<",
+  "<=",
+  "!=",
+  ">=",
+  ">",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "^=",
+  "&=",
+  "|=",
+  "<<=",
+  ">>="
+])
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export type BinOp = typeof BinOp.Type
+
+/**
+ * `[a, b, c]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprArray extends Schema.TaggedClass<ExprArray, { readonly ExprArray: unique symbol }>()("ExprArray", {
+  elems: Schema.Array(suspendExpr)
+}) {}
+
+/**
+ * `a = b`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprAssign extends Schema.TaggedClass<ExprAssign, { readonly ExprAssign: unique symbol }>()("ExprAssign", {
+  left: suspendExpr,
+  right: suspendExpr
+}) {}
+
+/**
+ * `async { … }` or `async move { … }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprAsync extends Schema.TaggedClass<ExprAsync, { readonly ExprAsync: unique symbol }>()("ExprAsync", {
+  capture: Schema.optionalKey(Schema.Boolean),
+  block: Block
+}) {}
+
+/**
+ * `fut.await`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprAwait extends Schema.TaggedClass<ExprAwait, { readonly ExprAwait: unique symbol }>()("ExprAwait", {
+  base: suspendExpr
+}) {}
+
+/**
+ * `a + b`, `a && b`, `a += b`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprBinary extends Schema.TaggedClass<ExprBinary, { readonly ExprBinary: unique symbol }>()("ExprBinary", {
+  left: suspendExpr,
+  op: BinOp,
+  right: suspendExpr
+}) {}
+
+/**
+ * A block expression, optionally labelled: `{ … }`, `'a: { … }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprBlock extends Schema.TaggedClass<ExprBlock, { readonly ExprBlock: unique symbol }>()("ExprBlock", {
+  label,
+  block: Block
+}) {}
+
+/**
+ * `break`, `break 'a`, `break value`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprBreak extends Schema.TaggedClass<ExprBreak, { readonly ExprBreak: unique symbol }>()("ExprBreak", {
+  label,
+  expr: Schema.optionalKey(suspendExpr)
+}) {}
+
+/**
+ * A function call: `f(a, b)`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprCall extends Schema.TaggedClass<ExprCall, { readonly ExprCall: unique symbol }>()("ExprCall", {
+  func: suspendExpr,
+  args: Schema.Array(suspendExpr)
+}) {}
+
+/**
+ * `x as u8`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprCast extends Schema.TaggedClass<ExprCast, { readonly ExprCast: unique symbol }>()("ExprCast", {
+  expr: suspendExpr,
+  ty: Type
+}) {}
+
+/**
+ * A closure parameter: a pattern with an optional type.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ClosureParam extends Schema.TaggedClass<ClosureParam, { readonly ClosureParam: unique symbol }>()(
+  "ClosureParam",
+  {
+    pat: suspendPat,
+    ty: Schema.optionalKey(Type)
+  }
+) {}
+
+/**
+ * A closure: `|x| x + 1`, `move || { … }`, `async |x: u8| -> u8 { x }`. A
+ * closure with a return type needs a block body, so the printer wraps any
+ * other body in one.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprClosure extends Schema.TaggedClass<ExprClosure, { readonly ExprClosure: unique symbol }>()(
+  "ExprClosure",
+  {
+    asyncness: Schema.optionalKey(Schema.Boolean),
+    capture: Schema.optionalKey(Schema.Boolean),
+    inputs: Schema.Array(ClosureParam),
+    output: Schema.optionalKey(Type),
+    body: suspendExpr
+  }
+) {}
+
+/**
+ * `const { … }`, an inline const block.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprConst extends Schema.TaggedClass<ExprConst, { readonly ExprConst: unique symbol }>()("ExprConst", {
+  block: Block
+}) {}
+
+/**
+ * `continue` or `continue 'a`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprContinue extends Schema.TaggedClass<ExprContinue, { readonly ExprContinue: unique symbol }>()(
+  "ExprContinue",
+  { label }
+) {}
+
+/**
+ * Field access: `point.x`, `pair.0`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprField extends Schema.TaggedClass<ExprField, { readonly ExprField: unique symbol }>()("ExprField", {
+  base: suspendExpr,
+  member: Member
+}) {}
+
+/**
+ * `for pat in expr { … }`, optionally labelled.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprForLoop extends Schema.TaggedClass<ExprForLoop, { readonly ExprForLoop: unique symbol }>()(
+  "ExprForLoop",
+  {
+    label,
+    pat: suspendPat,
+    expr: suspendExpr,
+    body: Block
+  }
+) {}
+
+/**
+ * `if cond { … } else …`. The condition may be a let chain
+ * (`let Some(x) = a && x > 0`, Rust 2024); the `else` branch is a block or
+ * another `if`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprIf extends Schema.TaggedClass<ExprIf, { readonly ExprIf: unique symbol }>()("ExprIf", {
+  cond: suspendExpr,
+  thenBranch: Block,
+  elseBranch: Schema.optionalKey(Schema.Union([Block, Schema.suspend((): Schema.Schema<ExprIf> => ExprIf)]))
+}) {}
+
+/**
+ * Indexing: `a[i]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprIndex extends Schema.TaggedClass<ExprIndex, { readonly ExprIndex: unique symbol }>()("ExprIndex", {
+  expr: suspendExpr,
+  index: suspendExpr
+}) {}
+
+/**
+ * `_` on the left of a destructuring assignment.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprInfer extends Schema.TaggedClass<ExprInfer, { readonly ExprInfer: unique symbol }>()(
+  "ExprInfer",
+  {}
+) {}
+
+/**
+ * `let pat = expr` in an `if` or `while` condition.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprLet extends Schema.TaggedClass<ExprLet, { readonly ExprLet: unique symbol }>()("ExprLet", {
+  pat: suspendPat,
+  expr: suspendExpr
+}) {}
+
+/**
+ * `loop { … }`, optionally labelled.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprLoop extends Schema.TaggedClass<ExprLoop, { readonly ExprLoop: unique symbol }>()("ExprLoop", {
+  label,
+  body: Block
+}) {}
+
+/**
+ * A macro in expression position: `vec![1, 2]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprMacro extends Schema.TaggedClass<ExprMacro, { readonly ExprMacro: unique symbol }>()("ExprMacro", {
+  mac: Macro
+}) {}
+
+/**
+ * One arm of a `match`: `pat if guard => body`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class Arm extends Schema.TaggedClass<Arm, { readonly Arm: unique symbol }>()("Arm", {
+  pat: suspendPat,
+  guard: Schema.optionalKey(suspendExpr),
+  body: suspendExpr,
+  ...Trivia.fields
+}) {}
+
+/**
+ * `match expr { arms }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprMatch extends Schema.TaggedClass<ExprMatch, { readonly ExprMatch: unique symbol }>()("ExprMatch", {
+  expr: suspendExpr,
+  arms: Schema.Array(Arm)
+}) {}
+
+/**
+ * A method call: `x.f(a)`, `iter.collect::<Vec<_>>()`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprMethodCall extends Schema.TaggedClass<ExprMethodCall, { readonly ExprMethodCall: unique symbol }>()(
+  "ExprMethodCall",
+  {
+    receiver: suspendExpr,
+    method: Ident,
+    turbofish: Schema.optionalKey(AngleBracketedGenericArguments),
+    args: Schema.Array(suspendExpr)
+  }
+) {}
+
+/**
+ * A range: `a..b`, `a..=b`, `a..`, `..b`, `..`. `inclusive` makes the end
+ * inclusive (`..=`), so it only applies with an end.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprRange extends Schema.TaggedClass<ExprRange, { readonly ExprRange: unique symbol }>()("ExprRange", {
+  start: Schema.optionalKey(suspendExpr),
+  end: Schema.optionalKey(suspendExpr),
+  inclusive: Schema.optionalKey(Schema.Boolean)
+}) {}
+
+/**
+ * `&raw const place` or `&raw mut place`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprRawAddr extends Schema.TaggedClass<ExprRawAddr, { readonly ExprRawAddr: unique symbol }>()(
+  "ExprRawAddr",
+  {
+    mutable: Schema.Boolean,
+    expr: suspendExpr
+  }
+) {}
+
+/**
+ * `&x` or `&mut x`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprReference extends Schema.TaggedClass<ExprReference, { readonly ExprReference: unique symbol }>()(
+  "ExprReference",
+  {
+    mutable: Schema.Boolean,
+    expr: suspendExpr
+  }
+) {}
+
+/**
+ * `[value; len]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprRepeat extends Schema.TaggedClass<ExprRepeat, { readonly ExprRepeat: unique symbol }>()("ExprRepeat", {
+  expr: suspendExpr,
+  len: suspendExpr
+}) {}
+
+/**
+ * `return` or `return value`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprReturn extends Schema.TaggedClass<ExprReturn, { readonly ExprReturn: unique symbol }>()("ExprReturn", {
+  expr: Schema.optionalKey(suspendExpr)
+}) {}
+
+/**
+ * One field of a struct literal. Printed shorthand (`x`) when the value is
+ * a lone path naming the field.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class FieldValue extends Schema.TaggedClass<FieldValue, { readonly FieldValue: unique symbol }>()("FieldValue", {
+  member: Member,
+  expr: suspendExpr
+}) {}
+
+/**
+ * A struct literal: `Point { x, y: 0 }`, `Config { debug: true, ..base }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprStruct extends Schema.TaggedClass<ExprStruct, { readonly ExprStruct: unique symbol }>()("ExprStruct", {
+  qself: Schema.optionalKey(QSelf),
+  path: Path,
+  fields: Schema.Array(FieldValue),
+  rest: Schema.optionalKey(suspendExpr)
+}) {}
+
+/**
+ * `expr?`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprTry extends Schema.TaggedClass<ExprTry, { readonly ExprTry: unique symbol }>()("ExprTry", {
+  expr: suspendExpr
+}) {}
+
+/**
+ * A tuple: `()`, `(a,)`, `(a, b)`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprTuple extends Schema.TaggedClass<ExprTuple, { readonly ExprTuple: unique symbol }>()("ExprTuple", {
+  elems: Schema.Array(suspendExpr)
+}) {}
+
+/**
+ * A prefix operator: `*x`, `!x`, `-x`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprUnary extends Schema.TaggedClass<ExprUnary, { readonly ExprUnary: unique symbol }>()("ExprUnary", {
+  op: Schema.Literals(["*", "!", "-"]),
+  expr: suspendExpr
+}) {}
+
+/**
+ * `unsafe { … }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprUnsafe extends Schema.TaggedClass<ExprUnsafe, { readonly ExprUnsafe: unique symbol }>()("ExprUnsafe", {
+  block: Block
+}) {}
+
+/**
+ * `while cond { … }`, optionally labelled; the condition may be a let chain.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprWhile extends Schema.TaggedClass<ExprWhile, { readonly ExprWhile: unique symbol }>()("ExprWhile", {
+  label,
+  cond: suspendExpr,
+  body: Block
+}) {}
+
+/**
+ * Any expression. There is no parenthesised-expression node: the printer
+ * adds the parentheses precedence and the grammar need.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export type Expr =
+  | ExprArray
+  | ExprAssign
+  | ExprAsync
+  | ExprAwait
+  | ExprBinary
+  | ExprBlock
+  | ExprBreak
+  | ExprCall
+  | ExprCast
+  | ExprClosure
+  | ExprConst
+  | ExprContinue
+  | ExprField
+  | ExprForLoop
+  | ExprIf
+  | ExprIndex
+  | ExprInfer
+  | ExprLet
+  | ExprLit
+  | ExprLoop
+  | ExprMacro
+  | ExprMatch
+  | ExprMethodCall
+  | ExprPath
+  | ExprRange
+  | ExprRawAddr
+  | ExprReference
+  | ExprRepeat
+  | ExprReturn
+  | ExprStruct
+  | ExprTry
+  | ExprTuple
+  | ExprUnary
+  | ExprUnsafe
+  | ExprWhile
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export const Expr: Schema.Schema<Expr> = Schema.Union([
+  ExprArray,
+  ExprAssign,
+  ExprAsync,
+  ExprAwait,
+  ExprBinary,
+  ExprBlock,
+  ExprBreak,
+  ExprCall,
+  ExprCast,
+  ExprClosure,
+  ExprConst,
+  ExprContinue,
+  ExprField,
+  ExprForLoop,
+  ExprIf,
+  ExprIndex,
+  ExprInfer,
+  ExprLet,
+  ExprLit,
+  ExprLoop,
+  ExprMacro,
+  ExprMatch,
+  ExprMethodCall,
+  ExprPath,
+  ExprRange,
+  ExprRawAddr,
+  ExprReference,
+  ExprRepeat,
+  ExprReturn,
+  ExprStruct,
+  ExprTry,
+  ExprTuple,
+  ExprUnary,
+  ExprUnsafe,
+  ExprWhile
 ])

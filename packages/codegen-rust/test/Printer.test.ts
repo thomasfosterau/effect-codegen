@@ -54,8 +54,8 @@ describe("Printer names", () => {
 describe("Printer.withTrivia", () => {
   const item = Doc.text("struct Unit;")
 
-  it("prints leading comments above the node, a line each", () => {
-    expect(commented(item, [docComment("A unit.\n\nNothing more."), line("plain"), block("a\nblock")], []))
+  it("prints leading comments above the node, a line each", (ctx) => {
+    ctx.expect(commented(item, [docComment("A unit.\n\nNothing more."), line("plain"), block("a\nblock")], []))
       .toMatchInlineSnapshot(`
         "/// A unit.
         ///
@@ -90,8 +90,8 @@ describe("Printer.withTrivia", () => {
     expect(commented(item, [], [docComment("two\nlines")])).toBe("struct Unit; // two lines")
   })
 
-  it("prints block comments whose delimiters don't balance as line comments", () => {
-    expect(commented(item, [block("a /* nested */ b"), block("closes */ early"), block("opens /* only")], []))
+  it("prints block comments whose delimiters don't balance as line comments", (ctx) => {
+    ctx.expect(commented(item, [block("a /* nested */ b"), block("closes */ early"), block("opens /* only")], []))
       .toMatchInlineSnapshot(`
         "/* a /* nested */ b */
         // closes */ early
@@ -102,7 +102,7 @@ describe("Printer.withTrivia", () => {
 })
 
 describeRust("comment syntax", () => {
-  it("prints comments rustc parses", () => {
+  it("prints comments rustc parses", async () => {
     const texts = ["", "plain", "*/", "/*", "/* balanced */", "/", "!", "*", "**", "/// not doc", "a\nb"]
     const comments = Arr.flatMap(texts, (text) => [
       ...(text.includes("\n") ? [] : [line(text)]),
@@ -116,6 +116,6 @@ describeRust("comment syntax", () => {
         })
       )
     )
-    expect(parseErrors(items.join("\n"))).toEqual(Option.none())
+    expect(await parseErrors(items.join("\n"))).toEqual(Option.none())
   })
 })

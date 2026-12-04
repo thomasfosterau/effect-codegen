@@ -12,7 +12,7 @@ import { describeRust, parseErrors } from "./support/rustfmt.ts"
 const text = (name: string) =>
   Result.match(Ident.make(name), { onSuccess: (id) => id.text, onFailure: (error) => error.reason })
 
-const errors = (source: string) => Option.getOrElse(parseErrors(source), () => "")
+const errors = async (source: string) => Option.getOrElse(await parseErrors(source), () => "")
 
 const keywords = [...Ident.strictKeywords, ...Ident.reservedKeywords]
 const escapable = Arr.filter(keywords, (keyword) => !Ident.unescapable.includes(keyword))
@@ -64,7 +64,7 @@ describe("Ident.make", () => {
 })
 
 describeRust("Ident syntax", () => {
-  it("prints identifiers rustc parses as bindings", () => {
+  it("prints identifiers rustc parses as bindings", async () => {
     const names = [...keywords, "foo", "日本", "union", "macro_rules", "raw", "safe"]
     const source = Arr.flatMap(names, (name) =>
       Result.match(Ident.make(name), {
@@ -72,11 +72,11 @@ describeRust("Ident syntax", () => {
         onFailure: () => []
       })
     ).join("\n")
-    expect(parseErrors(source)).toEqual(Option.none())
+    expect(await parseErrors(source)).toEqual(Option.none())
   })
 
-  it("shows the parser rejects what make refuses", () => {
-    expect(errors("fn _f() { let r#self = 0; }")).toContain("cannot be a raw identifier")
-    expect(errors("fn _f() { let gen = 0; }")).toContain("reserved keyword")
+  it("shows the parser rejects what make refuses", async () => {
+    expect(await errors("fn _f() { let r#self = 0; }")).toContain("cannot be a raw identifier")
+    expect(await errors("fn _f() { let gen = 0; }")).toContain("reserved keyword")
   })
 })

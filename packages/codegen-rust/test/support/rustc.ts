@@ -2,19 +2,20 @@
 // so tests can check a printed literal reads back as the value it was made
 // from. Like the rustfmt check, suites using this skip without rustc locally.
 import { describe } from "@effect/vitest"
-import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { installed, run, toolchainSuite } from "./process.ts"
 
-const available = spawnSync("rustc", ["--version"]).status === 0
+const available = installed("rustc")
 
 if (!available && process.env["CI"] !== undefined) {
   throw new Error("rustc is required in CI")
 }
 
 /** `describe`, skipped when rustc isn't installed. */
-export const describeRustc = available ? describe : describe.skip
+export const describeRustc = (name: string, suite: () => void) =>
+  (available ? describe : describe.skip)(name, toolchainSuite, suite)
 
 // Each value is written as a little-endian u32 length and then its bytes.
 const split = (output: Buffer, offset: number): ReadonlyArray<Uint8Array> => {
@@ -27,7 +28,7 @@ const split = (output: Buffer, offset: number): ReadonlyArray<Uint8Array> => {
  * Runs a program printing each of `exprs` (Rust expressions of type `&[u8]`)
  * and returns their bytes, in order.
  */
-export const evaluateBytes = (exprs: ReadonlyArray<string>): ReadonlyArray<Uint8Array> => {
+export const evaluateBytes = async (exprs: ReadonlyArray<string>): Promise<ReadonlyArray<Uint8Array>> => {
   const writes = exprs.map((expr) => `  emit(&mut out, ${expr});`).join("\n")
   const program = `use std::io::Write;
 fn emit(out: &mut impl Write, bytes: &[u8]) {
@@ -42,9 +43,9 @@ ${writes}
   const dir = mkdtempSync(join(tmpdir(), "codegen-rust-"))
   try {
     const binary = join(dir, "main")
-    const compiled = spawnSync("rustc", ["--edition", "2024", "-o", binary, "-"], { input: program, encoding: "utf8" })
+    const compiled = await run("rustc", ["--edition", "2024", "-o", binary, "-"], program)
     if (compiled.status !== 0) throw new Error(compiled.stderr)
-    return split(spawnSync(binary).stdout, 0)
+    return split((await run(binary, [])).stdout, 0)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

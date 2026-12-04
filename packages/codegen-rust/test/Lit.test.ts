@@ -51,8 +51,8 @@ const tricky = [
 ]
 
 describe("Printer.literal", () => {
-  it("prints each kind of literal", () => {
-    expect(
+  it("prints each kind of literal", (ctx) => {
+    ctx.expect(
       Arr.map(
         [
           str("hi"),
@@ -132,7 +132,7 @@ describe("Printer.literal", () => {
 })
 
 describeRust("literal syntax", () => {
-  it("prints literals rustc parses", { timeout: 60_000 }, () => {
+  it("prints literals rustc parses", async () => {
     const lits: ReadonlyArray<Ast.Lit> = [
       ...Arr.flatMap(tricky, (s) => [
         str(s),
@@ -153,12 +153,12 @@ describeRust("literal syntax", () => {
       float(Number.MIN_VALUE)
     ]
     const source = Arr.map(lits, (lit) => `const _: () = { let _ = ${print(lit)}; };`).join("\n")
-    expect(parseErrors(source)).toEqual(Option.none())
+    expect(await parseErrors(source)).toEqual(Option.none())
   })
 })
 
 describeRustc("literal values", () => {
-  it("reads back every string, C string and byte string as its value", { timeout: 60_000 }, () => {
+  it("reads back every string, C string and byte string as its value", async () => {
     const cases = Arr.flatMap(tricky, (s) => {
       const nulFree = s.replaceAll("\0", "")
       return [
@@ -182,7 +182,7 @@ describeRustc("literal values", () => {
       })
     )
     const all = [...cases, ...chars, ...bytes]
-    expect(Arr.map(evaluateBytes(Arr.map(all, (c) => c.expr)), (b) => Arr.fromIterable(b))).toEqual(
+    expect(Arr.map(await evaluateBytes(Arr.map(all, (c) => c.expr)), (b) => Arr.fromIterable(b))).toEqual(
       Arr.map(all, (c) => c.bytes)
     )
   })

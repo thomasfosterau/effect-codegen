@@ -6,6 +6,7 @@
  * @since 0.0.0
  */
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
+import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
 import type * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Arr from "effect/Array"
@@ -208,32 +209,604 @@ const plusSeparated = (items: ReadonlyArray<Doc.Doc>): Doc.Doc => Doc.join(items
 // Expressions
 // ---------------------------------------------------------------------------
 
+// Where an expression sits, for the two places Rust's grammar depends on
+// more than precedence. `noStruct`: an `if`/`while`/`match`/`for` head, where
+// `S {` would open the body, so struct literals need parentheses.
+// `stmtStart`: the start of a statement or match arm, where a block-like
+// expression ends the statement, so `match x {} - 1` needs parentheses
+// around the `match`.
+interface Context {
+  readonly noStruct: boolean
+  readonly stmtStart: boolean
+}
+
+const plain: Context = { noStruct: false, stmtStart: false }
+const condition: Context = { noStruct: true, stmtStart: false }
+const statement: Context = { noStruct: false, stmtStart: true }
+
+// Binding strength, loosest first, following the Rust Reference's table.
+const ops = {
+  jump: Precedence.make(0, "right"),
+  assign: Precedence.make(1, "right"),
+  range: Precedence.make(2, "none"),
+  or: Precedence.make(3, "left"),
+  and: Precedence.make(4, "left"),
+  // `let` binds tighter than `&&` and `||`, so let chains need no parentheses.
+  let: Precedence.make(4.5, "none"),
+  compare: Precedence.make(5, "none"),
+  bitOr: Precedence.make(6, "left"),
+  bitXor: Precedence.make(7, "left"),
+  bitAnd: Precedence.make(8, "left"),
+  shift: Precedence.make(9, "left"),
+  additive: Precedence.make(10, "left"),
+  multiplicative: Precedence.make(11, "left"),
+  cast: Precedence.make(12, "left"),
+  prefix: Precedence.make(13, "right"),
+  postfix: Precedence.make(14, "left"),
+  primary: Precedence.make(15, "none")
+} as const
+
+const binOps: Record<Ast.BinOp, Precedence.Operator> = {
+  "||": ops.or,
+  "&&": ops.and,
+  "==": ops.compare,
+  "!=": ops.compare,
+  "<": ops.compare,
+  "<=": ops.compare,
+  ">": ops.compare,
+  ">=": ops.compare,
+  "|": ops.bitOr,
+  "^": ops.bitXor,
+  "&": ops.bitAnd,
+  "<<": ops.shift,
+  ">>": ops.shift,
+  "+": ops.additive,
+  "-": ops.additive,
+  "*": ops.multiplicative,
+  "/": ops.multiplicative,
+  "%": ops.multiplicative,
+  "+=": ops.assign,
+  "-=": ops.assign,
+  "*=": ops.assign,
+  "/=": ops.assign,
+  "%=": ops.assign,
+  "^=": ops.assign,
+  "&=": ops.assign,
+  "|=": ops.assign,
+  "<<=": ops.assign,
+  ">>=": ops.assign
+}
+
+const operator = (node: Ast.Expr): Precedence.Operator =>
+  Match.valueTags(node, {
+    ExprAssign: () => ops.assign,
+    ExprBinary: (e) => binOps[e.op],
+    ExprBreak: () => ops.jump,
+    ExprCast: () => ops.cast,
+    ExprClosure: () => ops.jump,
+    ExprLet: () => ops.let,
+    ExprRange: () => ops.range,
+    ExprRawAddr: () => ops.prefix,
+    ExprReference: () => ops.prefix,
+    ExprReturn: () => ops.jump,
+    ExprUnary: () => ops.prefix,
+    ExprAwait: () => ops.postfix,
+    ExprCall: () => ops.postfix,
+    ExprField: () => ops.postfix,
+    ExprIndex: () => ops.postfix,
+    ExprMethodCall: () => ops.postfix,
+    ExprTry: () => ops.postfix,
+    ExprArray: () => ops.primary,
+    ExprAsync: () => ops.primary,
+    ExprBlock: () => ops.primary,
+    ExprConst: () => ops.primary,
+    ExprContinue: () => ops.primary,
+    ExprForLoop: () => ops.primary,
+    ExprIf: () => ops.primary,
+    ExprInfer: () => ops.primary,
+    ExprLit: () => ops.primary,
+    ExprLoop: () => ops.primary,
+    ExprMacro: () => ops.primary,
+    ExprMatch: () => ops.primary,
+    ExprPath: () => ops.primary,
+    ExprRepeat: () => ops.primary,
+    ExprStruct: () => ops.primary,
+    ExprTuple: () => ops.primary,
+    ExprUnsafe: () => ops.primary,
+    ExprWhile: () => ops.primary
+  })
+
+// Expressions that end a statement when one starts with them.
+const blockLikeTags = [
+  "ExprBlock",
+  "ExprConst",
+  "ExprForLoop",
+  "ExprIf",
+  "ExprLoop",
+  "ExprMatch",
+  "ExprUnsafe",
+  "ExprWhile"
+] as const
+
+const isBlockLike = (node: Ast.Expr): boolean => Arr.some(blockLikeTags, (tag) => P.isTagged(node, tag))
+
+const parens = (doc: Doc.Doc): Doc.Doc => Doc.concat(Doc.text("("), doc, Doc.text(")"))
+
+// Prints `child` as an operand on `side` of `parent`, parenthesised when
+// precedence needs it. Parentheses reset the context: inside them, neither
+// struct literals nor block-like expressions are ambiguous.
+const operand = (
+  parent: Precedence.Operator,
+  child: Ast.Expr,
+  side: Precedence.Side,
+  ctx: Context,
+  force = false
+): Doc.Doc =>
+  force || Precedence.needsParens(parent, operator(child), side)
+    ? parens(exprIn(child, plain))
+    : exprIn(child, side === "left" ? ctx : { ...ctx, stmtStart: false })
+
+// `a as T < b` reads `T<` as the start of generic arguments, so a left operand
+// of `<` or `<<` ending in a cast needs parentheses.
+const endsWithCast = (node: Ast.Expr): boolean =>
+  P.isTagged(node, "ExprCast") ||
+  (P.isTagged(node, "ExprBinary") && binOps[node.op].precedence > ops.compare.precedence && endsWithCast(node.right))
+
+// `let … else` can't follow an initialiser that ends in `}`.
+const endsWithBrace = (node: Ast.Expr): boolean =>
+  isBlockLike(node) ||
+  Match.valueTags(node, {
+    ExprStruct: () => true,
+    ExprAsync: () => true,
+    ExprMacro: (e) => e.mac.delimiter === "brace",
+    ExprClosure: (e) => endsWithBrace(e.body),
+    ExprReturn: (e) => e.expr !== undefined && endsWithBrace(e.expr),
+    ExprBreak: (e) => e.expr !== undefined && endsWithBrace(e.expr),
+    ExprBinary: (e) => endsWithBrace(e.right),
+    ExprAssign: (e) => endsWithBrace(e.right),
+    ExprRange: (e) => e.end !== undefined && endsWithBrace(e.end),
+    ExprUnary: (e) => endsWithBrace(e.expr),
+    ExprReference: (e) => endsWithBrace(e.expr),
+    ExprRawAddr: (e) => endsWithBrace(e.expr),
+    ExprLet: (e) => endsWithBrace(e.expr),
+    ExprArray: () => false,
+    ExprAwait: () => false,
+    ExprBlock: () => true,
+    ExprCall: () => false,
+    ExprCast: () => false,
+    ExprConst: () => true,
+    ExprContinue: () => false,
+    ExprField: () => false,
+    ExprForLoop: () => true,
+    ExprIf: () => true,
+    ExprIndex: () => false,
+    ExprInfer: () => false,
+    ExprLit: () => false,
+    ExprLoop: () => true,
+    ExprMatch: () => true,
+    ExprMethodCall: () => false,
+    ExprPath: () => false,
+    ExprRepeat: () => false,
+    ExprTry: () => false,
+    ExprTuple: () => false,
+    ExprUnsafe: () => true,
+    ExprWhile: () => true
+  })
+
+const labelled = (node: { readonly label?: Ast.Lifetime }, doc: Doc.Doc): Doc.Doc =>
+  node.label === undefined ? doc : Doc.concat(lifetime(node.label), Doc.text(": "), doc)
+
+const keywordWith = (keyword: string, node: { readonly label?: Ast.Lifetime }, value: Doc.Doc): Doc.Doc =>
+  Doc.concat(
+    Doc.text(keyword),
+    node.label === undefined ? Doc.empty : Doc.concat(Doc.text(" "), lifetime(node.label)),
+    value
+  )
+
+const member = (node: Ast.Member): Doc.Doc => (P.isNumber(node) ? Doc.text(String(node)) : ident(node))
+
+const callArgs = (nodes: ReadonlyArray<Ast.Expr>): Doc.Doc => list("(", ")", Arr.map(nodes, expr))
+
+const tupleOf = (docs: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  docs.length === 1 ? Doc.concat(Doc.text("("), docs[0] ?? Doc.empty, Doc.text(",)")) : list("(", ")", docs)
+
+const isShorthandValue = (field: Ast.FieldValue): boolean =>
+  !P.isNumber(field.member) &&
+  P.isTagged(field.expr, "ExprPath") &&
+  field.expr.qself === undefined &&
+  !field.expr.path.leadingColon &&
+  field.expr.path.segments.length === 1 &&
+  field.expr.path.segments[0].arguments === undefined &&
+  !P.isString(field.expr.path.segments[0].ident) &&
+  field.expr.path.segments[0].ident.name === field.member.name
+
+const fieldValue = (field: Ast.FieldValue): Doc.Doc =>
+  isShorthandValue(field) ? member(field.member) : Doc.concat(member(field.member), Doc.text(": "), expr(field.expr))
+
+// `Name { a, b: c, ..rest }` on one line when it fits.
+const braced = (head: Doc.Doc, items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(items)
+    ? Doc.group(
+        Doc.concat(
+          head,
+          Doc.text(" {"),
+          Doc.indent(
+            Doc.concat(Doc.line, Doc.join(items, Doc.concat(Doc.text(","), Doc.line)), Doc.ifBreak(Doc.text(",")))
+          ),
+          Doc.line,
+          Doc.text("}")
+        )
+      )
+    : Doc.concat(head, Doc.text(" {}"))
+
+const structLit = (node: Ast.ExprStruct): Doc.Doc =>
+  braced(qualifiedPath(node, "expr"), [
+    ...Arr.map(node.fields, fieldValue),
+    ...(node.rest === undefined ? [] : [Doc.concat(Doc.text(".."), expr(node.rest))])
+  ])
+
+const closureParam = (param: Ast.ClosureParam): Doc.Doc =>
+  Doc.concat(
+    P.isTagged(param.pat, "PatOr") ? parens(pat(param.pat)) : pat(param.pat),
+    param.ty === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(param.ty))
+  )
+
+const closure = (node: Ast.ExprClosure, ctx: Context): Doc.Doc => {
+  const params = Arr.isReadonlyArrayNonEmpty(node.inputs)
+    ? Doc.group(Doc.concat(Doc.text("|"), Doc.join(Arr.map(node.inputs, closureParam), Doc.text(", ")), Doc.text("|")))
+    : Doc.text("||")
+  // A return type needs a block body.
+  const body =
+    node.output !== undefined && !P.isTagged(node.body, "ExprBlock")
+      ? blockOf([statementExpr(node.body)])
+      : exprIn(node.body, { ...ctx, stmtStart: false })
+  return Doc.concat(
+    node.asyncness === true ? Doc.text("async ") : Doc.empty,
+    node.capture === true ? Doc.text("move ") : Doc.empty,
+    params,
+    node.output === undefined ? Doc.empty : Doc.concat(Doc.text(" -> "), typeNoPlus(node.output)),
+    Doc.text(" "),
+    body
+  )
+}
+
+const ifExpr = (node: Ast.ExprIf): Doc.Doc =>
+  Doc.concat(
+    Doc.text("if "),
+    exprIn(node.cond, condition),
+    Doc.text(" "),
+    block(node.thenBranch),
+    node.elseBranch === undefined
+      ? Doc.empty
+      : Doc.concat(
+          Doc.text(" else "),
+          P.isTagged(node.elseBranch, "Block") ? block(node.elseBranch) : ifExpr(node.elseBranch)
+        )
+  )
+
+const arm = (node: Ast.Arm): Doc.Doc =>
+  withTrivia(
+    Doc.concat(
+      pat(node.pat),
+      node.guard === undefined ? Doc.empty : Doc.concat(Doc.text(" if "), expr(node.guard)),
+      Doc.text(" =>"),
+      // A block-like body starts on the arm's line; anything else moves to
+      // the next line when it doesn't fit.
+      isBlockLike(node.body)
+        ? Doc.concat(Doc.text(" "), statementExpr(node.body))
+        : Doc.group(Doc.indent(Doc.concat(Doc.line, statementExpr(node.body)))),
+      P.isTagged(node.body, "ExprBlock") && node.body.label === undefined ? Doc.empty : Doc.text(",")
+    ),
+    node
+  )
+
+const binary = (node: Ast.ExprBinary, ctx: Context): Doc.Doc => {
+  const op = binOps[node.op]
+  const castBeforeAngle = (node.op === "<" || node.op === "<<") && endsWithCast(node.left)
+  return Doc.group(
+    Doc.concat(
+      operand(op, node.left, "left", ctx, castBeforeAngle),
+      Doc.text(` ${node.op}`),
+      Doc.indent(Doc.concat(Doc.line, operand(op, node.right, "right", ctx)))
+    )
+  )
+}
+
+const prefixed = (prefix: string, operandExpr: Ast.Expr, ctx: Context): Doc.Doc =>
+  Doc.concat(Doc.text(prefix), operand(ops.prefix, operandExpr, "right", ctx))
+
+const range = (node: Ast.ExprRange, ctx: Context): Doc.Doc =>
+  Doc.concat(
+    node.start === undefined ? Doc.empty : operand(ops.range, node.start, "left", ctx),
+    Doc.text(node.inclusive === true && node.end !== undefined ? "..=" : ".."),
+    node.end === undefined ? Doc.empty : operand(ops.range, node.end, "right", ctx)
+  )
+
+const exprCases = (ctx: Context) =>
+  Match.type<Ast.Expr>().pipe(
+    Match.tagsExhaustive({
+      ExprArray: (node) => list("[", "]", Arr.map(node.elems, expr)),
+      ExprAssign: (node) =>
+        Doc.group(
+          Doc.concat(
+            operand(ops.assign, node.left, "left", ctx),
+            Doc.text(" ="),
+            Doc.indent(Doc.concat(Doc.line, operand(ops.assign, node.right, "right", ctx)))
+          )
+        ),
+      ExprAsync: (node) => Doc.concat(Doc.text(node.capture === true ? "async move " : "async "), block(node.block)),
+      ExprAwait: (node) => Doc.concat(operand(ops.postfix, node.base, "left", ctx), Doc.text(".await")),
+      ExprBinary: (node) => binary(node, ctx),
+      ExprBlock: (node) => labelled(node, block(node.block)),
+      ExprBreak: (node) =>
+        keywordWith(
+          "break",
+          node,
+          node.expr === undefined
+            ? Doc.empty
+            : Doc.concat(Doc.text(" "), exprIn(node.expr, { ...ctx, stmtStart: false }))
+        ),
+      ExprCall: (node) =>
+        Doc.concat(
+          // `a.f()` is a method call; calling a field needs `(a.f)()`.
+          operand(ops.postfix, node.func, "left", ctx, P.isTagged(node.func, "ExprField")),
+          callArgs(node.args)
+        ),
+      ExprCast: (node) => Doc.concat(operand(ops.cast, node.expr, "left", ctx), Doc.text(" as "), typeNoPlus(node.ty)),
+      ExprClosure: (node) => closure(node, ctx),
+      ExprConst: (node) => Doc.concat(Doc.text("const "), block(node.block)),
+      ExprContinue: (node) => keywordWith("continue", node, Doc.empty),
+      ExprField: (node) =>
+        Doc.concat(
+          // `1.0` would read as a float: an integer base needs `(1).0`.
+          operand(
+            ops.postfix,
+            node.base,
+            "left",
+            ctx,
+            P.isTagged(node.base, "ExprLit") && P.isTagged(node.base.lit, "LitInt")
+          ),
+          Doc.text("."),
+          member(node.member)
+        ),
+      ExprForLoop: (node) =>
+        labelled(
+          node,
+          Doc.concat(
+            Doc.text("for "),
+            pat(node.pat),
+            Doc.text(" in "),
+            exprIn(node.expr, condition),
+            Doc.text(" "),
+            block(node.body)
+          )
+        ),
+      ExprIf: ifExpr,
+      ExprIndex: (node) =>
+        Doc.concat(operand(ops.postfix, node.expr, "left", ctx), Doc.text("["), expr(node.index), Doc.text("]")),
+      ExprInfer: () => Doc.text("_"),
+      ExprLet: (node) =>
+        Doc.concat(Doc.text("let "), pat(node.pat), Doc.text(" = "), operand(ops.let, node.expr, "right", ctx)),
+      ExprLit: (node) => literal(node.lit),
+      ExprLoop: (node) => labelled(node, Doc.concat(Doc.text("loop "), block(node.body))),
+      ExprMacro: (node) => macro(node.mac),
+      ExprMatch: (node) =>
+        Doc.concat(Doc.text("match "), exprIn(node.expr, condition), Doc.text(" "), blockOf(Arr.map(node.arms, arm))),
+      ExprMethodCall: (node) =>
+        Doc.concat(
+          operand(ops.postfix, node.receiver, "left", ctx),
+          Doc.text("."),
+          ident(node.method),
+          node.turbofish === undefined ? Doc.empty : Doc.concat(Doc.text("::"), angleArguments(node.turbofish)),
+          callArgs(node.args)
+        ),
+      ExprPath: (node) => qualifiedPath(node, "expr"),
+      ExprRange: (node) => range(node, ctx),
+      ExprRawAddr: (node) => prefixed(node.mutable ? "&raw mut " : "&raw const ", node.expr, ctx),
+      ExprReference: (node) => prefixed(node.mutable ? "&mut " : "&", node.expr, ctx),
+      ExprRepeat: (node) => Doc.concat(Doc.text("["), expr(node.expr), Doc.text("; "), expr(node.len), Doc.text("]")),
+      ExprReturn: (node) =>
+        node.expr === undefined
+          ? Doc.text("return")
+          : Doc.concat(Doc.text("return "), exprIn(node.expr, { ...ctx, stmtStart: false })),
+      ExprStruct: (node) => (ctx.noStruct ? parens(structLit(node)) : structLit(node)),
+      ExprTry: (node) => Doc.concat(operand(ops.postfix, node.expr, "left", ctx), Doc.text("?")),
+      ExprTuple: (node) => tupleOf(Arr.map(node.elems, expr)),
+      ExprUnary: (node) => prefixed(node.op, node.expr, ctx),
+      ExprUnsafe: (node) => Doc.concat(Doc.text("unsafe "), block(node.block)),
+      ExprWhile: (node) =>
+        labelled(node, Doc.concat(Doc.text("while "), exprIn(node.cond, condition), Doc.text(" "), block(node.body)))
+    })
+  )
+
+const plainCases = exprCases(plain)
+const conditionCases = exprCases(condition)
+const statementCases = exprCases(statement)
+
+// The statement context only applies to the leftmost path down from the
+// statement's own expression, which may itself be block-like.
+const exprIn = (node: Ast.Expr, ctx: Context): Doc.Doc => {
+  if (ctx.stmtStart && isBlockLike(node)) return parens(plainCases(node))
+  if (ctx.noStruct) return conditionCases(node)
+  return ctx.stmtStart ? statementCases(node) : plainCases(node)
+}
+
 /**
- * Prints an expression.
+ * Prints an expression, adding the parentheses that precedence and Rust's
+ * grammar need: `(a + b) * c`, `(x as usize) < y`, `(a.f)()`, and struct
+ * literals in `if`/`match` heads.
  *
  * @since 0.0.0
  * @category expressions
  */
-export const expr: (node: Ast.Expr) => Doc.Doc = Match.type<Ast.Expr>().pipe(
-  Match.tagsExhaustive({
-    ExprLit: (node) => literal(node.lit),
-    ExprPath: (node) => qualifiedPath(node, "expr")
-  })
-)
+export const expr = (node: Ast.Expr): Doc.Doc => plainCases(node)
+
+// An expression statement's own expression may be block-like; anything
+// down its left edge may not.
+const statementExpr = (node: Ast.Expr): Doc.Doc => (isBlockLike(node) ? plainCases(node) : statementCases(node))
 
 // A const generic argument or default must be a literal or a lone name;
 // anything else is written as a block.
 const constArg = (value: Ast.Expr): Doc.Doc =>
-  Match.valueTags(value, {
-    ExprLit: expr,
-    ExprPath: (node) =>
-      node.qself === undefined &&
-      !node.path.leadingColon &&
-      node.path.segments.length === 1 &&
-      node.path.segments[0].arguments === undefined
-        ? expr(node)
-        : Doc.concat(Doc.text("{ "), expr(node), Doc.text(" }"))
+  P.isTagged(value, "ExprLit") ||
+  (P.isTagged(value, "ExprPath") &&
+    value.qself === undefined &&
+    !value.path.leadingColon &&
+    value.path.segments.length === 1 &&
+    value.path.segments[0].arguments === undefined)
+    ? expr(value)
+    : Doc.concat(Doc.text("{ "), expr(value), Doc.text(" }"))
+
+// ---------------------------------------------------------------------------
+// Macros
+// ---------------------------------------------------------------------------
+
+const delimiters = { paren: ["(", ")"], bracket: ["[", "]"], brace: [" {", "}"] } as const
+
+/**
+ * Prints a macro invocation, passing its tokens through as written.
+ *
+ * @since 0.0.0
+ * @category macros
+ */
+export const macro = (node: Ast.Macro): Doc.Doc => {
+  const [open, close] = delimiters[node.delimiter]
+  const inner = node.delimiter === "brace" && node.tokens !== "" ? ` ${node.tokens} ` : node.tokens
+  return Doc.concat(path(node.path, "expr"), Doc.text("!"), Doc.text(open), Doc.text(inner), Doc.text(close))
+}
+
+// ---------------------------------------------------------------------------
+// Statements and blocks
+// ---------------------------------------------------------------------------
+
+const blockOf = (items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(items)
+    ? Doc.concat(
+        Doc.text("{"),
+        Doc.indent(Doc.concat(Doc.hardline, Doc.join(items, Doc.hardline))),
+        Doc.hardline,
+        Doc.text("}")
+      )
+    : Doc.text("{}")
+
+const letInit = (init: Ast.LocalInit): Doc.Doc => {
+  if (init.diverge === undefined) return Doc.concat(Doc.text(" = "), expr(init.expr))
+  // `let … else` can't follow `}` or a lazy boolean operator.
+  const needsParens =
+    endsWithBrace(init.expr) ||
+    (P.isTagged(init.expr, "ExprBinary") && (init.expr.op === "&&" || init.expr.op === "||"))
+  return Doc.concat(
+    Doc.text(" = "),
+    needsParens ? parens(expr(init.expr)) : expr(init.expr),
+    Doc.text(" else "),
+    block(init.diverge)
+  )
+}
+
+const stmt = (node: Ast.Stmt, last: boolean): Doc.Doc =>
+  withTrivia(
+    Match.valueTags(node, {
+      Local: (local) =>
+        Doc.concat(
+          Doc.text("let "),
+          pat(local.pat),
+          local.ty === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(local.ty)),
+          local.init === undefined ? Doc.empty : letInit(local.init),
+          Doc.text(";")
+        ),
+      StmtExpr: (s) =>
+        Doc.concat(
+          statementExpr(s.expr),
+          // Only a block-like expression can end a statement without `;`
+          // anywhere but last.
+          s.semi || (!last && !isBlockLike(s.expr)) ? Doc.text(";") : Doc.empty
+        ),
+      StmtMacro: (s) => Doc.concat(macro(s.mac), s.mac.delimiter === "brace" ? Doc.empty : Doc.text(";"))
+    }),
+    node
+  )
+
+/**
+ * Prints a block, one statement per line.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export const block = (node: Ast.Block): Doc.Doc =>
+  blockOf(Arr.map(node.stmts, (s, i) => stmt(s, i === node.stmts.length - 1)))
+
+// ---------------------------------------------------------------------------
+// Patterns
+// ---------------------------------------------------------------------------
+
+const rangeBound = (node: Ast.RangeBound): Doc.Doc =>
+  Match.valueTags(node, {
+    NegativeLit: (neg) => Doc.concat(Doc.text("-"), literal(neg.lit)),
+    Path: (p) => path(p, "expr"),
+    LitStr: literal,
+    LitByteStr: literal,
+    LitCStr: literal,
+    LitByte: literal,
+    LitChar: literal,
+    LitInt: literal,
+    LitFloat: literal,
+    LitBool: literal
   })
+
+// Or-patterns and ranges are ambiguous after `&` and `@`: `&(0..=9)`.
+const patOperand = (node: Ast.Pat): Doc.Doc =>
+  P.isTagged(node, "PatOr") || P.isTagged(node, "PatRange") ? parens(pat(node)) : pat(node)
+
+const isShorthandPat = (field: Ast.FieldPat): boolean =>
+  !P.isNumber(field.member) &&
+  P.isTagged(field.pat, "PatIdent") &&
+  field.pat.subpat === undefined &&
+  field.pat.ident.name === field.member.name
+
+/**
+ * Prints a pattern, adding the parentheses the grammar needs, such as
+ * `&(A | B)`.
+ *
+ * @since 0.0.0
+ * @category patterns
+ */
+export const pat: (node: Ast.Pat) => Doc.Doc = Match.type<Ast.Pat>().pipe(
+  Match.tagsExhaustive({
+    PatIdent: (node) =>
+      Doc.concat(
+        node.byRef === true ? Doc.text("ref ") : Doc.empty,
+        node.mutable === true ? Doc.text("mut ") : Doc.empty,
+        ident(node.ident),
+        node.subpat === undefined ? Doc.empty : Doc.concat(Doc.text(" @ "), patOperand(node.subpat))
+      ),
+    PatLit: (node) => rangeBound(node.lit),
+    PatMacro: (node) => macro(node.mac),
+    PatOr: (node) => Doc.group(Doc.join(Arr.map(node.cases, pat), Doc.concat(Doc.line, Doc.text("| ")))),
+    PatPath: (node) => qualifiedPath(node, "expr"),
+    PatRange: (node) =>
+      Doc.concat(
+        node.start === undefined ? Doc.empty : rangeBound(node.start),
+        Doc.text(node.inclusive === true && node.end !== undefined ? "..=" : ".."),
+        node.end === undefined ? Doc.empty : rangeBound(node.end)
+      ),
+    PatReference: (node) => Doc.concat(Doc.text(node.mutable ? "&mut " : "&"), patOperand(node.pat)),
+    PatRest: () => Doc.text(".."),
+    PatSlice: (node) => list("[", "]", Arr.map(node.elems, pat)),
+    PatStruct: (node) =>
+      braced(qualifiedPath(node, "expr"), [
+        ...Arr.map(node.fields, (field) =>
+          isShorthandPat(field) ? pat(field.pat) : Doc.concat(member(field.member), Doc.text(": "), pat(field.pat))
+        ),
+        ...(node.rest === true ? [Doc.text("..")] : [])
+      ]),
+    PatTuple: (node) =>
+      node.elems.length === 1 && P.isTagged(node.elems[0], "PatRest")
+        ? Doc.text("(..)")
+        : tupleOf(Arr.map(node.elems, pat)),
+    PatTupleStruct: (node) => Doc.concat(qualifiedPath(node, "expr"), list("(", ")", Arr.map(node.elems, pat))),
+    PatWild: () => Doc.text("_")
+  })
+)
 
 // ---------------------------------------------------------------------------
 // Generic arguments
