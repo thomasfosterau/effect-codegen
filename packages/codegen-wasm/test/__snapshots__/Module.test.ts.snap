@@ -51,11 +51,7 @@ exports[`module fields > prints every field and validates 1`] = `
   (import "env" "log" (func $log (param $value i32)))
   (import "env" "base" (global $base i32))
   (import "env" "host" (table 0 externref))
-  (func $add
-    (export "add")
-    (type $binop)
-    (param $a i32)
-    (param $b i32)
+  (func $add (export "add") (type $binop) (param $a i32) (param $b i32)
     (local i64 f32)
     (local $tmp f64)
     (local funcref))
