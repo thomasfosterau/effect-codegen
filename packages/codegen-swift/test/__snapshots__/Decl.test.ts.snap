@@ -1,0 +1,122 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Swift declarations > breaks long parameter lists one per line 1`] = `
+"public static func configure(
+  configuration: Configuration,
+  environment: Environment = Environment.production,
+  _ handler: @escaping Handler,
+  @Clamped value: Int
+) throws -> Session {}"
+`;
+
+exports[`Swift declarations > prints a whole file 1`] = `
+"import Foundation
+import struct Foundation.UUID
+
+typealias Todos = [Todo]
+
+/// A task on the list.
+public struct Todo: Identifiable, Hashable, Sendable {
+  public let id: UUID
+  public var title: String
+  public private(set) var isDone: Bool = false
+
+  public var summary: String {
+    isDone ? "done: \\(title)" : title
+  }
+
+  public init(id: UUID = UUID(), title: String) {
+    self.id = id
+    self.title = title
+  }
+
+  public mutating func toggle() {
+    isDone.toggle()
+  }
+}
+
+public enum Filter: String, CaseIterable {
+  case all, active = "open", done
+}
+
+indirect enum Tree<Element> {
+  case leaf
+  case node(Tree, value: Element, Tree)
+}
+
+public protocol TodoStore<Item>: AnyObject {
+  associatedtype Item: Identifiable
+  var items: [Item] { get set }
+  func load() async throws -> [Item]
+  init?(path: String)
+}
+
+@MainActor
+final class Model {
+  var todos: [Todo] = []
+  var count = 0, limit = 10
+
+  var filter = Filter.all {
+    didSet {
+      print(filter)
+    }
+  }
+
+  var first: Todo? {
+    get {
+      return todos.first
+    }
+    set(todo) {
+      guard let todo else {
+        return
+      }
+      todos.insert(todo, at: 0)
+    }
+  }
+
+  @discardableResult
+  func add(_ title: String, at index: inout Int) -> Todo {
+    let todo = Todo(title: title)
+    todos.insert(todo, at: index)
+    index += 1
+    return todo
+  }
+}
+
+extension Todo: CustomStringConvertible {
+  public var description: String {
+    title
+  }
+}
+
+extension Array where Element == Todo {
+  func matching<S: StringProtocol>(_ text: S) -> [Todo] {
+    return self.filter { $0.title.contains(text) }
+  }
+}
+
+var index = 0
+let model = Model()
+model.add("Write tests", at: &index)
+print(
+  model.todos.count,
+  index,
+  model.todos.matching("tests").count,
+  Filter.active.rawValue
+)
+"
+`;
+
+exports[`Swift declarations > prints local declarations in a code block 1`] = `
+"func local() throws {
+  let x = 1
+
+  func helper() {}
+
+  typealias Pair = Int
+
+  struct Box {}
+
+  helper()
+}"
+`;

@@ -328,6 +328,16 @@ export class PrefixOperatorExpr extends Schema.TaggedClass<
 }) {}
 
 /**
+ * `&value`, passing a variable to an `inout` parameter.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class InOutExpr extends Schema.TaggedClass<InOutExpr, { readonly InOutExpr: unique symbol }>()("InOutExpr", {
+  expression: ExprRef
+}) {}
+
+/**
  * The standard library's infix operators, assignment included.
  *
  * @since 0.0.0
@@ -698,6 +708,7 @@ export type Expr =
   | ForceUnwrapExpr
   | OptionalChainingExpr
   | PrefixOperatorExpr
+  | InOutExpr
   | InfixOperatorExpr
   | TernaryExpr
   | AsExpr
@@ -730,6 +741,7 @@ export const Expr: Schema.Schema<Expr> = Schema.Union([
   ForceUnwrapExpr,
   OptionalChainingExpr,
   PrefixOperatorExpr,
+  InOutExpr,
   InfixOperatorExpr,
   TernaryExpr,
   AsExpr,
@@ -1593,8 +1605,404 @@ export class LabeledStmt extends Schema.TaggedClass<LabeledStmt, { readonly Labe
   }
 ) {}
 
+// Declarations ------------------------------------------------------------------
+
+const MemberDeclRef = Schema.suspend((): Schema.Schema<MemberDecl> => MemberDecl)
+
 /**
- * Any statement, which is also what a code block holds.
+ * A declaration modifier: an access level (optionally for the setter alone,
+ * as `private(set)`) or one of Swift's other contextual modifiers.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const DeclModifier = Schema.Literals([
+  "open",
+  "public",
+  "package",
+  "internal",
+  "fileprivate",
+  "private",
+  "public(set)",
+  "package(set)",
+  "internal(set)",
+  "fileprivate(set)",
+  "private(set)",
+  "static",
+  "class",
+  "final",
+  "override",
+  "required",
+  "convenience",
+  "mutating",
+  "nonmutating",
+  "lazy",
+  "weak",
+  "unowned",
+  "dynamic",
+  "optional",
+  "indirect",
+  "nonisolated",
+  "consuming",
+  "borrowing"
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type DeclModifier = typeof DeclModifier.Type
+
+// What every declaration may carry: attributes, modifiers and comments.
+const declFields = {
+  attributes: Schema.optionalKey(Schema.Array(Attribute)),
+  modifiers: Schema.optionalKey(Schema.Array(DeclModifier)),
+  ...Trivia.fields
+}
+
+/**
+ * `import Module.Submodule`, or `import struct Module.Name` for one
+ * declaration.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ImportDecl extends Schema.TaggedClass<ImportDecl, { readonly ImportDecl: unique symbol }>()("ImportDecl", {
+  ...declFields,
+  importKind: Schema.optionalKey(
+    Schema.Literals(["typealias", "struct", "class", "enum", "protocol", "let", "var", "func"])
+  ),
+  path: Schema.NonEmptyArray(SwiftIdentifier)
+}) {}
+
+/**
+ * `firstName secondName: Type... = default` in a function or initializer.
+ * Its attributes are property wrappers (`@Binding`); type attributes such as
+ * `@escaping`, and specifiers such as `inout`, go on an `AttributedType`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class FunctionParameter extends Schema.TaggedClass<
+  FunctionParameter,
+  { readonly FunctionParameter: unique symbol }
+>()("FunctionParameter", {
+  attributes: Schema.optionalKey(Schema.Array(Attribute)),
+  firstName: Schema.Union([SwiftIdentifier, Schema.Literal("_")]),
+  secondName: Schema.optionalKey(SwiftIdentifier),
+  type: TypeRef,
+  ellipsis: Schema.optionalKey(Schema.Boolean),
+  defaultValue: Schema.optionalKey(ExprRef)
+}) {}
+
+// A body is optional where a protocol requirement has none.
+const functionFields = {
+  ...declFields,
+  genericParameterClause: Schema.optionalKey(GenericParameterClause),
+  parameters: Schema.Array(FunctionParameter),
+  effectSpecifiers: Schema.optionalKey(EffectSpecifiers),
+  genericWhereClause: Schema.optionalKey(GenericWhereClause),
+  body: Schema.optionalKey(Schema.Array(StmtRef))
+}
+
+/**
+ * `func name<T>(parameters) async throws -> Result where … { … }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class FunctionDecl extends Schema.TaggedClass<FunctionDecl, { readonly FunctionDecl: unique symbol }>()(
+  "FunctionDecl",
+  {
+    ...functionFields,
+    name: SwiftIdentifier,
+    returnType: Schema.optionalKey(TypeRef)
+  }
+) {}
+
+/**
+ * `init(parameters) { … }`, `init?` or `init!`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class InitializerDecl extends Schema.TaggedClass<InitializerDecl, { readonly InitializerDecl: unique symbol }>()(
+  "InitializerDecl",
+  {
+    ...functionFields,
+    optionalMark: Schema.optionalKey(Schema.Literals(["?", "!"]))
+  }
+) {}
+
+/**
+ * An accessor: `get`, `set(newValue)`, `willSet`, `didSet` and so on. Without
+ * a body it is a protocol requirement, as in `{ get set }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class AccessorDecl extends Schema.TaggedClass<AccessorDecl, { readonly AccessorDecl: unique symbol }>()(
+  "AccessorDecl",
+  {
+    attributes: Schema.optionalKey(Schema.Array(Attribute)),
+    modifier: Schema.optionalKey(Schema.Literals(["mutating", "nonmutating"])),
+    accessorSpecifier: Schema.Literals(["get", "set", "willSet", "didSet", "init"]),
+    parameter: Schema.optionalKey(SwiftIdentifier),
+    effectSpecifiers: Schema.optionalKey(EffectSpecifiers),
+    body: Schema.optionalKey(Schema.Array(StmtRef))
+  }
+) {}
+
+/**
+ * One binding in a `var` or `let`: `pattern: Type = value`, then accessors or
+ * a getter's statements (`{ statements }`).
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class PatternBinding extends Schema.TaggedClass<PatternBinding, { readonly PatternBinding: unique symbol }>()(
+  "PatternBinding",
+  {
+    pattern: Pattern,
+    typeAnnotation: Schema.optionalKey(TypeRef),
+    initializer: Schema.optionalKey(ExprRef),
+    accessors: Schema.optionalKey(
+      Schema.Union([Schema.NonEmptyArray(AccessorDecl), Schema.Struct({ statements: Schema.Array(StmtRef) })])
+    )
+  }
+) {}
+
+/**
+ * `var` or `let` with one or more bindings, stored or computed.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class VariableDecl extends Schema.TaggedClass<VariableDecl, { readonly VariableDecl: unique symbol }>()(
+  "VariableDecl",
+  {
+    ...declFields,
+    bindingSpecifier: Schema.Literals(["let", "var"]),
+    bindings: Schema.NonEmptyArray(PatternBinding)
+  }
+) {}
+
+/**
+ * `typealias Name<T> = Type where …`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class TypeAliasDecl extends Schema.TaggedClass<TypeAliasDecl, { readonly TypeAliasDecl: unique symbol }>()(
+  "TypeAliasDecl",
+  {
+    ...declFields,
+    name: SwiftIdentifier,
+    genericParameterClause: Schema.optionalKey(GenericParameterClause),
+    type: TypeRef,
+    genericWhereClause: Schema.optionalKey(GenericWhereClause)
+  }
+) {}
+
+/**
+ * `associatedtype Name: Constraint = Default where …`, in a protocol.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class AssociatedTypeDecl extends Schema.TaggedClass<
+  AssociatedTypeDecl,
+  { readonly AssociatedTypeDecl: unique symbol }
+>()("AssociatedTypeDecl", {
+  ...declFields,
+  name: SwiftIdentifier,
+  inheritedTypes: Schema.optionalKey(Schema.Array(TypeRef)),
+  initializer: Schema.optionalKey(TypeRef),
+  genericWhereClause: Schema.optionalKey(GenericWhereClause)
+}) {}
+
+/**
+ * One associated value of an enum case: `label: Type = default`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumCaseParameter extends Schema.TaggedClass<
+  EnumCaseParameter,
+  { readonly EnumCaseParameter: unique symbol }
+>()("EnumCaseParameter", {
+  firstName: Schema.optionalKey(Schema.Union([SwiftIdentifier, Schema.Literal("_")])),
+  secondName: Schema.optionalKey(SwiftIdentifier),
+  type: TypeRef,
+  defaultValue: Schema.optionalKey(ExprRef)
+}) {}
+
+/**
+ * `name`, `name(associated values)` or `name = rawValue`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumCaseElement extends Schema.TaggedClass<EnumCaseElement, { readonly EnumCaseElement: unique symbol }>()(
+  "EnumCaseElement",
+  {
+    name: SwiftIdentifier,
+    parameters: Schema.optionalKey(Schema.Array(EnumCaseParameter)),
+    rawValue: Schema.optionalKey(ExprRef)
+  }
+) {}
+
+/**
+ * `case a, b(Int)` inside an enum.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumCaseDecl extends Schema.TaggedClass<EnumCaseDecl, { readonly EnumCaseDecl: unique symbol }>()(
+  "EnumCaseDecl",
+  {
+    ...declFields,
+    elements: Schema.NonEmptyArray(EnumCaseElement)
+  }
+) {}
+
+// The header and body shared by nominal types and extensions.
+const nominalFields = {
+  ...declFields,
+  inheritedTypes: Schema.optionalKey(Schema.Array(TypeRef)),
+  genericWhereClause: Schema.optionalKey(GenericWhereClause),
+  members: Schema.Array(MemberDeclRef)
+}
+
+/**
+ * `struct Name<T>: Protocols where … { members }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class StructDecl extends Schema.TaggedClass<StructDecl, { readonly StructDecl: unique symbol }>()("StructDecl", {
+  ...nominalFields,
+  name: SwiftIdentifier,
+  genericParameterClause: Schema.optionalKey(GenericParameterClause)
+}) {}
+
+/**
+ * `class Name<T>: Superclass, Protocols where … { members }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ClassDecl extends Schema.TaggedClass<ClassDecl, { readonly ClassDecl: unique symbol }>()("ClassDecl", {
+  ...nominalFields,
+  name: SwiftIdentifier,
+  genericParameterClause: Schema.optionalKey(GenericParameterClause)
+}) {}
+
+/**
+ * `enum Name<T>: RawValue, Protocols where … { cases and members }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class EnumDecl extends Schema.TaggedClass<EnumDecl, { readonly EnumDecl: unique symbol }>()("EnumDecl", {
+  ...nominalFields,
+  name: SwiftIdentifier,
+  genericParameterClause: Schema.optionalKey(GenericParameterClause)
+}) {}
+
+/**
+ * `protocol Name<Primary>: Protocols where … { requirements }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ProtocolDecl extends Schema.TaggedClass<ProtocolDecl, { readonly ProtocolDecl: unique symbol }>()(
+  "ProtocolDecl",
+  {
+    ...nominalFields,
+    name: SwiftIdentifier,
+    primaryAssociatedTypes: Schema.optionalKey(Schema.NonEmptyArray(SwiftIdentifier))
+  }
+) {}
+
+/**
+ * `extension Type: Protocols where … { members }`.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class ExtensionDecl extends Schema.TaggedClass<ExtensionDecl, { readonly ExtensionDecl: unique symbol }>()(
+  "ExtensionDecl",
+  {
+    ...nominalFields,
+    extendedType: TypeRef
+  }
+) {}
+
+/**
+ * A declaration inside a type, extension or protocol.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export type MemberDecl =
+  | VariableDecl
+  | FunctionDecl
+  | InitializerDecl
+  | TypeAliasDecl
+  | AssociatedTypeDecl
+  | EnumCaseDecl
+  | StructDecl
+  | ClassDecl
+  | EnumDecl
+  | ProtocolDecl
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export const MemberDecl: Schema.Schema<MemberDecl> = Schema.Union([
+  VariableDecl,
+  FunctionDecl,
+  InitializerDecl,
+  TypeAliasDecl,
+  AssociatedTypeDecl,
+  EnumCaseDecl,
+  StructDecl,
+  ClassDecl,
+  EnumDecl,
+  ProtocolDecl
+])
+
+/**
+ * Any declaration.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Decl = ImportDecl | ExtensionDecl | MemberDecl
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Decl: Schema.Schema<Decl> = Schema.Union([ImportDecl, ExtensionDecl, MemberDecl])
+
+/**
+ * A whole file: imports, declarations and, in a `main.swift`, top-level
+ * statements.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export class SourceFile extends Schema.TaggedClass<SourceFile, { readonly SourceFile: unique symbol }>()("SourceFile", {
+  items: Schema.Array(Schema.Union([Decl, StmtRef])),
+  ...Trivia.fields
+}) {}
+
+/**
+ * Any statement, or a declaration that may appear in a code block, which is
+ * what a code block holds.
  *
  * @since 0.0.0
  * @category statements
@@ -1613,6 +2021,12 @@ export type Stmt =
   | ContinueStmt
   | FallThroughStmt
   | LabeledStmt
+  | VariableDecl
+  | FunctionDecl
+  | TypeAliasDecl
+  | StructDecl
+  | ClassDecl
+  | EnumDecl
 
 /**
  * @since 0.0.0
@@ -1631,7 +2045,13 @@ export const Stmt: Schema.Schema<Stmt> = Schema.Union([
   BreakStmt,
   ContinueStmt,
   FallThroughStmt,
-  LabeledStmt
+  LabeledStmt,
+  VariableDecl,
+  FunctionDecl,
+  TypeAliasDecl,
+  StructDecl,
+  ClassDecl,
+  EnumDecl
 ])
 
 // Constructors ------------------------------------------------------------------
