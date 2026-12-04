@@ -6,8 +6,9 @@
     // A tsconfig plugin, which fallow cannot see a use of.
     "@effect/language-service"
   ],
-  // The Rust toolchain, which the Rust package's tests run and CI installs.
-  "ignoreBinaries": ["rustfmt", "rustc"],
+  // Toolchains the language packages' tests run and CI installs: Rust's, and
+  // .NET for the C# package's Roslyn checker.
+  "ignoreBinaries": ["rustfmt", "rustc", "dotnet"],
   "rules": {
     "unused-files": "error",
     "unused-exports": "error",
@@ -67,6 +68,10 @@
       {
         "name": "codegen-typescript",
         "patterns": ["packages/codegen-typescript/**"]
+      },
+      {
+        "name": "codegen-csharp",
+        "patterns": ["packages/codegen-csharp/**"]
       }
     ],
     "rules": [
@@ -108,7 +113,10 @@
         "allow": ["codegen"]
       },
       {
-        "from": "codegen-typescript",
+        "from": "codegen-typescript"
+      },
+      {
+        "from": "codegen-csharp",
         "allow": ["codegen"]
       }
     ]
