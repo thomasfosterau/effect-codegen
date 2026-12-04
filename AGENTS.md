@@ -5,10 +5,15 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 - You may open pull requests in this repository (GitHub MCP tools or `gh`). Say which gates ran and which couldn't.
 - Out-of-scope work you notice: file an issue and move on.
 - Write idiomatic Effect v4 (see docs/CONTRIBUTING.md).
-- The repository has no code or toolchain yet; don't assume the commands of the sibling libraries exist here.
+- `vp check` and `vp run check` are different commands: format and lint, and the type gate. Run `vp run ci` before you push, and say in the PR whether it passed.
+- The `codegen` packages stay generic: they never depend on or mention a consumer such as effect-loco; `.fallowrc.json`'s boundaries enforce the imports, review enforces the wording.
 
 ## Pull requests
 
 - **Write the PR body with the `pr` skill** from Matt Pocock's skills (`mattpocock-skills:pr`), filling in the repository's pull request template where there is one.
 - **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/main` and push; a PR that conflicts with `main` isn't finished.
 - **Mark the PR ready for review as soon as the initial draft is finished.** Don't wait for CI to run, for reviews, or for the owner to do it. Keep fixing CI failures and review findings on the ready PR.
+
+## Fallow
+
+- `vp install` links the `fallow` skill into `.claude/skills/fallow` from the installed package (approved under `permissions` in `pnpm-workspace.yaml`). The pre-commit audit and its rules are in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).

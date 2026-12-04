@@ -1,0 +1,60 @@
+name: CI
+
+# One command: `vp run ci` (the `ci` task in vite.config.ts) is the whole gate,
+# so CI runs exactly what a contributor runs.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions: {}
+
+jobs:
+  ci:
+    name: CI (node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        # The published packages must work on both.
+        node: [lts, latest]
+        include:
+          - node: lts
+            node-version: lts
+          # setup-vp's `latest` can resolve to a pre-release; `*` cannot.
+          - node: latest
+            node-version: "*"
+    env:
+      # Inherited by every child process, each vitest fork included.
+      NODE_OPTIONS: --max-old-space-size=2048
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: ${{ matrix.node-version }}
+          cache: true
+          run-install: true
+      # Vite+ has no remote task cache: the prefix restores the newest entry
+      # and Vite+ re-validates each task's inputs.
+      - name: Restore the Vite+ task cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vp-task-v2-${{ runner.os }}-${{ matrix.node }}-${{ github.sha }}
+          restore-keys: |
+            vp-task-v2-${{ runner.os }}-${{ matrix.node }}-
+      - name: CI
+        run: vp run ci
