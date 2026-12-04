@@ -1,0 +1,18 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Comment.print > prints each kind of comment 1`] = `
+[
+  "// a line comment",
+  "//",
+  "/* a block comment */",
+  "/* nested /* openers are fine */",
+  "//  ends */ early",
+  "/*spans
+lines*/",
+  "/// <summary>Adds two numbers.</summary>",
+  "/// <summary>
+/// Adds <paramref name="a"/> and <paramref name="b"/>.
+///
+/// </summary>",
+]
+`;

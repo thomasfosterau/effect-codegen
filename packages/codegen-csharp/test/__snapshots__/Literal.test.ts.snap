@@ -1,0 +1,108 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`string literals > writes every edge case in every form 1`] = `
+[
+  [
+    "regular",
+    [
+      """",
+      ""plain"",
+      ""say \\"hi\\""",
+      ""one \\" two \\"\\" three \\"\\"\\" four \\"\\"\\"\\" five"",
+      ""\\""",
+      ""ends with a quote\\""",
+      ""\\"starts with a quote"",
+      ""back\\\\slash and trailing \\\\"",
+      ""{braces} and {{doubled}}"",
+      ""line one\\nline two"",
+      ""\\n\\nblank lines\\n\\n"",
+      ""trailing space \\nend"",
+      ""ends with a space "",
+      ""crlf\\r\\nline"",
+      ""tab\\tand\\bbackspace and \\fform feed and \\vvertical tab"",
+      ""nul \\0 bell \\a escape \\u001B delete \\u007F"",
+      ""  nbsp \\u200B zwsp \\u2028 ls \\u2029 ps \\uFEFF bom \\u00AD shy"",
+      ""é ü 日本 😀 👩\\u200D👩\\u200D👧 \\uDBFF\\uDFFF"",
+      ""\\uDB80\\uDC00 private use"",
+      ""    indented\\n\\tindented with a tab"",
+    ],
+  ],
+  [
+    "verbatim",
+    [
+      "@""",
+      "@"plain"",
+      "@"say ""hi"""",
+      "@"one "" two """" three """""" four """""""" five"",
+      "@""""",
+      "@"ends with a quote"""",
+      "@"""starts with a quote"",
+      "@"back\\slash and trailing \\"",
+      "@"{braces} and {{doubled}}"",
+      "@"line one
+line two"",
+      "@"
+
+blank lines
+
+"",
+      "@"trailing space 
+end"",
+      "@"ends with a space "",
+      ""crlf\\r\\nline"",
+      ""tab\\tand\\bbackspace and \\fform feed and \\vvertical tab"",
+      ""nul \\0 bell \\a escape \\u001B delete \\u007F"",
+      ""  nbsp \\u200B zwsp \\u2028 ls \\u2029 ps \\uFEFF bom \\u00AD shy"",
+      ""é ü 日本 😀 👩\\u200D👩\\u200D👧 \\uDBFF\\uDFFF"",
+      ""\\uDB80\\uDC00 private use"",
+      "@"    indented
+	indented with a tab"",
+    ],
+  ],
+  [
+    "raw",
+    [
+      """",
+      """"plain"""",
+      """"
+say "hi"
+"""",
+      """"""one " two "" three """ four """" five"""""",
+      """"
+"
+"""",
+      """"
+ends with a quote"
+"""",
+      """"
+"starts with a quote
+"""",
+      """"back\\slash and trailing \\"""",
+      """"{braces} and {{doubled}}"""",
+      """"
+line one
+line two
+"""",
+      """"
+
+
+blank lines
+
+
+"""",
+      ""trailing space \\nend"",
+      """"ends with a space """",
+      ""crlf\\r\\nline"",
+      ""tab\\tand\\bbackspace and \\fform feed and \\vvertical tab"",
+      ""nul \\0 bell \\a escape \\u001B delete \\u007F"",
+      ""  nbsp \\u200B zwsp \\u2028 ls \\u2029 ps \\uFEFF bom \\u00AD shy"",
+      ""é ü 日本 😀 👩\\u200D👩\\u200D👧 \\uDBFF\\uDFFF"",
+      ""\\uDB80\\uDC00 private use"",
+      """"
+    indented
+	indented with a tab
+"""",
+    ],
+  ],
+]
+`;

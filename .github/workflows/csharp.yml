@@ -1,0 +1,53 @@
+name: C#
+
+# The C# package's suite with Roslyn, the C# compiler, so every printed snippet
+# is parsed, compiled or run rather than skipped. The main CI job runs the same
+# suite without it.
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: csharp-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions: {}
+
+jobs:
+  compiler:
+    name: C# compiler
+    runs-on: ubuntu-latest
+    # The official image, so the check doesn't depend on which .NET SDKs the
+    # runner image ships.
+    container: mcr.microsoft.com/dotnet/sdk:10.0
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      CSHARP_CHECK: required
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # setup-vp downloads its installer with curl.
+      - name: Install curl
+        run: apt-get update && apt-get install --yes --no-install-recommends curl ca-certificates
+      - uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        with:
+          version-file: pnpm-workspace.yaml
+          node-version: lts
+          cache: true
+          run-install: true
+      - name: Build the Roslyn checker
+        run: |
+          dotnet build packages/codegen-csharp/test/roslyn --configuration Release --output "$RUNNER_TEMP/roslyn"
+          echo "CSHARP_CHECKER=$RUNNER_TEMP/roslyn/Checker.dll" >> "$GITHUB_ENV"
+      - name: Test
+        working-directory: packages/codegen-csharp
+        run: vp test run
