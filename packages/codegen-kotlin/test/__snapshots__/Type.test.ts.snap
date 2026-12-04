@@ -1,0 +1,11 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Printer.type > breaks long argument lists one per line with a trailing comma 1`] = `
+"Map<
+  VeryLongKeyTypeName,
+  (
+    first: FirstArgument,
+    second: SecondArgument,
+  ) -> ResultType?,
+>"
+`;
