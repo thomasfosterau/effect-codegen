@@ -121,6 +121,7 @@ const tree = new Ast.EnumDecl({
 })
 
 const store = new Ast.ProtocolDecl({
+  attributes: [attr("MainActor")],
   modifiers: ["public"],
   name: id("TodoStore"),
   primaryAssociatedTypes: [id("Item")],
@@ -149,8 +150,9 @@ const store = new Ast.ProtocolDecl({
   ]
 })
 
+// `@MainActor` goes on the protocol rather than the class, because top-level
+// code in a compiled `main.swift` isn't main-actor isolated.
 const model = new Ast.ClassDecl({
-  attributes: [attr("MainActor")],
   modifiers: ["final"],
   name: id("Model"),
   members: [

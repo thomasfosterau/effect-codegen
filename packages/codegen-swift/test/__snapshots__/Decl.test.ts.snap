@@ -44,6 +44,7 @@ indirect enum Tree<Element> {
   case node(Tree, value: Element, Tree)
 }
 
+@MainActor
 public protocol TodoStore<Item>: AnyObject {
   associatedtype Item: Identifiable
   var items: [Item] { get set }
@@ -51,7 +52,6 @@ public protocol TodoStore<Item>: AnyObject {
   init?(path: String)
 }
 
-@MainActor
 final class Model {
   var todos: [Todo] = []
   var count = 0, limit = 10
