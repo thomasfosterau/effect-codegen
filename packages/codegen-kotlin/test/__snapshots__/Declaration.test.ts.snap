@@ -1,0 +1,33 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`declarations > prints a whole source file 1`] = `
+"// Generated code: do not edit.
+@file:Suppress("FunctionName")
+
+package com.example.counter
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlin.math.max as maxOf
+
+data class CounterState(val count: Int = 0, val step: Int = 1)
+
+/** A counter that never goes below zero. */
+@Composable
+fun Counter(initial: CounterState, modifier: Modifier = Modifier) {
+  var state by remember { mutableStateOf(initial) }
+  Column(modifier = modifier.padding(16.dp)) {
+    Text("\${state.count}")
+    Button(
+      onClick = {
+        state = state.copy(count = maxOf(0, state.count - state.step))
+      },
+    ) { Text("Decrement") }
+  }
+}
+"
+`;
