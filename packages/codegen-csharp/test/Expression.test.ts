@@ -68,11 +68,12 @@ const evaluate = (node: Ast.Expression): number =>
     Match.orElse(() => Number.NaN)
   )
 
-// Every pair of operators, nested both ways.
+// Every pair of operators, nested both ways. No right operand is zero, which
+// C# refuses to divide by when it's constant.
 const nestings = Arr.flatMap(arithmetic, (outer) =>
   Arr.flatMap(arithmetic, (inner) => [
     binary(binary(num(7), inner, num(3)), outer, num(2)),
-    binary(num(7), outer, binary(num(5), inner, num(2)))
+    binary(num(7), outer, binary(num(7), inner, num(2)))
   ])
 )
 

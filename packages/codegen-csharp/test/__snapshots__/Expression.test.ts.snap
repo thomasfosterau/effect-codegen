@@ -11,13 +11,13 @@ exports[`Printer.expression > breaks long calls and binary chains 1`] = `
 exports[`Printer.expression > parenthesises operator pairs exactly where precedence needs it 1`] = `
 [
   "7 * 3 * 2",
-  "7 * (5 * 2)",
+  "7 * (7 * 2)",
   "7 / 3 * 2",
-  "7 * (5 / 2)",
+  "7 * (7 / 2)",
   "7 % 3 * 2",
-  "7 * (5 % 2)",
+  "7 * (7 % 2)",
   "(7 + 3) * 2",
-  "7 * (5 + 2)",
+  "7 * (7 + 2)",
   "-(7 - 3)",
   "-(-4)",
   "-(-4)",
