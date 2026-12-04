@@ -142,6 +142,22 @@ importers:
         specifier: 4.1.5
         version: 4.1.5
 
+  packages/codegen-swift:
+    dependencies:
+      '@thomasfosterau/effect-codegen':
+        specifier: workspace:^
+        version: link:../codegen
+    devDependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)(redis@6.4.0)
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)(vitest@5.1.1)
+      effect:
+        specifier: 4.1.5
+        version: 4.1.5
+
 packages:
 
   '@babel/code-frame@7.29.17':

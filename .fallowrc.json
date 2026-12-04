@@ -37,6 +37,10 @@
       {
         "name": "codegen-kotlin",
         "patterns": ["packages/codegen-kotlin/**"]
+      },
+      {
+        "name": "codegen-swift",
+        "patterns": ["packages/codegen-swift/**"]
       }
     ],
     "rules": [
@@ -50,6 +54,10 @@
       },
       {
         "from": "codegen-kotlin",
+        "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-swift",
         "allow": ["codegen"]
       }
     ]
