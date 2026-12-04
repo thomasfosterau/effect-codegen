@@ -2,14 +2,17 @@ import { describe, it, layer } from "@effect/vitest"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
+import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
+import * as KotlinPrinter from "@thomasfosterau/effect-codegen-kotlin/Printer"
 import * as Arr from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as KotlinSyntax from "./utils/KotlinSyntax.ts"
 
-const print = (literal: Literal.Literal): string => Printer.print(Literal.print(literal))
+const print = (literal: Literal.Literal | Ast.StringTemplate): string =>
+  Printer.print(KotlinPrinter.expression(literal))
 
 // Reads a printed string literal back, following the Kotlin specification's
 // escapes and the template entries the printer writes into raw strings.
@@ -54,35 +57,35 @@ const edgeCases = [
 // taken through the global one can land on another test.
 describe("string literals", () => {
   it("escapes what a quoted string can't hold", ({ expect }) => {
-    expect(Arr.map(edgeCases, (value) => print(Literal.string(value)))).toMatchSnapshot()
+    expect(Arr.map(edgeCases, (value) => print(Ast.string(value)))).toMatchSnapshot()
   })
 
   it("writes what a raw string can't hold as template entries", ({ expect }) => {
-    expect(Arr.map(edgeCases, (value) => print(Literal.string(value, { raw: true })))).toMatchSnapshot()
+    expect(Arr.map(edgeCases, (value) => print(Ast.string(value, { raw: true })))).toMatchSnapshot()
   })
 
   it("reads back every edge case as the same value", ({ expect }) => {
     Arr.forEach(edgeCases, (value) => {
-      expect(readBack(print(Literal.string(value)))).toBe(value)
-      expect(readBack(print(Literal.string(value, { raw: true })))).toBe(value)
+      expect(readBack(print(Ast.string(value)))).toBe(value)
+      expect(readBack(print(Ast.string(value, { raw: true })))).toBe(value)
     })
   })
 
   // Lone surrogates aren't string literal values.
   it.prop("reads back any string as the same value", [Schema.String, Schema.Boolean], ([value, raw]) =>
-    /\p{Cs}/u.test(value) ? undefined : readBack(print(Literal.string(value, { raw }))) === value
+    /\p{Cs}/u.test(value) ? undefined : readBack(print(Ast.string(value, { raw }))) === value
   )
 
   it("prints raw strings across lines without indenting them", ({ expect }) => {
     const doc = Doc.concat(
       Doc.text("val s ="),
-      Doc.indent(Doc.concat(Doc.hardline, Literal.print(Literal.string("a\n  b", { raw: true }))))
+      Doc.indent(Doc.concat(Doc.hardline, KotlinPrinter.expression(Ast.string("a\n  b", { raw: true }))))
     )
     expect(Printer.print(doc)).toBe('val s =\n  """a\n  b"""')
   })
 
   it("refuses lone surrogates", ({ expect }) => {
-    expect(() => Literal.string("\uD800")).toThrow("Schema validation failed")
+    expect(() => Ast.string("\uD800")).toThrow("Schema validation failed")
   })
 })
 
@@ -192,8 +195,8 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
   syntax.effect(
     "parses every literal the printer writes",
     (ctx) => {
-      const literals: ReadonlyArray<Literal.Literal> = [
-        ...Arr.flatMap(edgeCases, (value) => [Literal.string(value), Literal.string(value, { raw: true })]),
+      const literals: ReadonlyArray<Literal.Literal | Ast.StringTemplate> = [
+        ...Arr.flatMap(edgeCases, (value) => [Ast.string(value), Ast.string(value, { raw: true })]),
         ...Arr.map(["a", "'", '"', "$", "\\", "\n", "\u0000", "\uFFFF"], Literal.char),
         Literal.integer(-(2n ** 63n - 1n), { suffix: "L" }),
         Literal.integer(0xffn, { radix: "hexadecimal", suffix: "u" }),

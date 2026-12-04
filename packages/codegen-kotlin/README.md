@@ -3,7 +3,7 @@
 Kotlin syntax trees and printers for [`@thomasfosterau/effect-codegen`](../codegen).
 
 > [!WARNING]
-> This package is highly experimental and not yet functional: it covers Kotlin's lexical layer and types so far.
+> This package is highly experimental and not yet functional: it covers Kotlin's lexical layer, types, expressions and statements so far.
 
 Nodes follow the [Kotlin grammar](https://kotlinlang.org/spec/syntax-and-grammar.html), named after the Kotlin compiler's PSI where practical, and print to a core `Doc`.
 
@@ -12,17 +12,29 @@ Nodes follow the [Kotlin grammar](https://kotlinlang.org/spec/syntax-and-grammar
 | Module       | What it covers                                                                                      |
 | ------------ | --------------------------------------------------------------------------------------------------- |
 | `Identifier` | Kotlin's identifier rules: hard keywords and other names plain identifiers can't hold get backticks |
-| `Literal`    | String templates (escaped and raw), `Char`, integer, floating-point, boolean and `null` literals    |
+| `Literal`    | `Char`, integer, floating-point, boolean and `null` literals, and how string text is escaped        |
 | `Comment`    | Line and block comments, KDoc, and the comments around a node                                       |
+| `Ast`        | Types, expressions (string templates included) and statements                                       |
+| `Printer`    | Prints nodes, adding parentheses only where precedence or the grammar needs them                    |
 
 ```ts
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
+import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-kotlin/Identifier"
-import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
+import * as KotlinPrinter from "@thomasfosterau/effect-codegen-kotlin/Printer"
+import * as Result from "effect/Result"
 
-Identifier.make("object") // Success: text is "`object`"
-Printer.print(Literal.print(Literal.string("costs $5"))) // "costs \$5"
-Printer.print(Literal.print(Literal.integer(255n, { radix: "hexadecimal", suffix: "u" }))) // 0xFFu
+const name = (text: string) => new Ast.NameReference({ name: Result.getOrThrow(Identifier.make(text)) })
+
+// (a + b) * c
+const product = new Ast.BinaryExpression({
+  left: new Ast.BinaryExpression({ left: name("a"), operator: "+", right: name("b") }),
+  operator: "*",
+  right: name("c")
+})
+
+Printer.print(KotlinPrinter.expression(product)) // "(a + b) * c"
+Printer.print(KotlinPrinter.expression(Ast.string("costs $5"))) // "\"costs \\$5\""
 ```
 
 ## Testing
