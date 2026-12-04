@@ -525,7 +525,7 @@ layer(NodeServices.layer)("declarations under Roslyn", (roslyn) => {
     Roslyn.expectOutput(
       ctx,
       print(program),
-      ["36", "6", "Circle { Radius = 2 }", "area 36", "False", "39.1415926535898", ""].join("\n")
+      ["36", "6", "Circle { Radius = 2, Area = 12.566370614359172 }", "area 36", "False", "39.1415926535898", ""].join("\n")
     )
   )
 
