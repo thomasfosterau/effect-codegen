@@ -113,7 +113,8 @@
         "allow": ["codegen"]
       },
       {
-        "from": "codegen-typescript"
+        "from": "codegen-typescript",
+        "allow": ["codegen"]
       },
       {
         "from": "codegen-csharp",
