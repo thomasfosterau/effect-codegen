@@ -122,15 +122,15 @@ describe("operator parenthesisation", () => {
 })
 
 describeRustc("operator values", () => {
-  it(`evaluates ${cases.length} nested operator pairs to the value of their tree`, { timeout: 60_000 }, () => {
-    const results = evaluateBytes(Arr.map(cases, ({ node }) => `&(${print(node)}).to_le_bytes()`))
+  it(`evaluates ${cases.length} nested operator pairs to the value of their tree`, async () => {
+    const results = await evaluateBytes(Arr.map(cases, ({ node }) => `&(${print(node)}).to_le_bytes()`))
     expect(Arr.map(results, (bytes) => Arr.fromIterable(bytes))).toEqual(Arr.map(cases, ({ value }) => le128(value)))
   })
 })
 
 describeRustc("boolean operator values", () => {
-  it("evaluates comparisons and lazy booleans to the value of their tree", { timeout: 60_000 }, () => {
-    const results = evaluateBytes(Arr.map(boolCases, ({ node }) => `&[(${print(node)}) as u8]`))
+  it("evaluates comparisons and lazy booleans to the value of their tree", async () => {
+    const results = await evaluateBytes(Arr.map(boolCases, ({ node }) => `&[(${print(node)}) as u8]`))
     expect(Arr.map(results, (bytes) => bytes[0] === 1)).toEqual(Arr.map(boolCases, ({ value }) => value))
   })
 })

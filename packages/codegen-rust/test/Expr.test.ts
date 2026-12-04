@@ -245,13 +245,13 @@ describe("Printer.expr", () => {
     expect(print(node)).toBe(expected)
   })
 
-  it("breaks long expressions", () => {
+  it("breaks long expressions", (ctx) => {
     const long = call(
       variable("compute"),
       bin(bin(variable("first_value"), "*", variable("second_value")), "+", variable("third_value")),
       str("a fairly long label")
     )
-    expect(print(long, 40)).toMatchInlineSnapshot(`
+    ctx.expect(print(long, 40)).toMatchInlineSnapshot(`
       "compute(
         first_value * second_value +
           third_value,
@@ -262,8 +262,8 @@ describe("Printer.expr", () => {
 })
 
 describe("Printer.block", () => {
-  it("prints statements", () => {
-    expect(printBlock(statements)).toMatchInlineSnapshot(`
+  it("prints statements", (ctx) => {
+    ctx.expect(printBlock(statements)).toMatchInlineSnapshot(`
       "{
         let mut count = 0;
         let name: String;
@@ -384,7 +384,7 @@ describe("Printer.pat", () => {
 })
 
 describeRust("expression syntax", () => {
-  it("prints expressions, statements and patterns rustc parses", () => {
+  it("prints expressions, statements and patterns rustc parses", async () => {
     const exprs = Arr.map(examples, ([, node], i) => `fn e${i}() { let _ = ${print(node)}; }`)
     const pats = Arr.map(
       patterns,
@@ -393,6 +393,6 @@ describeRust("expression syntax", () => {
     const source = [...exprs, ...pats, `fn s() ${printBlock(statements)}`, `fn n() ${printBlock(statements, 30)}`].join(
       "\n"
     )
-    expect(parseErrors(source)).toEqual(Option.none())
+    expect(await parseErrors(source)).toEqual(Option.none())
   })
 })

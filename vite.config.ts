@@ -73,10 +73,21 @@ export default defineConfig({
         }
       },
       {
-        // Test helpers that run the Rust toolchain on printed source. They
-        // spawn synchronously at suite load, outside any Effect, so a suite
-        // can skip when the tool is missing, and Effect has no process
-        // spawner without a platform package.
+        // The Rust suites mix toolchain checks, which await a child process,
+        // with snapshot tests, so the snapshots take `expect` from the test
+        // context: concurrent tests can't snapshot through the global one.
+        files: ["packages/codegen-rust/test/**"],
+        rules: {
+          "vitest/expect-expect": [
+            "error",
+            { assertFunctionNames: ["expect", "ctx.expect", "expectTypeOf", "assert", "assertType"] }
+          ]
+        }
+      },
+      {
+        // Test helpers that run the Rust toolchain on printed source, outside
+        // any Effect: a suite checks for the tool at load so it can skip, and
+        // Effect has no process spawner without a platform package.
         files: ["packages/codegen-rust/test/support/**"],
         rules: {
           "effect/use-command-executor-service": "off",

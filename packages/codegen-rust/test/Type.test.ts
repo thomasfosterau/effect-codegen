@@ -132,11 +132,11 @@ describe("Printer.type", () => {
     expect(print(node)).toBe(expected)
   })
 
-  it("breaks long argument lists one per line", () => {
+  it("breaks long argument lists one per line", (ctx) => {
     const long = ty(
       generic("HashMap", ty("std", "string", "String"), ty(generic("Vec", ty(generic("Option", ty("Box", "Thing"))))))
     )
-    expect(print(long, 40)).toMatchInlineSnapshot(`
+    ctx.expect(print(long, 40)).toMatchInlineSnapshot(`
       "HashMap<
         std::string::String,
         Vec<Option<Box::Thing>>,
@@ -146,11 +146,13 @@ describe("Printer.type", () => {
 })
 
 describe("Printer generics", () => {
-  it("prints parameters and a where clause", () => {
-    expect(signature(generics, 200)).toMatchInlineSnapshot(
-      `"fn f<'a, 'b: 'a, T: Clone + 'a, U: ?Sized, E = String, const N: usize = 3>() where 'a: 'static, Vec<T>: Debug, for<'c> &'c T: IntoIterator<Item = &'c T> {}"`
-    )
-    expect(signature(generics)).toMatchInlineSnapshot(`
+  it("prints parameters and a where clause", (ctx) => {
+    ctx
+      .expect(signature(generics, 200))
+      .toMatchInlineSnapshot(
+        `"fn f<'a, 'b: 'a, T: Clone + 'a, U: ?Sized, E = String, const N: usize = 3>() where 'a: 'static, Vec<T>: Debug, for<'c> &'c T: IntoIterator<Item = &'c T> {}"`
+      )
+    ctx.expect(signature(generics)).toMatchInlineSnapshot(`
       "fn f<'a, 'b: 'a, T: Clone + 'a, U: ?Sized, E = String, const N: usize = 3>()
       where
         'a: 'static,
@@ -165,12 +167,12 @@ describe("Printer generics", () => {
 })
 
 describeRust("type syntax", () => {
-  it("prints types rustc parses", () => {
+  it("prints types rustc parses", async () => {
     const source = Arr.map(examples, ([node], i) => `type T${i}<'a, T> = ${print(node)};`).join("\n")
-    expect(parseErrors(source)).toEqual(Option.none())
+    expect(await parseErrors(source)).toEqual(Option.none())
   })
 
-  it("prints generics rustc parses", () => {
-    expect(parseErrors(`${signature(generics)}\n${signature(generics, 200)}`)).toEqual(Option.none())
+  it("prints generics rustc parses", async () => {
+    expect(await parseErrors(`${signature(generics)}\n${signature(generics, 200)}`)).toEqual(Option.none())
   })
 })
