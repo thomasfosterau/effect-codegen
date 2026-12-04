@@ -73,6 +73,7 @@ exports[`Printer.expression > prints the cases the grammar makes ambiguous, and 
   "(A)(-b)",
   "(int)(-1)",
   "(A)(&b)",
+  "(A)([b])",
   "(int)(a + b)",
   "((A)b).Length",
   "F((a < b), c > (x))",

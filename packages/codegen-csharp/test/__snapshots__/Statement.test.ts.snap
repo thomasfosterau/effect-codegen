@@ -159,3 +159,11 @@ async System.Threading.Tasks.Task RunAsync<T>(T value)
   await Delay();
 }"
 `;
+
+exports[`Printer.statement > prints the comments around statements 1`] = `
+"// Start from zero.
+var count = 0; // not one
+/* multi
+ line */
+return count; /* done */"
+`;

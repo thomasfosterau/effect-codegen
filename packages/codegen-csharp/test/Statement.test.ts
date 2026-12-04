@@ -2,6 +2,7 @@ import { describe, it, layer } from "@effect/vitest"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
+import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-csharp/Literal"
 import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
@@ -320,9 +321,34 @@ const parsedOnly: ReadonlyArray<Ast.Statement> = [
   })
 ]
 
+const comments = (leading: ReadonlyArray<Trivia.Comment>, trailing: ReadonlyArray<Trivia.Comment>) =>
+  new Trivia.Trivia({ leading, trailing })
+
 describe("Printer.statement", () => {
   it("prints every statement kind", ({ expect }) => {
     expect(print([...Arr.map(program, ([statement]) => statement), ...parsedOnly])).toMatchSnapshot()
+  })
+
+  it("prints the comments around statements", ({ expect }) => {
+    expect(
+      print([
+        new Ast.LocalDeclaration({
+          kind: "plain",
+          declaration: declare("count", num(0)),
+          trivia: comments(
+            [new Trivia.LineComment({ text: "Start from zero." })],
+            [new Trivia.LineComment({ text: "not one" })]
+          )
+        }),
+        new Ast.Return({
+          expression: ref("count"),
+          trivia: comments(
+            [new Trivia.BlockComment({ text: " multi\n line " })],
+            [new Trivia.BlockComment({ text: " done " })]
+          )
+        })
+      ])
+    ).toMatchSnapshot()
   })
 
   it("braces an if whose else would otherwise attach to it", ({ expect }) => {
