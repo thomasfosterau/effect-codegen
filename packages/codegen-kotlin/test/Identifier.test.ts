@@ -31,7 +31,7 @@ const accepted = [
 
 describe("Identifier.make", () => {
   it("accepts plain names and soft keywords as written", () => {
-    expect(Arr.map(["value", "naïve", "_private", "π", "x1", "data", "open", "field", "it", "Ⅻ"], text)).toEqual([
+    expect(Arr.map(["value", "naïve", "_private", "π", "x1", "data", "open", "field", "it"], text)).toEqual([
       "value",
       "naïve",
       "_private",
@@ -40,8 +40,7 @@ describe("Identifier.make", () => {
       "data",
       "open",
       "field",
-      "it",
-      "Ⅻ"
+      "it"
     ])
   })
 
@@ -54,11 +53,12 @@ describe("Identifier.make", () => {
   })
 
   it("backticks names with characters plain identifiers can't hold", () => {
-    expect(Arr.map(["my test", "2fast", "kebab-case", "a$b"], text)).toEqual([
+    expect(Arr.map(["my test", "2fast", "kebab-case", "a$b", "Ⅻ"], text)).toEqual([
       "`my test`",
       "`2fast`",
       "`kebab-case`",
-      "`a$b`"
+      "`a$b`",
+      "`Ⅻ`"
     ])
   })
 

@@ -53,17 +53,18 @@ export const hardKeywords: HashSet.HashSet<string> = HashSet.make(
 const unescapable = /[`\r\n.;:/\\[\]<>]/
 
 /**
- * Kotlin's identifier rules: letters (including letter numbers) or `_`
- * first, then letters, `_` or decimal digits. Anything else, hard keywords
- * included, is written in backticks when the backticked form allows it.
+ * Kotlin's identifier rules: a letter or `_` first, then letters, `_` or
+ * decimal digits. The specification also allows letter numbers (`Ⅻ`), but
+ * the compiler's lexer doesn't. Anything else, hard keywords included, is
+ * written in backticks when the backticked form allows it.
  *
  * @since 0.0.0
  * @category rules
  */
 export const rules: CoreIdentifier.Rules = {
   language: "Kotlin",
-  start: /^[\p{L}\p{Nl}_]$/u,
-  continue: /^[\p{L}\p{Nl}\p{Nd}_]$/u,
+  start: /^[\p{L}_]$/u,
+  continue: /^[\p{L}\p{Nd}_]$/u,
   reserved: hardKeywords,
   escape: CoreIdentifier.wrap("`", "`", { allowsInvalid: (name) => !unescapable.test(name) })
 }
