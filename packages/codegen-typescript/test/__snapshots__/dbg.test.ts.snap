@@ -1,0 +1,96 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`layout > breaks long conditional types before ? and : 1`] = `
+"SomeLongTypeName extends AnotherLongTypeName<infer Element>
+  ? Element
+  : never"
+`;
+
+exports[`layout > breaks long object types one member per line 1`] = `
+"{
+  someLongPropertyName1: string | number;
+  someLongPropertyName2: string | number;
+  someLongPropertyName3: string | number;
+  someLongPropertyName4: string | number;
+  someLongPropertyName5: string | number;
+}"
+`;
+
+exports[`layout > breaks long parameter lists without a comma after a rest parameter 1`] = `
+"(
+  firstParameter: string,
+  secondParameter: number,
+  ...rest: unknown[]
+) => Promise<ReadonlyArray<string>>"
+`;
+
+exports[`layout > breaks long unions before each bar 1`] = `
+"
+  | UnionLongTypeName1
+  | UnionLongTypeName2
+  | UnionLongTypeName3
+  | UnionLongTypeName4
+  | UnionLongTypeName5
+  | UnionLongTypeName6"
+`;
+
+exports[`types > prints every type node 1`] = `
+{
+  "AbstractConstructor": "abstract new () => Base",
+  "Array": "string[]",
+  "Assertion": "(value: unknown) => asserts value",
+  "AssertsIs": "(value: unknown) => asserts value is string",
+  "Conditional": "T extends Array<infer E> ? E : never",
+  "Constructor": "new (x: number) => Date",
+  "EmptyObject": "{}",
+  "EmptyTuple": "[]",
+  "Function": "<T = unknown>(a: string, b?: number, ...rest: boolean[]) => Promise<unknown>",
+  "Guard": "(value: unknown) => value is string",
+  "Import": "import("./module.js").Foo.Bar<string>",
+  "ImportTypeOf": "typeof import("node:fs")",
+  "Indexed": "T["key"]",
+  "InferConstraint": "T extends [infer H extends string] ? H : never",
+  "Intersection": "A & B",
+  "Keywords": "
+  | any
+  | unknown
+  | never
+  | void
+  | undefined
+  | null
+  | boolean
+  | number
+  | bigint
+  | string
+  | symbol
+  | object",
+  "Literals": ""a" | 1 | -1 | true | 10n | null",
+  "Mapped": "{ [K in keyof T]: T[K] }",
+  "MappedAdd": "{ readonly [K in string]? }",
+  "MappedModifiers": "{ -readonly [K in keyof T as \`get\${K}\`]+?: string }",
+  "NamedTuple": "[first: string, second?: number, ...rest: boolean[]]",
+  "Object": "{
+  a: string;
+  readonly b?: number;
+  class: boolean;
+  "quoted-key": string;
+  0: string;
+  method?<T>(x: T): T;
+  (x: number): string;
+  new (): Self;
+  readonly [key: string]: unknown;
+  get size(): number;
+  set size(value: number);
+}",
+  "Operators": "keyof T | readonly string[] | unique symbol",
+  "Qualified": "React.FC<Props>",
+  "QualifiedReserved": "ns.default.class",
+  "Query": "typeof console.log",
+  "QueryArguments": "typeof make<string>",
+  "Reference": "Map<string, Array<number>>",
+  "Template": "\`on-\\\`\\\${x}\\\`-\${string}-\${"a" | "b"}\`",
+  "This": "this",
+  "ThisParameter": "(this: Window) => void",
+  "Tuple": "[string, number?, ...boolean[]]",
+}
+`;

@@ -25,3 +25,17 @@ export * as Literal from "./Literal.ts"
  * @since 0.0.0
  */
 export * as Comment from "./Comment.ts"
+
+/**
+ * The TypeScript syntax tree.
+ *
+ * @since 0.0.0
+ */
+export * as Ast from "./Ast.ts"
+
+/**
+ * Prints TypeScript syntax trees to a `Doc`.
+ *
+ * @since 0.0.0
+ */
+export * as Printer from "./Printer.ts"

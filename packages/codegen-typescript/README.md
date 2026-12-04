@@ -3,7 +3,7 @@
 TypeScript and JavaScript syntax trees and printers for [`@thomasfosterau/effect-codegen`](../codegen).
 
 > [!WARNING]
-> This package is highly experimental and not yet functional: it covers TypeScript's lexical layer so far, and the API will change.
+> This package is highly experimental and not yet functional: it covers TypeScript's lexical layer and types so far, and the API will change.
 
 Nodes follow the TypeScript compiler's own syntax tree (`ts.SyntaxKind` and the `ts.factory` names), so they map onto what `tsc` parses, and print to a core `Doc`. One tree covers TypeScript and JavaScript.
 
