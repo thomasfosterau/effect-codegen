@@ -197,7 +197,7 @@ export class Driver<Stmt, Expr, Ty, F> {
 
   private arithmetic(node: Ast.Binary, out: Array<Stmt>): Expr {
     const [left, right] = this.two(node.left, node.right, out)
-    return this.lowerer.binary(node.operator, left, right)
+    return this.lowerer.binary(node.operator, left, right, Ast.typeOf(node.left))
   }
 
   // `a && b` whose `b` hoists becomes `var t = a; if t { …; t = b }`, so
@@ -207,7 +207,7 @@ export class Driver<Stmt, Expr, Ty, F> {
     const statements: Array<Stmt> = []
     const right = this.expr(node.right, statements)
     if (Arr.isReadonlyArrayEmpty(statements)) {
-      return this.lowerer.binary(node.operator, left, right)
+      return this.lowerer.binary(node.operator, left, right, Type.bool)
     }
     const result = this.fresh("result", Type.bool)
     const read = this.lowerer.variable(result.name)

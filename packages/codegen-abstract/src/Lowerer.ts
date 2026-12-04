@@ -126,7 +126,11 @@ export interface Lowerer<Stmt, Expr, Ty> {
   /** Indexes with a `UInt32` or `Int32` value. */
   readonly index: (sequence: Expr, index: Expr) => Expr
   readonly unary: (operator: Ast.UnaryOperator, operand: Expr) => Expr
-  readonly binary: (operator: Ast.BinaryOperator, left: Expr, right: Expr) => Expr
+  /**
+   * `operand` is the operands' type, for a language whose operators depend
+   * on it, such as integer division where `/` alone divides floats.
+   */
+  readonly binary: (operator: Ast.BinaryOperator, left: Expr, right: Expr, operand: Type.Type) => Expr
   readonly conditional: (condition: Expr, whenTrue: Expr, whenFalse: Expr) => Expr
 
   readonly let: (binder: Binder<Ty>, value: Expr) => Stmt
