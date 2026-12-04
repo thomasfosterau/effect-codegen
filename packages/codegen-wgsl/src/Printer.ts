@@ -8,9 +8,11 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Arr from "effect/Array"
+import * as Eq from "effect/Equal"
 import * as Match from "effect/Match"
 import * as P from "effect/Predicate"
 import type * as Ast from "./Ast.ts"
+import type * as Declaration from "./Declaration.ts"
 import * as Grammar from "./internal/grammar.ts"
 
 const text = Doc.text
@@ -220,8 +222,12 @@ const block = (body: ReadonlyArray<Ast.Statement>, ...tail: ReadonlyArray<Doc.Do
 const typed = (keyword: string, name: string, node: { readonly type?: Ast.Type }): Doc.Doc =>
   Doc.concat(text(`${keyword} ${name}`), node.type === undefined ? Doc.empty : Doc.concat(text(": "), type(node.type)))
 
+// A bracketed value (a call or constructor) stays after the operator and
+// breaks inside its brackets instead.
 const assigned = (head: Doc.Doc, op: Ast.AssignOperator, value: Ast.Expression): Doc.Doc =>
-  Doc.group(Doc.concat(head, text(` ${op}`), Doc.indent(Doc.concat(Doc.line, expression(value)))))
+  P.isTagged(value, "Call") || P.isTagged(value, "Construct")
+    ? Doc.concat(head, text(` ${op} `), expression(value))
+    : Doc.group(Doc.concat(head, text(` ${op}`), Doc.indent(Doc.concat(Doc.line, expression(value)))))
 
 // The statements a `for` header holds, without their semicolons or comments.
 const simple = (node: Ast.ForInit): Doc.Doc =>
@@ -321,6 +327,142 @@ export const statement = (node: Ast.Statement): Doc.Doc =>
       Break: () => text("break;"),
       Continue: () => text("continue;"),
       Return: (s) => semi(s.value === undefined ? text("return") : Doc.concat(text("return "), hanging(s.value))),
-      Discard: () => text("discard;")
+      Discard: () => text("discard;"),
+      ConstAssert: (s) => semi(Doc.concat(text("const_assert "), hanging(s.condition)))
     })
+  )
+
+// ---------------------------------------------------------------------------
+// Module scope
+// ---------------------------------------------------------------------------
+
+const diagnosticControl = (control: Declaration.DiagnosticControl): Doc.Doc =>
+  text(
+    `(${control.severity}, ${control.namespace === undefined ? "" : `${control.namespace.text}.`}${control.rule.text})`
+  )
+
+/**
+ * Prints an attribute.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const attribute = (node: Declaration.Attribute): Doc.Doc =>
+  Match.valueTags(node, {
+    ValueAttribute: (a) => Doc.concat(text(`@${a.name}`), args([a.value])),
+    FlagAttribute: (a) => text(`@${a.name}`),
+    Builtin: (a) => text(`@builtin(${a.value})`),
+    Interpolate: (a) => text(`@interpolate(${a.type}${a.sampling === undefined ? "" : `, ${a.sampling}`})`),
+    WorkgroupSize: (a) =>
+      Doc.concat(
+        text("@workgroup_size"),
+        args([a.x, ...(a.y === undefined ? [] : [a.y]), ...(a.z === undefined ? [] : [a.z])])
+      ),
+    DiagnosticAttribute: (a) => Doc.concat(text("@diagnostic"), diagnosticControl(a.control))
+  })
+
+// Attributes on the same line as what they annotate, each followed by a space.
+const inlineAttributes = (node: { readonly attributes?: ReadonlyArray<Declaration.Attribute> }): Doc.Doc =>
+  Doc.concat(...Arr.map(node.attributes ?? [], (a) => Doc.concat(attribute(a), text(" "))))
+
+const names = (ids: ReadonlyArray<{ readonly text: string }>): string => Arr.map(ids, (id) => id.text).join(", ")
+
+/**
+ * Prints a directive.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const directive = (node: Declaration.Directive): Doc.Doc =>
+  withTrivia(
+    node,
+    Match.valueTags(node, {
+      Enable: (d) => text(`enable ${names(d.extensions)};`),
+      Requires: (d) => text(`requires ${names(d.features)};`),
+      Diagnostic: (d) => semi(Doc.concat(text("diagnostic"), diagnosticControl(d.control)))
+    })
+  )
+
+const member = (node: Declaration.StructMember): Doc.Doc =>
+  withTrivia(node, Doc.concat(inlineAttributes(node), text(`${node.name.text}: `), type(node.type), text(",")))
+
+const param = (node: Declaration.Param): Doc.Doc =>
+  Doc.concat(inlineAttributes(node), text(`${node.name.text}: `), type(node.type))
+
+const fn = (node: Declaration.Fn): Doc.Doc => {
+  const attributes = node.attributes ?? []
+  return Doc.concat(
+    // Entry point and other function attributes go on their own line.
+    Arr.isReadonlyArrayNonEmpty(attributes)
+      ? Doc.concat(Doc.join(Arr.map(attributes, attribute), text(" ")), Doc.hardline)
+      : Doc.empty,
+    text(`fn ${node.name.text}`),
+    list(Arr.map(node.params, param), "(", ")"),
+    node.returns === undefined
+      ? Doc.empty
+      : Doc.concat(text(" -> "), inlineAttributes(node.returns), type(node.returns.type)),
+    text(" "),
+    block(node.body)
+  )
+}
+
+const globalVar = (node: Declaration.GlobalVar): Doc.Doc => {
+  const template =
+    node.addressSpace === undefined
+      ? ""
+      : `<${node.addressSpace}${node.access === undefined ? "" : `, ${node.access}`}>`
+  const head = Doc.concat(inlineAttributes(node), typed(`var${template}`, node.name.text, node))
+  return semi(node.value === undefined ? head : assigned(head, "=", node.value))
+}
+
+const override = (node: Declaration.Override): Doc.Doc => {
+  const head = Doc.concat(inlineAttributes(node), typed("override", node.name.text, node))
+  return semi(node.value === undefined ? head : assigned(head, "=", node.value))
+}
+
+/**
+ * Prints a module-scope declaration, with its comments.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const declaration = (node: Declaration.Declaration): Doc.Doc =>
+  Match.valueTags(node, {
+    Struct: (d) =>
+      withTrivia(
+        d,
+        Doc.concat(
+          text(`struct ${d.name.text} {`),
+          Doc.indent(Doc.concat(Doc.hardline, Doc.join(Arr.map(d.members, member), Doc.hardline))),
+          Doc.hardline,
+          text("}")
+        )
+      ),
+    Fn: (d) => withTrivia(d, fn(d)),
+    GlobalVar: (d) => withTrivia(d, globalVar(d)),
+    Override: (d) => withTrivia(d, override(d)),
+    Alias: (d) => withTrivia(d, Doc.concat(text(`alias ${d.name.text} = `), type(d.type), text(";"))),
+    Const: statement,
+    ConstAssert: statement
+  })
+
+const blankLine = Doc.concat(Doc.hardline, Doc.hardline)
+
+/**
+ * Prints a whole module: the directives one per line, then the declarations
+ * separated by blank lines. Wrap it in a `SourceFile` to add a final newline.
+ *
+ * @since 0.0.0
+ * @category printing
+ */
+export const module = (node: Declaration.Module): Doc.Doc =>
+  Doc.join(
+    Arr.filter(
+      [
+        Doc.join(Arr.map(node.directives, directive), Doc.hardline),
+        Doc.join(Arr.map(node.declarations, declaration), blankLine)
+      ],
+      (doc) => !Eq.equals(doc, Doc.empty)
+    ),
+    blankLine
   )

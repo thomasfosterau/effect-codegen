@@ -28,6 +28,13 @@ export * as Identifier from "./Identifier.ts"
 export * as Ast from "./Ast.ts"
 
 /**
+ * WGSL module scope: attributes, directives, declarations and whole modules.
+ *
+ * @since 0.0.0
+ */
+export * as Declaration from "./Declaration.ts"
+
+/**
  * Prints WGSL syntax nodes as documents.
  *
  * @since 0.0.0

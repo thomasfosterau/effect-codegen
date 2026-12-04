@@ -1,6 +1,7 @@
 // Terse constructors for building WGSL trees in tests.
 import { assert } from "@effect/vitest"
 import * as Ast from "@thomasfosterau/effect-codegen-wgsl/Ast"
+import type * as Declaration from "@thomasfosterau/effect-codegen-wgsl/Declaration"
 import * as Identifier from "@thomasfosterau/effect-codegen-wgsl/Identifier"
 import * as Printer from "@thomasfosterau/effect-codegen-wgsl/Printer"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
@@ -43,3 +44,9 @@ export const printExpression = (node: Ast.Expression, width = 80) =>
 
 export const printStatement = (node: Ast.Statement, width = 80) =>
   CorePrinter.print(Printer.statement(node), { width, indentWidth: 4 })
+
+export const printDeclaration = (node: Declaration.Declaration, width = 80) =>
+  CorePrinter.print(Printer.declaration(node), { width, indentWidth: 4 })
+
+export const printModule = (node: Declaration.Module, width = 80) =>
+  CorePrinter.print(Printer.module(node), { width, indentWidth: 4, finalNewline: true })
