@@ -59,9 +59,11 @@ const stringArray = (literals: ReadonlyArray<Literal.Literal>): Doc.Doc =>
   )
 
 const codeUnits = (value: string): string =>
-  Arr.map(Arr.range(0, value.length - 1), (i) => value.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")).join(
-    " "
-  )
+  Arr.map(Arr.fromIterable(value), (char) =>
+    Arr.map(Arr.range(0, char.length - 1), (i) => char.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")).join(
+      " "
+    )
+  ).join(" ")
 
 const lines = (values: ReadonlyArray<string>): string => Arr.map(values, (line) => `${line}\n`).join("")
 
@@ -347,7 +349,7 @@ layer(NodeServices.layer)("literals under Roslyn", (roslyn) => {
       ...Arr.map(
         decimals,
         (literal) =>
-          `System.Console.WriteLine(${print(literal)}.ToString(System.Globalization.CultureInfo.InvariantCulture));`
+          `System.Console.WriteLine((${print(literal)}).ToString(System.Globalization.CultureInfo.InvariantCulture));`
       )
     ]
     const expected = [
