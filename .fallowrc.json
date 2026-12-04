@@ -33,6 +33,10 @@
       {
         "name": "codegen-rust",
         "patterns": ["packages/codegen-rust/**"]
+      },
+      {
+        "name": "codegen-kotlin",
+        "patterns": ["packages/codegen-kotlin/**"]
       }
     ],
     "rules": [
@@ -42,6 +46,10 @@
       },
       {
         "from": "codegen-rust",
+        "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-kotlin",
         "allow": ["codegen"]
       }
     ]

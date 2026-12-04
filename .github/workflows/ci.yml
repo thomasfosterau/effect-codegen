@@ -59,5 +59,16 @@ jobs:
       # The Rust package's tests check printed source with rustfmt's parser.
       - name: Install rustfmt
         run: rustup component add rustfmt
+      # The Kotlin package's tests parse the source they print with ktfmt, which
+      # runs on the runner's preinstalled Java.
+      - name: Install ktfmt
+        env:
+          KTFMT_VERSION: "0.64"
+          KTFMT_SHA256: 5b3d5286fd2defcc7dc8e28c21ddf156cc6b2d8682bdcd929ce4333e7a6201f2
+        run: |
+          jar="$RUNNER_TEMP/ktfmt-$KTFMT_VERSION.jar"
+          curl -fsSL -o "$jar" "https://repo1.maven.org/maven2/com/facebook/ktfmt/$KTFMT_VERSION/ktfmt-$KTFMT_VERSION-with-dependencies.jar"
+          echo "$KTFMT_SHA256  $jar" | sha256sum -c -
+          echo "KTFMT_JAR=$jar" >> "$GITHUB_ENV"
       - name: CI
         run: vp run ci

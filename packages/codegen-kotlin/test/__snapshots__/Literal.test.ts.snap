@@ -1,0 +1,43 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`string literals > escapes what a quoted string can't hold 1`] = `
+[
+  """",
+  ""plain"",
+  ""say \\"hi\\""",
+  ""back\\\\slash"",
+  ""line\\nbreak"",
+  ""crlf\\r\\n"",
+  ""tab\\tand\\bbackspace"",
+  ""\\$money and \\\${template} and \\$\`tick\` and \\$1 and \\$ alone"",
+  ""trailing \\$"",
+  ""one \\" two \\"\\" three \\"\\"\\" four \\"\\"\\"\\" five \\"\\"\\"\\"\\"\\""",
+  ""ends with a quote\\""",
+  ""ends with two quotes\\"\\""",
+  ""\\u0000 nul \\u001B escape \\u007F del   nbsp \\u200B zwsp \\u2028 ls \\uFEFF bom"",
+  ""é ü 日本 😀 👩\\u200D👩\\u200D👧 \\uDBFF\\uDFFF"",
+  ""\\uDB80\\uDC00 private use"",
+]
+`;
+
+exports[`string literals > writes what a raw string can't hold as template entries 1`] = `
+[
+  """""""",
+  """"plain"""",
+  """"say "hi\${'"'}"""",
+  """"back\\slash"""",
+  """"line
+break"""",
+  """"crlf\${"\\r"}
+"""",
+  """"tab	and\${"\\b"}backspace"""",
+  """"\${'$'}money and \${'$'}{template} and \${'$'}\`tick\` and $1 and $ alone"""",
+  """"trailing $"""",
+  """"one " two "" three ""\${'"'} four ""\${'"'}" five ""\${'"'}""\${'"'}"""",
+  """"ends with a quote\${'"'}"""",
+  """"ends with two quotes"\${'"'}"""",
+  """"\${"\\u0000"} nul \${"\\u001B"} escape \${"\\u007F"} del   nbsp \${"\\u200B"} zwsp \${"\\u2028"} ls \${"\\uFEFF"} bom"""",
+  """"é ü 日本 😀 👩\${"\\u200D"}👩\${"\\u200D"}👧 \${"\\uDBFF\\uDFFF"}"""",
+  """"\${"\\uDB80\\uDC00"} private use"""",
+]
+`;
