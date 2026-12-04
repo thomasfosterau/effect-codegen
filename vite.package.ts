@@ -16,7 +16,11 @@ const cacheInputs = [
 
 const setupFile = new URL("./vitest.setup.ts", import.meta.url).pathname
 
-export const packageConfig = () =>
+/**
+ * `testEnv` names environment variables a package's tests read, such as the
+ * path to an external tool, so the cached test run reruns when they change.
+ */
+export const packageConfig = (options?: { readonly testEnv?: ReadonlyArray<string> }) =>
   defineConfig({
     run: {
       tasks: {
@@ -28,7 +32,7 @@ export const packageConfig = () =>
         },
         "test:unit": {
           command: "vp test run",
-          cache: { env: ["NODE_OPTIONS"], input: cacheInputs, output: [] }
+          cache: { env: ["NODE_OPTIONS", ...(options?.testEnv ?? [])], input: cacheInputs, output: [] }
         }
       }
     },
