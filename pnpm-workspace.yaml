@@ -29,6 +29,8 @@ catalog:
   vite-plus: 1.8.0
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vitest: 5.1.1
+  # wabt's Emscripten build, which the WASM tests validate printed modules with.
+  wabt: 1.0.39
 
 # Published peer ranges. `effect` is `^4.0.0` unless a package's own
 # dependency needs more; raising a floor is a breaking change.
