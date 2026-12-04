@@ -46,3 +46,31 @@ export * as Emitter from "./Emitter.ts"
  * @since 0.0.0
  */
 export * as MemoryFileSystem from "./MemoryFileSystem.ts"
+
+/**
+ * Validated, per-language identifiers and their escaping strategies.
+ *
+ * @since 0.0.0
+ */
+export * as Identifier from "./Identifier.ts"
+
+/**
+ * Literal values and the strategies that write them as source text.
+ *
+ * @since 0.0.0
+ */
+export * as Literal from "./Literal.ts"
+
+/**
+ * Operator precedence, associativity and parenthesisation.
+ *
+ * @since 0.0.0
+ */
+export * as Precedence from "./Precedence.ts"
+
+/**
+ * Line, block and doc comments that nodes carry.
+ *
+ * @since 0.0.0
+ */
+export * as Trivia from "./Trivia.ts"
