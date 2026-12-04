@@ -1,0 +1,138 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`expressions > prints every expression node 1`] = `
+[
+  ""text";",
+  "1.5;",
+  "10n;",
+  "true;",
+  "null;",
+  "/a+/g;",
+  "a;",
+  "this;",
+  "\`plain\`;",
+  "\`a \\\`\\\${\${a + b} and \${f()}\`;",
+  "html<string>\`<p>\${a}</p>\`;",
+  "[a, ...b, , c];",
+  "[a, ,];",
+  "[];",
+  "({
+  a: 1,
+  class: 2,
+  "quoted key": 3,
+  [Symbol.iterator]: 4,
+  b,
+  ...c,
+  method(x: number): number {
+    return x;
+  },
+  async *stream() {},
+  get size(): number {
+    return 0;
+  },
+  set size(value: number) {},
+});",
+  "({});",
+  "a.default;",
+  "a?.b;",
+  "this.#count;",
+  "a[0];",
+  "a?.["key"];",
+  "f<string>(a, ...b);",
+  "f?.();",
+  "new Map<string, number>();",
+  "import("./module.js");",
+  "import("./data.json", { with: { type: "json" } });",
+  "import.meta;",
+  "a!;",
+  "make<string>;",
+  "(function (x) {
+  return x;
+});",
+  "(async function* named() {});",
+  "() => 1;",
+  "async <T,>(x: T): T => x;",
+  "(x) => {
+  return x;
+};",
+  "() => ({ a: 1 });",
+  "!a;",
+  "-a;",
+  "++a;",
+  "a--;",
+  "typeof a;",
+  "void 0;",
+  "delete a.b;",
+  "await f();",
+  "a ?? b;",
+  "a instanceof Date;",
+  ""key" in a;",
+  "a ??= b;",
+  "a, b;",
+  "a ? b : c;",
+  "a as string;",
+  "[1] as const;",
+  "({} satisfies Record<string, number>);",
+]
+`;
+
+exports[`layout > breaks long argument lists, and hugs a last callback 1`] = `
+"process(
+  someRatherLongName1,
+  someRatherLongName2,
+  someRatherLongName3,
+  someRatherLongName4,
+);"
+`;
+
+exports[`layout > breaks long argument lists, and hugs a last callback 2`] = `
+"items.forEach((item) => {
+  console.log(item);
+});"
+`;
+
+exports[`layout > breaks long binary chains after each operator 1`] = `
+"someRatherLongName1 &&
+  someRatherLongName2 &&
+  someRatherLongName3 &&
+  someRatherLongName4 &&
+  someRatherLongName5 &&
+  someRatherLongName6;"
+`;
+
+exports[`layout > breaks long conditionals before ? and : 1`] = `
+"someRatherLongName1
+  ? someRatherLongName2
+  : someRatherLongName3;"
+`;
+
+exports[`layout > breaks long member chains before each dot 1`] = `
+"items
+  .filter(someRatherLongName1)
+  .map(someRatherLongName2)
+  .reduce(someRatherLongName3, 0);"
+`;
+
+exports[`layout > breaks long member chains before each dot 2`] = `
+"Schema.Struct(someRatherLongName1)
+  .pipe(someRatherLongName2)
+  .annotate(someRatherLongName3);"
+`;
+
+exports[`layout > breaks long objects and arrays one item per line with trailing commas 1`] = `
+"({
+  key1: someRatherLongName1,
+  key2: someRatherLongName2,
+  key3: someRatherLongName3,
+  key4: someRatherLongName4,
+});"
+`;
+
+exports[`layout > breaks long objects and arrays one item per line with trailing commas 2`] = `
+"[
+  someRatherLongName1,
+  someRatherLongName2,
+  someRatherLongName3,
+  someRatherLongName4,
+];"
+`;

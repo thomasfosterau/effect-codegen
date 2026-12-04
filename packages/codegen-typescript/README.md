@@ -3,7 +3,7 @@
 TypeScript and JavaScript syntax trees and printers for [`@thomasfosterau/effect-codegen`](../codegen).
 
 > [!WARNING]
-> This package is highly experimental and not yet functional: it covers TypeScript's lexical layer and types so far, and the API will change.
+> This package is highly experimental and not yet functional: it covers TypeScript's lexical layer, types, expressions and statements so far, and the API will change.
 
 Nodes follow the TypeScript compiler's own syntax tree (`ts.SyntaxKind` and the `ts.factory` names), so they map onto what `tsc` parses, and print to a core `Doc`. One tree covers TypeScript and JavaScript.
 
@@ -14,6 +14,8 @@ Nodes follow the TypeScript compiler's own syntax tree (`ts.SyntaxKind` and the 
 | `Identifier` | Bindings, which refuse reserved words; property and member names, which allow them; private `#names` |
 | `Literal`    | String, number, bigint, boolean, `null` and regular expression literals, and template literal text   |
 | `Comment`    | Line and block comments, JSDoc, and the comments around a node                                       |
+| `Ast`        | Types, expressions, statements and binding patterns, as branded `Schema` classes                     |
+| `Printer`    | Prints nodes, adding the parentheses precedence needs and breaking long lines as Prettier does       |
 
 ```ts
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"

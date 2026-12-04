@@ -1,6 +1,7 @@
 // Checks printed source with the TypeScript compiler's parser, in-process, so
 // the check needs no external tool and runs everywhere.
 import * as Arr from "effect/Array"
+import * as HashSet from "effect/HashSet"
 import * as Option from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -24,10 +25,17 @@ const describe = (diagnostic: ts.Diagnostic): string => {
   return `${diagnostic.file.fileName}:${line + 1}:${character + 1}: TS${diagnostic.code}: ${message}`
 }
 
+// Type errors that happen to have grammar-range codes.
+const typeErrors = HashSet.make(
+  // An expression of type 'void' cannot be tested for truthiness.
+  1345
+)
+
 // Codes 1000–1999 are syntax and grammar errors; the checker reports some of
 // them (strict mode names, misplaced modifiers), so its diagnostics are read
 // too and everything else (unresolved names, types) is ignored.
-const isGrammarError = (diagnostic: ts.Diagnostic): boolean => diagnostic.code >= 1000 && diagnostic.code < 2000
+const isGrammarError = (diagnostic: ts.Diagnostic): boolean =>
+  diagnostic.code >= 1000 && diagnostic.code < 2000 && !HashSet.has(typeErrors, diagnostic.code)
 
 /**
  * Parses each source, keyed by a file name such as `"literals.ts"` (the

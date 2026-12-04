@@ -22,6 +22,8 @@ const list = <S extends Schema.Top>(item: S) =>
 const flag = Schema.Boolean.pipe(Schema.withConstructorDefault(Effect.succeed(false)))
 
 const type = Schema.suspend((): Schema.Schema<Type> => Type)
+const expression = Schema.suspend((): Schema.Schema<Expression> => Expression)
+const statement = Schema.suspend((): Schema.Schema<Statement> => Statement)
 
 // ---------------------------------------------------------------------------
 // Names
@@ -50,8 +52,21 @@ export const EntityName = Schema.NonEmptyArray(CoreIdentifier.Identifier).check(
 export type EntityName = typeof EntityName.Type
 
 /**
- * A property or member name in a type: an identifier (reserved words
- * allowed), a string or number literal, or a private name.
+ * A property name computed from an expression, `[Symbol.iterator]`.
+ *
+ * @since 0.0.0
+ * @category names
+ */
+export class ComputedPropertyName extends Schema.TaggedClass<
+  ComputedPropertyName,
+  { readonly ComputedPropertyName: unique symbol }
+>()("ComputedPropertyName", {
+  expression
+}) {}
+
+/**
+ * A property or member name: an identifier (reserved words allowed), a
+ * string or number literal, a computed name or a private name.
  *
  * @since 0.0.0
  * @category names
@@ -60,6 +75,7 @@ export const PropertyName = Schema.Union([
   CoreIdentifier.Identifier,
   Literal.StringLiteral,
   Literal.NumericLiteral,
+  ComputedPropertyName,
   Identifier.PrivateIdentifier
 ])
 
@@ -68,6 +84,84 @@ export const PropertyName = Schema.Union([
  * @category names
  */
 export type PropertyName = typeof PropertyName.Type
+
+// ---------------------------------------------------------------------------
+// Binding patterns
+// ---------------------------------------------------------------------------
+
+const bindingName = Schema.suspend((): Schema.Schema<BindingName> => BindingName)
+
+/**
+ * One binding in a destructuring pattern: `a`, `a = 1`, `key: a`,
+ * `...rest`, or a nested pattern.
+ *
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export class BindingElement extends Schema.TaggedClass<BindingElement, { readonly BindingElement: unique symbol }>()(
+  "BindingElement",
+  {
+    isRest: flag,
+    propertyName: Schema.optionalKey(PropertyName),
+    name: bindingName,
+    initializer: Schema.optionalKey(expression)
+  }
+) {}
+
+/**
+ * An object destructuring pattern, `{ a, b: c, ...rest }`.
+ *
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export class ObjectBindingPattern extends Schema.TaggedClass<
+  ObjectBindingPattern,
+  { readonly ObjectBindingPattern: unique symbol }
+>()("ObjectBindingPattern", {
+  elements: list(BindingElement)
+}) {}
+
+/**
+ * A hole in an array pattern or literal, as in `[, b]`.
+ *
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export class OmittedExpression extends Schema.TaggedClass<
+  OmittedExpression,
+  { readonly OmittedExpression: unique symbol }
+>()("OmittedExpression", {}) {}
+
+/**
+ * An array destructuring pattern, `[a, , b = 1, ...rest]`.
+ *
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export class ArrayBindingPattern extends Schema.TaggedClass<
+  ArrayBindingPattern,
+  { readonly ArrayBindingPattern: unique symbol }
+>()("ArrayBindingPattern", {
+  elements: list(Schema.Union([BindingElement, OmittedExpression]))
+}) {}
+
+/**
+ * What a declaration binds: a name or a destructuring pattern.
+ *
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export type BindingName = CoreIdentifier.Identifier | ObjectBindingPattern | ArrayBindingPattern
+
+/**
+ * @since 0.0.0
+ * @category binding patterns
+ */
+export const BindingName: Schema.Schema<BindingName> = Schema.Union([
+  Identifier.Binding,
+  ObjectBindingPattern,
+  ArrayBindingPattern
+])
 
 // ---------------------------------------------------------------------------
 // Type parameters and parameters
@@ -106,17 +200,18 @@ export class TypeParameter extends Schema.TaggedClass<TypeParameter, { readonly 
 ) {}
 
 /**
- * A parameter of a function or signature type: `x: T`, `x?: T`,
- * `...rest: T[]`, or `this: T` to type the receiver.
+ * A parameter: `x: T`, `x?: T`, `x = 1`, `...rest: T[]`, a destructuring
+ * pattern, or `this: T` to type the receiver.
  *
  * @since 0.0.0
  * @category parameters
  */
 export class Parameter extends Schema.TaggedClass<Parameter, { readonly Parameter: unique symbol }>()("Parameter", {
   isRest: flag,
-  name: Schema.Union([Identifier.Binding, Schema.Literal("this")]),
+  name: Schema.Union([bindingName, Schema.Literal("this")]),
   isOptional: flag,
-  type: Schema.optionalKey(type)
+  type: Schema.optionalKey(type),
+  initializer: Schema.optionalKey(expression)
 }) {}
 
 // ---------------------------------------------------------------------------
@@ -701,4 +796,1129 @@ export const Type: Schema.Schema<Type> = Schema.Union([
   InferType,
   MappedType,
   ImportType
+])
+
+// ---------------------------------------------------------------------------
+// Expressions
+// ---------------------------------------------------------------------------
+
+/**
+ * A reference to a binding, `value`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class IdentifierReference extends Schema.TaggedClass<
+  IdentifierReference,
+  { readonly IdentifierReference: unique symbol }
+>()("IdentifierReference", {
+  name: Identifier.Binding
+}) {}
+
+/**
+ * `this`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ThisExpression extends Schema.TaggedClass<ThisExpression, { readonly ThisExpression: unique symbol }>()(
+  "ThisExpression",
+  {}
+) {}
+
+/**
+ * `super`, as the callee of a constructor call or the object of a member
+ * access.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class SuperExpression extends Schema.TaggedClass<SuperExpression, { readonly SuperExpression: unique symbol }>()(
+  "SuperExpression",
+  {}
+) {}
+
+/**
+ * An expression substituted into a template literal, and the text after it.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class TemplateSpan extends Schema.TaggedClass<TemplateSpan, { readonly TemplateSpan: unique symbol }>()(
+  "TemplateSpan",
+  {
+    expression,
+    text: Schema.String
+  }
+) {}
+
+/**
+ * A template literal, `` `text ${value} more` ``: the text before the first
+ * substitution, then each substitution and the text after it. With no spans
+ * it is a plain template string.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class TemplateExpression extends Schema.TaggedClass<
+  TemplateExpression,
+  { readonly TemplateExpression: unique symbol }
+>()("TemplateExpression", {
+  head: Schema.String,
+  spans: list(TemplateSpan)
+}) {}
+
+/**
+ * A tagged template, `` html`<p>${text}</p>` ``.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class TaggedTemplateExpression extends Schema.TaggedClass<
+  TaggedTemplateExpression,
+  { readonly TaggedTemplateExpression: unique symbol }
+>()("TaggedTemplateExpression", {
+  tag: expression,
+  typeArguments: list(type),
+  template: TemplateExpression
+}) {}
+
+/**
+ * A spread in an array literal or argument list, `...items`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class SpreadElement extends Schema.TaggedClass<SpreadElement, { readonly SpreadElement: unique symbol }>()(
+  "SpreadElement",
+  {
+    expression
+  }
+) {}
+
+/**
+ * An array literal, `[a, ...rest, , b]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ArrayLiteralExpression extends Schema.TaggedClass<
+  ArrayLiteralExpression,
+  { readonly ArrayLiteralExpression: unique symbol }
+>()("ArrayLiteralExpression", {
+  elements: Schema.Array(Schema.Union([expression, SpreadElement, OmittedExpression]))
+}) {}
+
+/**
+ * A property in an object literal, `name: value`.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class PropertyAssignment extends Schema.TaggedClass<
+  PropertyAssignment,
+  { readonly PropertyAssignment: unique symbol }
+>()("PropertyAssignment", {
+  name: PropertyName,
+  initializer: expression
+}) {}
+
+/**
+ * A shorthand property in an object literal, `{ name }`.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class ShorthandPropertyAssignment extends Schema.TaggedClass<
+  ShorthandPropertyAssignment,
+  { readonly ShorthandPropertyAssignment: unique symbol }
+>()("ShorthandPropertyAssignment", {
+  name: Identifier.Binding
+}) {}
+
+/**
+ * A spread in an object literal, `{ ...other }`.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class SpreadAssignment extends Schema.TaggedClass<
+  SpreadAssignment,
+  { readonly SpreadAssignment: unique symbol }
+>()("SpreadAssignment", {
+  expression
+}) {}
+
+/**
+ * A modifier keyword on a declaration or member. Which ones a node may
+ * carry is TypeScript's rule; the printer writes them in the order
+ * TypeScript requires.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const Modifier = Schema.Literals([
+  "export",
+  "default",
+  "declare",
+  "public",
+  "protected",
+  "private",
+  "static",
+  "override",
+  "abstract",
+  "readonly",
+  "accessor",
+  "async",
+  "const"
+])
+
+/**
+ * @since 0.0.0
+ * @category declarations
+ */
+export type Modifier = typeof Modifier.Type
+
+const modifiers = list(Modifier)
+
+/**
+ * A block of statements, `{ … }`, as a statement or a function body.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class Block extends Schema.TaggedClass<Block, { readonly Block: unique symbol }>()("Block", {
+  statements: Schema.Array(statement)
+}) {}
+
+/**
+ * A method in an object literal or class, `name(x) { … }`,
+ * `async *name() { … }`. Without a body it is an overload or an abstract
+ * method.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class MethodDeclaration extends Schema.TaggedClass<
+  MethodDeclaration,
+  { readonly MethodDeclaration: unique symbol }
+>()("MethodDeclaration", {
+  modifiers,
+  isGenerator: flag,
+  name: PropertyName,
+  isOptional: flag,
+  typeParameters: list(TypeParameter),
+  parameters: list(Parameter),
+  type: Schema.optionalKey(returnType),
+  body: Schema.optionalKey(Block)
+}) {}
+
+/**
+ * A getter in an object literal or class, `get name() { … }`.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class GetAccessorDeclaration extends Schema.TaggedClass<
+  GetAccessorDeclaration,
+  { readonly GetAccessorDeclaration: unique symbol }
+>()("GetAccessorDeclaration", {
+  modifiers,
+  name: PropertyName,
+  type: Schema.optionalKey(type),
+  body: Schema.optionalKey(Block)
+}) {}
+
+/**
+ * A setter in an object literal or class, `set name(value) { … }`.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export class SetAccessorDeclaration extends Schema.TaggedClass<
+  SetAccessorDeclaration,
+  { readonly SetAccessorDeclaration: unique symbol }
+>()("SetAccessorDeclaration", {
+  modifiers,
+  name: PropertyName,
+  parameter: Parameter,
+  body: Schema.optionalKey(Block)
+}) {}
+
+/**
+ * A member of an object literal.
+ *
+ * @since 0.0.0
+ * @category object literals
+ */
+export const ObjectLiteralElement = Schema.Union([
+  PropertyAssignment,
+  ShorthandPropertyAssignment,
+  SpreadAssignment,
+  MethodDeclaration,
+  GetAccessorDeclaration,
+  SetAccessorDeclaration
+])
+
+/**
+ * @since 0.0.0
+ * @category object literals
+ */
+export type ObjectLiteralElement = typeof ObjectLiteralElement.Type
+
+/**
+ * An object literal, `{ a: 1, b, ...rest, method() {} }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ObjectLiteralExpression extends Schema.TaggedClass<
+  ObjectLiteralExpression,
+  { readonly ObjectLiteralExpression: unique symbol }
+>()("ObjectLiteralExpression", {
+  properties: list(ObjectLiteralElement)
+}) {}
+
+/**
+ * A property access, `object.name`, `object?.name` or `this.#field`. The
+ * name may be a reserved word.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class PropertyAccessExpression extends Schema.TaggedClass<
+  PropertyAccessExpression,
+  { readonly PropertyAccessExpression: unique symbol }
+>()("PropertyAccessExpression", {
+  expression,
+  isOptional: flag,
+  name: Schema.Union([CoreIdentifier.Identifier, Identifier.PrivateIdentifier])
+}) {}
+
+/**
+ * An element access, `object[index]` or `object?.[index]`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ElementAccessExpression extends Schema.TaggedClass<
+  ElementAccessExpression,
+  { readonly ElementAccessExpression: unique symbol }
+>()("ElementAccessExpression", {
+  expression,
+  isOptional: flag,
+  argumentExpression: expression
+}) {}
+
+const argument = Schema.Union([expression, SpreadElement])
+
+/**
+ * A call, `f(a, ...rest)`, `f<T>(x)` or `f?.(x)`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class CallExpression extends Schema.TaggedClass<CallExpression, { readonly CallExpression: unique symbol }>()(
+  "CallExpression",
+  {
+    expression,
+    isOptional: flag,
+    typeArguments: list(type),
+    arguments: list(argument)
+  }
+) {}
+
+/**
+ * A constructor call, `new Map<K, V>(entries)`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class NewExpression extends Schema.TaggedClass<NewExpression, { readonly NewExpression: unique symbol }>()(
+  "NewExpression",
+  {
+    expression,
+    typeArguments: list(type),
+    arguments: list(argument)
+  }
+) {}
+
+/**
+ * A dynamic import, `import("./module.js")`, with optional import options.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ImportCall extends Schema.TaggedClass<ImportCall, { readonly ImportCall: unique symbol }>()("ImportCall", {
+  argument: expression,
+  options: Schema.optionalKey(expression)
+}) {}
+
+/**
+ * A meta property, `import.meta` or `new.target`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class MetaProperty extends Schema.TaggedClass<MetaProperty, { readonly MetaProperty: unique symbol }>()(
+  "MetaProperty",
+  {
+    property: Schema.Literals(["import.meta", "new.target"])
+  }
+) {}
+
+/**
+ * A non-null assertion, `value!`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class NonNullExpression extends Schema.TaggedClass<
+  NonNullExpression,
+  { readonly NonNullExpression: unique symbol }
+>()("NonNullExpression", {
+  expression
+}) {}
+
+/**
+ * An instantiation expression, `make<string>`, fixing a generic function's
+ * type arguments without calling it.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExpressionWithTypeArguments extends Schema.TaggedClass<
+  ExpressionWithTypeArguments,
+  { readonly ExpressionWithTypeArguments: unique symbol }
+>()("ExpressionWithTypeArguments", {
+  expression,
+  typeArguments: Schema.NonEmptyArray(type)
+}) {}
+
+/**
+ * A function expression, `function name(x) { … }`, possibly async or a
+ * generator.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class FunctionExpression extends Schema.TaggedClass<
+  FunctionExpression,
+  { readonly FunctionExpression: unique symbol }
+>()("FunctionExpression", {
+  isAsync: flag,
+  isGenerator: flag,
+  name: Schema.optionalKey(Identifier.Binding),
+  typeParameters: list(TypeParameter),
+  parameters: list(Parameter),
+  type: Schema.optionalKey(returnType),
+  body: Block
+}) {}
+
+/**
+ * An arrow function, `(x) => x + 1` or `async (x): Promise<T> => { … }`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ArrowFunction extends Schema.TaggedClass<ArrowFunction, { readonly ArrowFunction: unique symbol }>()(
+  "ArrowFunction",
+  {
+    isAsync: flag,
+    typeParameters: list(TypeParameter),
+    parameters: list(Parameter),
+    type: Schema.optionalKey(returnType),
+    body: Schema.Union([Block, expression])
+  }
+) {}
+
+/**
+ * A prefix operator: arithmetic, logical and bitwise negation, and
+ * increment and decrement.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export const PrefixUnaryOperator = Schema.Literals(["+", "-", "!", "~", "++", "--"])
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export type PrefixUnaryOperator = typeof PrefixUnaryOperator.Type
+
+/**
+ * A prefix operation, `-x`, `!done` or `++i`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class PrefixUnaryExpression extends Schema.TaggedClass<
+  PrefixUnaryExpression,
+  { readonly PrefixUnaryExpression: unique symbol }
+>()("PrefixUnaryExpression", {
+  operator: PrefixUnaryOperator,
+  operand: expression
+}) {}
+
+/**
+ * A postfix increment or decrement, `i++`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class PostfixUnaryExpression extends Schema.TaggedClass<
+  PostfixUnaryExpression,
+  { readonly PostfixUnaryExpression: unique symbol }
+>()("PostfixUnaryExpression", {
+  operand: expression,
+  operator: Schema.Literals(["++", "--"])
+}) {}
+
+/**
+ * `typeof value`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class TypeOfExpression extends Schema.TaggedClass<
+  TypeOfExpression,
+  { readonly TypeOfExpression: unique symbol }
+>()("TypeOfExpression", {
+  expression
+}) {}
+
+/**
+ * `void value`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class VoidExpression extends Schema.TaggedClass<VoidExpression, { readonly VoidExpression: unique symbol }>()(
+  "VoidExpression",
+  {
+    expression
+  }
+) {}
+
+/**
+ * `delete object.property`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class DeleteExpression extends Schema.TaggedClass<
+  DeleteExpression,
+  { readonly DeleteExpression: unique symbol }
+>()("DeleteExpression", {
+  expression
+}) {}
+
+/**
+ * `await promise`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class AwaitExpression extends Schema.TaggedClass<AwaitExpression, { readonly AwaitExpression: unique symbol }>()(
+  "AwaitExpression",
+  {
+    expression
+  }
+) {}
+
+/**
+ * `yield`, `yield value` or `yield* iterable`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class YieldExpression extends Schema.TaggedClass<YieldExpression, { readonly YieldExpression: unique symbol }>()(
+  "YieldExpression",
+  {
+    isDelegate: flag,
+    expression: Schema.optionalKey(expression)
+  }
+) {}
+
+/**
+ * A binary operator: arithmetic, comparison, logical, bitwise, `in`,
+ * `instanceof`, the comma operator, and every assignment operator.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export const BinaryOperator = Schema.Literals([
+  "**",
+  "*",
+  "/",
+  "%",
+  "+",
+  "-",
+  "<<",
+  ">>",
+  ">>>",
+  "<",
+  ">",
+  "<=",
+  ">=",
+  "instanceof",
+  "in",
+  "==",
+  "!=",
+  "===",
+  "!==",
+  "&",
+  "^",
+  "|",
+  "&&",
+  "||",
+  "??",
+  "=",
+  "+=",
+  "-=",
+  "*=",
+  "/=",
+  "%=",
+  "**=",
+  "<<=",
+  ">>=",
+  ">>>=",
+  "&=",
+  "^=",
+  "|=",
+  "&&=",
+  "||=",
+  "??=",
+  ","
+])
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export type BinaryOperator = typeof BinaryOperator.Type
+
+/**
+ * A binary operation or assignment, `a + b`, `x ??= y`, `[a, b] = [b, a]`.
+ * `left` may be a private name only for `#field in object`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class BinaryExpression extends Schema.TaggedClass<
+  BinaryExpression,
+  { readonly BinaryExpression: unique symbol }
+>()("BinaryExpression", {
+  left: expression,
+  operator: BinaryOperator,
+  right: expression
+}) {}
+
+/**
+ * A conditional expression, `condition ? whenTrue : whenFalse`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ConditionalExpression extends Schema.TaggedClass<
+  ConditionalExpression,
+  { readonly ConditionalExpression: unique symbol }
+>()("ConditionalExpression", {
+  condition: expression,
+  whenTrue: expression,
+  whenFalse: expression
+}) {}
+
+/**
+ * A type assertion, `value as T`, or `value as const`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class AsExpression extends Schema.TaggedClass<AsExpression, { readonly AsExpression: unique symbol }>()(
+  "AsExpression",
+  {
+    expression,
+    type: Schema.Union([type, Schema.Literal("const")])
+  }
+) {}
+
+/**
+ * A `satisfies` check, `value satisfies T`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class SatisfiesExpression extends Schema.TaggedClass<
+  SatisfiesExpression,
+  { readonly SatisfiesExpression: unique symbol }
+>()("SatisfiesExpression", {
+  expression,
+  type
+}) {}
+
+/**
+ * Any expression.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export type Expression =
+  | Literal.Literal
+  | IdentifierReference
+  | Identifier.PrivateIdentifier
+  | ThisExpression
+  | SuperExpression
+  | TemplateExpression
+  | TaggedTemplateExpression
+  | ArrayLiteralExpression
+  | ObjectLiteralExpression
+  | PropertyAccessExpression
+  | ElementAccessExpression
+  | CallExpression
+  | NewExpression
+  | ImportCall
+  | MetaProperty
+  | NonNullExpression
+  | ExpressionWithTypeArguments
+  | FunctionExpression
+  | ArrowFunction
+  | PrefixUnaryExpression
+  | PostfixUnaryExpression
+  | TypeOfExpression
+  | VoidExpression
+  | DeleteExpression
+  | AwaitExpression
+  | YieldExpression
+  | BinaryExpression
+  | ConditionalExpression
+  | AsExpression
+  | SatisfiesExpression
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export const Expression: Schema.Schema<Expression> = Schema.Union([
+  Literal.StringLiteral,
+  Literal.NumericLiteral,
+  Literal.BigIntLiteral,
+  Literal.BooleanLiteral,
+  Literal.NullLiteral,
+  Literal.RegularExpressionLiteral,
+  IdentifierReference,
+  Identifier.PrivateIdentifier,
+  ThisExpression,
+  SuperExpression,
+  TemplateExpression,
+  TaggedTemplateExpression,
+  ArrayLiteralExpression,
+  ObjectLiteralExpression,
+  PropertyAccessExpression,
+  ElementAccessExpression,
+  CallExpression,
+  NewExpression,
+  ImportCall,
+  MetaProperty,
+  NonNullExpression,
+  ExpressionWithTypeArguments,
+  FunctionExpression,
+  ArrowFunction,
+  PrefixUnaryExpression,
+  PostfixUnaryExpression,
+  TypeOfExpression,
+  VoidExpression,
+  DeleteExpression,
+  AwaitExpression,
+  YieldExpression,
+  BinaryExpression,
+  ConditionalExpression,
+  AsExpression,
+  SatisfiesExpression
+])
+
+// ---------------------------------------------------------------------------
+// Statements
+// ---------------------------------------------------------------------------
+
+/**
+ * One declaration in a variable statement, `name: T = value`, or `name!: T`
+ * for a definitely assigned one.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class VariableDeclaration extends Schema.TaggedClass<
+  VariableDeclaration,
+  { readonly VariableDeclaration: unique symbol }
+>()("VariableDeclaration", {
+  name: BindingName,
+  isDefinite: flag,
+  type: Schema.optionalKey(type),
+  initializer: Schema.optionalKey(expression)
+}) {}
+
+/**
+ * The keyword a variable is declared with.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export const VariableKind = Schema.Literals(["const", "let", "var", "using", "await using"])
+
+/**
+ * @since 0.0.0
+ * @category statements
+ */
+export type VariableKind = typeof VariableKind.Type
+
+/**
+ * `const a = 1, b = 2`, as a statement or a `for` loop's initializer.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class VariableDeclarationList extends Schema.TaggedClass<
+  VariableDeclarationList,
+  { readonly VariableDeclarationList: unique symbol }
+>()("VariableDeclarationList", {
+  kind: VariableKind,
+  declarations: Schema.NonEmptyArray(VariableDeclaration)
+}) {}
+
+/**
+ * A variable statement, `const a = 1;`, possibly exported or declared.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class VariableStatement extends Schema.TaggedClass<
+  VariableStatement,
+  { readonly VariableStatement: unique symbol }
+>()("VariableStatement", {
+  modifiers,
+  declarationList: VariableDeclarationList
+}) {}
+
+/**
+ * An expression evaluated for its effect, `f();`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ExpressionStatement extends Schema.TaggedClass<
+  ExpressionStatement,
+  { readonly ExpressionStatement: unique symbol }
+>()("ExpressionStatement", {
+  expression
+}) {}
+
+/**
+ * `if (condition) … else …`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class IfStatement extends Schema.TaggedClass<IfStatement, { readonly IfStatement: unique symbol }>()(
+  "IfStatement",
+  {
+    expression,
+    thenStatement: statement,
+    elseStatement: Schema.optionalKey(statement)
+  }
+) {}
+
+/**
+ * `do … while (condition);`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class DoStatement extends Schema.TaggedClass<DoStatement, { readonly DoStatement: unique symbol }>()(
+  "DoStatement",
+  {
+    statement,
+    expression
+  }
+) {}
+
+/**
+ * `while (condition) …`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class WhileStatement extends Schema.TaggedClass<WhileStatement, { readonly WhileStatement: unique symbol }>()(
+  "WhileStatement",
+  {
+    expression,
+    statement
+  }
+) {}
+
+const forInitializer = Schema.Union([VariableDeclarationList, expression])
+
+/**
+ * `for (initializer; condition; incrementor) …`, each part optional.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ForStatement extends Schema.TaggedClass<ForStatement, { readonly ForStatement: unique symbol }>()(
+  "ForStatement",
+  {
+    initializer: Schema.optionalKey(forInitializer),
+    condition: Schema.optionalKey(expression),
+    incrementor: Schema.optionalKey(expression),
+    statement
+  }
+) {}
+
+/**
+ * `for (const key in object) …`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ForInStatement extends Schema.TaggedClass<ForInStatement, { readonly ForInStatement: unique symbol }>()(
+  "ForInStatement",
+  {
+    initializer: forInitializer,
+    expression,
+    statement
+  }
+) {}
+
+/**
+ * `for (const item of items) …`, or `for await (…)`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ForOfStatement extends Schema.TaggedClass<ForOfStatement, { readonly ForOfStatement: unique symbol }>()(
+  "ForOfStatement",
+  {
+    isAwait: flag,
+    initializer: forInitializer,
+    expression,
+    statement
+  }
+) {}
+
+/**
+ * `continue;` or `continue label;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ContinueStatement extends Schema.TaggedClass<
+  ContinueStatement,
+  { readonly ContinueStatement: unique symbol }
+>()("ContinueStatement", {
+  label: Schema.optionalKey(Identifier.Binding)
+}) {}
+
+/**
+ * `break;` or `break label;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class BreakStatement extends Schema.TaggedClass<BreakStatement, { readonly BreakStatement: unique symbol }>()(
+  "BreakStatement",
+  {
+    label: Schema.optionalKey(Identifier.Binding)
+  }
+) {}
+
+/**
+ * `return;` or `return value;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ReturnStatement extends Schema.TaggedClass<ReturnStatement, { readonly ReturnStatement: unique symbol }>()(
+  "ReturnStatement",
+  {
+    expression: Schema.optionalKey(expression)
+  }
+) {}
+
+/**
+ * `throw error;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ThrowStatement extends Schema.TaggedClass<ThrowStatement, { readonly ThrowStatement: unique symbol }>()(
+  "ThrowStatement",
+  {
+    expression
+  }
+) {}
+
+/**
+ * `case value:` and the statements under it.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class CaseClause extends Schema.TaggedClass<CaseClause, { readonly CaseClause: unique symbol }>()("CaseClause", {
+  expression,
+  statements: list(statement)
+}) {}
+
+/**
+ * `default:` and the statements under it.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class DefaultClause extends Schema.TaggedClass<DefaultClause, { readonly DefaultClause: unique symbol }>()(
+  "DefaultClause",
+  {
+    statements: list(statement)
+  }
+) {}
+
+/**
+ * `switch (value) { case …: … default: … }`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class SwitchStatement extends Schema.TaggedClass<SwitchStatement, { readonly SwitchStatement: unique symbol }>()(
+  "SwitchStatement",
+  {
+    expression,
+    clauses: list(Schema.Union([CaseClause, DefaultClause]))
+  }
+) {}
+
+/**
+ * A labelled statement, `outer: for (…) …`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class LabeledStatement extends Schema.TaggedClass<
+  LabeledStatement,
+  { readonly LabeledStatement: unique symbol }
+>()("LabeledStatement", {
+  label: Identifier.Binding,
+  statement
+}) {}
+
+/**
+ * The binding a `catch` clause declares, `(error: unknown)`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class CatchClause extends Schema.TaggedClass<CatchClause, { readonly CatchClause: unique symbol }>()(
+  "CatchClause",
+  {
+    variableDeclaration: Schema.optionalKey(BindingName),
+    type: Schema.optionalKey(type),
+    block: Block
+  }
+) {}
+
+/**
+ * `try { … } catch (e) { … } finally { … }`: a catch clause, a finally
+ * block, or both.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class TryStatement extends Schema.TaggedClass<TryStatement, { readonly TryStatement: unique symbol }>()(
+  "TryStatement",
+  Schema.Struct({
+    tryBlock: Block,
+    catchClause: Schema.optionalKey(CatchClause),
+    finallyBlock: Schema.optionalKey(Block)
+  }).check(
+    Schema.makeFilter(
+      (self) => self.catchClause !== undefined || self.finallyBlock !== undefined || "a try needs a catch or finally",
+      {
+        identifier: "TypeScriptTry",
+        title: "TypeScript try statement",
+        description: "a try statement with a catch clause or a finally block"
+      }
+    )
+  )
+) {}
+
+/**
+ * The empty statement, `;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class EmptyStatement extends Schema.TaggedClass<EmptyStatement, { readonly EmptyStatement: unique symbol }>()(
+  "EmptyStatement",
+  {}
+) {}
+
+/**
+ * `debugger;`.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class DebuggerStatement extends Schema.TaggedClass<
+  DebuggerStatement,
+  { readonly DebuggerStatement: unique symbol }
+>()("DebuggerStatement", {}) {}
+
+/**
+ * Any statement.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export type Statement =
+  | Block
+  | VariableStatement
+  | ExpressionStatement
+  | IfStatement
+  | DoStatement
+  | WhileStatement
+  | ForStatement
+  | ForInStatement
+  | ForOfStatement
+  | ContinueStatement
+  | BreakStatement
+  | ReturnStatement
+  | ThrowStatement
+  | SwitchStatement
+  | LabeledStatement
+  | TryStatement
+  | EmptyStatement
+  | DebuggerStatement
+
+/**
+ * @since 0.0.0
+ * @category statements
+ */
+export const Statement: Schema.Schema<Statement> = Schema.Union([
+  Block,
+  VariableStatement,
+  ExpressionStatement,
+  IfStatement,
+  DoStatement,
+  WhileStatement,
+  ForStatement,
+  ForInStatement,
+  ForOfStatement,
+  ContinueStatement,
+  BreakStatement,
+  ReturnStatement,
+  ThrowStatement,
+  SwitchStatement,
+  LabeledStatement,
+  TryStatement,
+  EmptyStatement,
+  DebuggerStatement
 ])

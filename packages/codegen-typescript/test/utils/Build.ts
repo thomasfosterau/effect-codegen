@@ -78,7 +78,8 @@ export const prop = (
     isReadonly: options?.readonly ?? false
   })
 
-export const object = (...members: ReadonlyArray<Ast.TypeElement>): Ast.TypeLiteral => new Ast.TypeLiteral({ members })
+export const typeLiteral = (...members: ReadonlyArray<Ast.TypeElement>): Ast.TypeLiteral =>
+  new Ast.TypeLiteral({ members })
 
 export const conditional = (
   checkType: Ast.Type,
@@ -91,3 +92,64 @@ export const infer = (text: string, constraint?: Ast.Type): Ast.InferType =>
   constraint === undefined ? new Ast.InferType({ name: id(text) }) : new Ast.InferType({ name: id(text), constraint })
 
 export const keyof = (type: Ast.Type): Ast.TypeOperator => new Ast.TypeOperator({ operator: "keyof", type })
+
+/** A reference to a binding. */
+export const ident = (text: string): Ast.IdentifierReference => new Ast.IdentifierReference({ name: id(text) })
+
+export const num = (value: number): Literal.NumericLiteral => Literal.number(value)
+export const str = (value: string): Literal.StringLiteral => Literal.string(value)
+
+export const binary = (
+  left: Ast.Expression,
+  operator: Ast.BinaryOperator,
+  right: Ast.Expression
+): Ast.BinaryExpression => new Ast.BinaryExpression({ left, operator, right })
+
+export const prefix = (operator: Ast.PrefixUnaryOperator, operand: Ast.Expression): Ast.PrefixUnaryExpression =>
+  new Ast.PrefixUnaryExpression({ operator, operand })
+
+/** A call of a name or an expression. */
+export const call = (
+  callee: string | Ast.Expression,
+  ...args: ReadonlyArray<Ast.Expression | Ast.SpreadElement>
+): Ast.CallExpression =>
+  new Ast.CallExpression({ expression: Str.isString(callee) ? ident(callee) : callee, arguments: args })
+
+/** `object.name`; the name may be reserved. */
+export const dot = (object: Ast.Expression, member: string, isOptional = false): Ast.PropertyAccessExpression =>
+  new Ast.PropertyAccessExpression({ expression: object, name: name(member), isOptional })
+
+export const arrow = (parameters: ReadonlyArray<Ast.Parameter>, body: Ast.Expression | Ast.Block): Ast.ArrowFunction =>
+  new Ast.ArrowFunction({ parameters, body })
+
+export const block = (...statements: ReadonlyArray<Ast.Statement>): Ast.Block => new Ast.Block({ statements })
+
+export const expr = (expression: Ast.Expression): Ast.ExpressionStatement => new Ast.ExpressionStatement({ expression })
+
+export const ret = (expression?: Ast.Expression): Ast.ReturnStatement =>
+  expression === undefined ? new Ast.ReturnStatement({}) : new Ast.ReturnStatement({ expression })
+
+/** `const name = value`, or another kind. */
+export const declare = (
+  text: string | Ast.BindingName,
+  initializer?: Ast.Expression,
+  kind: Ast.VariableKind = "const"
+): Ast.VariableStatement => {
+  const bound = Str.isString(text) ? id(text) : text
+  return new Ast.VariableStatement({
+    declarationList: new Ast.VariableDeclarationList({
+      kind,
+      declarations: [
+        initializer === undefined
+          ? new Ast.VariableDeclaration({ name: bound })
+          : new Ast.VariableDeclaration({ name: bound, initializer })
+      ]
+    })
+  })
+}
+
+export const objectLiteral = (...properties: ReadonlyArray<Ast.ObjectLiteralElement>): Ast.ObjectLiteralExpression =>
+  new Ast.ObjectLiteralExpression({ properties })
+
+export const property = (key: string, initializer: Ast.Expression): Ast.PropertyAssignment =>
+  new Ast.PropertyAssignment({ name: name(key), initializer })

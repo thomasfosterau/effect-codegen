@@ -19,7 +19,7 @@ import {
   name,
   never,
   number,
-  object,
+  typeLiteral,
   param,
   prop,
   ref,
@@ -127,7 +127,7 @@ const everyType: R.ReadonlyRecord<string, Ast.Type> = {
       new Ast.SetAccessorSignature({ name: name("size"), parameter: param("value", number) })
     ]
   }),
-  EmptyObject: object(),
+  EmptyObject: typeLiteral(),
   Query: new Ast.TypeQuery({ exprName: [id("console"), name("log")] }),
   QueryArguments: new Ast.TypeQuery({ exprName: [id("make")], typeArguments: [string] }),
   Operators: union(keyof(T), new Ast.TypeOperator({ operator: "readonly", type: array(string) })),
@@ -267,7 +267,7 @@ describe("layout", () => {
 
   it("breaks long object types one member per line", ({ expect }) => {
     const members = Arr.map(Arr.range(1, 5), (i) => prop(`someLongPropertyName${i}`, union(string, number)))
-    expect(print(object(...members))).toMatchSnapshot()
+    expect(print(typeLiteral(...members))).toMatchSnapshot()
   })
 
   it("breaks long parameter lists without a comma after a rest parameter", ({ expect }) => {
@@ -291,7 +291,7 @@ describe("layout", () => {
   it("parses broken layouts", ({ expect }) => {
     const source = [
       `type A = ${wide(union(...long("Union")))}`,
-      `type B = ${wide(object(prop("a", string), prop("b", union(...long("Inner")))))}`,
+      `type B = ${wide(typeLiteral(prop("a", string), prop("b", union(...long("Inner")))))}`,
       `type C = ${wide(fn([param("firstParameter", string), param("...rest", array(unknown))], string))}`
     ].join("\n")
     expect(TypeScriptSyntax.errors({ "layout.ts": source })).toEqual([])
