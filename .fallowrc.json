@@ -46,6 +46,10 @@
         "patterns": ["packages/codegen-swift/src/Lowering.ts", "packages/codegen-swift/test/Lowering.test.ts"]
       },
       {
+        "name": "codegen-csharp-lowering",
+        "patterns": ["packages/codegen-csharp/src/Lowering.ts", "packages/codegen-csharp/test/Lowering.test.ts"]
+      },
+      {
         "name": "codegen-rust",
         "patterns": ["packages/codegen-rust/**"]
       },
@@ -92,6 +96,10 @@
         "allow": ["codegen", "codegen-abstract", "codegen-swift"]
       },
       {
+        "from": "codegen-csharp-lowering",
+        "allow": ["codegen", "codegen-abstract", "codegen-csharp"]
+      },
+      {
         // The package index re-exports the lowering module.
         "from": "codegen-rust",
         "allow": ["codegen", "codegen-rust-lowering"]
@@ -118,7 +126,7 @@
       },
       {
         "from": "codegen-csharp",
-        "allow": ["codegen"]
+        "allow": ["codegen", "codegen-csharp-lowering"]
       }
     ]
   },

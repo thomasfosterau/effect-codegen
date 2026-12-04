@@ -134,6 +134,9 @@ importers:
       '@thomasfosterau/effect-codegen':
         specifier: workspace:^
         version: link:../codegen
+      '@thomasfosterau/effect-codegen-abstract':
+        specifier: workspace:^
+        version: link:../codegen-abstract
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'

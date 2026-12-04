@@ -1,0 +1,110 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers idiomatically 1`] = `"xs.Select(x => x * x).ToArray().Aggregate(0.0f, (acc, x1) => acc + x1)"`;
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers through the loop fallback 1`] = `
+"float[] mapped = new float[4];
+for (uint i = 0; i < 4; i++)
+{
+  float x = xs[(int)i];
+  mapped[(int)i] = x * x;
+}
+float[] source = mapped;
+float acc = 0.0f;
+foreach (float x1 in source)
+{
+  acc = acc + x1;
+}
+acc"
+`;
+
+exports[`Lowering > filter > lowers idiomatically 1`] = `"words.Where(word => word != "a").ToList()"`;
+
+exports[`Lowering > filter > lowers through the loop fallback 1`] = `
+"System.Collections.Generic.List<string> filtered = new System.Collections.Generic.List<string>();
+foreach (string word in words)
+{
+  if (word != "a")
+  {
+    filtered.Add(word);
+  }
+}
+filtered"
+`;
+
+exports[`Lowering > fold > lowers idiomatically 1`] = `"xs.Aggregate(0.0f, (acc, x) => acc + x)"`;
+
+exports[`Lowering > fold > lowers through the loop fallback 1`] = `
+"float acc = 0.0f;
+foreach (float x in xs)
+{
+  acc = acc + x;
+}
+acc"
+`;
+
+exports[`Lowering > lowers iterate through the loop fallback 1`] = `
+"foreach (int n in ns)
+{
+  log(n);
+}"
+`;
+
+exports[`Lowering > lowers iterate to foreach 1`] = `
+"foreach (var n in ns)
+{
+  log(n);
+}"
+`;
+
+exports[`Lowering > map over a list > lowers idiomatically 1`] = `"ns.Select(n => n + 1).ToList()"`;
+
+exports[`Lowering > map over a list > lowers through the loop fallback 1`] = `
+"System.Collections.Generic.List<int> mapped = new System.Collections.Generic.List<int>();
+foreach (int n in ns)
+{
+  mapped.Add(n + 1);
+}
+mapped"
+`;
+
+exports[`Lowering > map over an array > lowers idiomatically 1`] = `"xs.Select(x => x * 2.0f).ToArray()"`;
+
+exports[`Lowering > map over an array > lowers through the loop fallback 1`] = `
+"float[] mapped = new float[4];
+for (uint i = 0; i < 4; i++)
+{
+  float x = xs[(int)i];
+  mapped[(int)i] = x * 2.0f;
+}
+mapped"
+`;
+
+exports[`Lowering > operations nested in a lambda > lowers idiomatically 1`] = `
+"ns.Select(
+  n => words.Where(word => word == "bb").ToList().Aggregate(n, (total, word1) => total * 2)
+).ToList()"
+`;
+
+exports[`Lowering > operations nested in a lambda > lowers through the loop fallback 1`] = `
+"System.Collections.Generic.List<int> mapped = new System.Collections.Generic.List<int>();
+foreach (int n in ns)
+{
+  System.Collections.Generic.List<string> filtered = new System.Collections.Generic.List<string>();
+  foreach (string word in words)
+  {
+    if (word == "bb")
+    {
+      filtered.Add(word);
+    }
+  }
+  System.Collections.Generic.List<string> source = filtered;
+  int total = n;
+  foreach (string word1 in source)
+  {
+    total = total * 2;
+  }
+  mapped.Add(total);
+}
+mapped"
+`;

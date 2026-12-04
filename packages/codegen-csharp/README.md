@@ -16,6 +16,7 @@ Nodes follow [Roslyn's syntax API](https://learn.microsoft.com/dotnet/api/micros
 | `Comment`    | Line and block comments, `///` documentation comments, and the comments around a node                       |
 | `Ast`        | Names, types, expressions, patterns, statements, attributes, declarations and compilation units             |
 | `Printer`    | Prints nodes, adding the parentheses, spacing and ordering the grammar needs                                |
+| `Lowering`   | Lowers the abstract operations of `@thomasfosterau/effect-codegen-abstract` to LINQ, `foreach` or loops     |
 
 ## Usage
 
