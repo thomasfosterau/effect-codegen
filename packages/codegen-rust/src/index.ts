@@ -24,3 +24,10 @@ export * as Ast from "./Ast.ts"
  * @since 0.0.0
  */
 export * as Printer from "./Printer.ts"
+
+/**
+ * Lowers abstract operations into Rust syntax.
+ *
+ * @since 0.0.0
+ */
+export * as Lowering from "./Lowering.ts"

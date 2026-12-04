@@ -116,6 +116,19 @@ importers:
         specifier: 4.1.5
         version: 4.1.5
 
+  packages/codegen-abstract:
+    dependencies:
+      '@thomasfosterau/effect-codegen':
+        specifier: workspace:^
+        version: link:../codegen
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.5(effect@4.1.5)(vitest@5.1.1)
+      effect:
+        specifier: 4.1.5
+        version: 4.1.5
+
   packages/codegen-kotlin:
     dependencies:
       '@thomasfosterau/effect-codegen':
@@ -137,6 +150,9 @@ importers:
       '@thomasfosterau/effect-codegen':
         specifier: workspace:^
         version: link:../codegen
+      '@thomasfosterau/effect-codegen-abstract':
+        specifier: workspace:^
+        version: link:../codegen-abstract
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
@@ -150,6 +166,9 @@ importers:
       '@thomasfosterau/effect-codegen':
         specifier: workspace:^
         version: link:../codegen
+      '@thomasfosterau/effect-codegen-abstract':
+        specifier: workspace:^
+        version: link:../codegen-abstract
     devDependencies:
       '@effect/platform-node':
         specifier: 'catalog:'

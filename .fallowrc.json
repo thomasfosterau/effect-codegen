@@ -24,11 +24,25 @@
     "stale-suppressions": "warn"
   },
   "boundaries": {
-    // Each language package adds a zone that may import only `codegen`.
+    // Each language package adds a zone that may import only `codegen`. Its
+    // lowering module (and that module's tests) is the one part that may also
+    // import `codegen-abstract`; those zones come first so they win.
     "zones": [
       {
         "name": "codegen",
         "patterns": ["packages/codegen/**"]
+      },
+      {
+        "name": "codegen-abstract",
+        "patterns": ["packages/codegen-abstract/**"]
+      },
+      {
+        "name": "codegen-rust-lowering",
+        "patterns": ["packages/codegen-rust/src/Lowering.ts", "packages/codegen-rust/test/Lowering.test.ts"]
+      },
+      {
+        "name": "codegen-swift-lowering",
+        "patterns": ["packages/codegen-swift/src/Lowering.ts", "packages/codegen-swift/test/Lowering.test.ts"]
       },
       {
         "name": "codegen-rust",
@@ -57,8 +71,21 @@
         "allow": []
       },
       {
-        "from": "codegen-rust",
+        "from": "codegen-abstract",
         "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-rust-lowering",
+        "allow": ["codegen", "codegen-abstract", "codegen-rust"]
+      },
+      {
+        "from": "codegen-swift-lowering",
+        "allow": ["codegen", "codegen-abstract", "codegen-swift"]
+      },
+      {
+        // The package index re-exports the lowering module.
+        "from": "codegen-rust",
+        "allow": ["codegen", "codegen-rust-lowering"]
       },
       {
         "from": "codegen-kotlin",
@@ -66,7 +93,7 @@
       },
       {
         "from": "codegen-swift",
-        "allow": ["codegen"]
+        "allow": ["codegen", "codegen-swift-lowering"]
       },
       {
         "from": "codegen-wgsl",

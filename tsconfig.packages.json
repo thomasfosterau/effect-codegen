@@ -4,6 +4,7 @@
   "include": [],
   "references": [
     { "path": "packages/codegen" },
+    { "path": "packages/codegen-abstract" },
     { "path": "packages/codegen-rust" },
     { "path": "packages/codegen-kotlin" },
     { "path": "packages/codegen-swift" },

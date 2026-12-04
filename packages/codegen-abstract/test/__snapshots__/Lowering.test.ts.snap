@@ -1,0 +1,16 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Lowering > fallbacks > desugars every operation when the handlers decline 1`] = `
+[
+  "var mapped: List<int32> = zero<List<int32>>;",
+  "for x in xs { mapped.append((x * x)); }",
+  "let mappedList: List<int32> = mapped;",
+  "var mapped1: Array<int32> = zero<Array<int32>>;",
+  "for i < 3 { let x1: int32 = ys[i]; mapped1[i] = (x1 * x1); }",
+  "let mappedArray: Array<int32> = mapped1;",
+  "var filtered: List<int32> = zero<List<int32>>;",
+  "for x2 in xs { if (x2 > 0) { filtered.append(x2); } }",
+  "let kept: List<int32> = filtered;",
+  "for x3 in xs { next(); }",
+]
+`;

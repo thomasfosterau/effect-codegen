@@ -12,6 +12,7 @@ Swift syntax trees and printers for [effect-codegen](../../README.md), modelled 
 | `Identifier` | Swift's identifier rules; keywords print in backticks                            |
 | `Ast`        | Syntax nodes, named after SwiftSyntax's without the `Syntax` suffix              |
 | `Printer`    | Turns nodes and comments into `Doc`s for the core `Printer` to lay out and print |
+| `Lowering`   | The Swift `Lowerer` for abstract operations, and Swift's capabilities            |
 
 ```ts
 import * as SourceFile from "@thomasfosterau/effect-codegen/SourceFile"

@@ -1,0 +1,68 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers idiomatically 1`] = `"xs.map { x in x * x }.reduce(0.0) { acc, x1 in acc + x1 }"`;
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers through the loop fallback 1`] = `
+"var mapped: [Float] = Array(repeating: 0.0, count: 4)
+for i in 0 ..< UInt32(4) {
+  let x: Float = xs[Int(i)]
+  mapped[Int(i)] = x * x
+}
+let source: [Float] = mapped
+var acc: Float = 0.0
+for x1 in source {
+  acc = acc + x1
+}
+acc"
+`;
+
+exports[`Lowering > filter > lowers idiomatically 1`] = `"words.filter { word in word != "a" }"`;
+
+exports[`Lowering > filter > lowers through the loop fallback 1`] = `
+"var filtered: [String] = []
+for word in words {
+  if word != "a" {
+    filtered.append(word)
+  }
+}
+filtered"
+`;
+
+exports[`Lowering > fold > lowers idiomatically 1`] = `"xs.reduce(0.0) { acc, x in acc + x }"`;
+
+exports[`Lowering > fold > lowers through the loop fallback 1`] = `
+"var acc: Float = 0.0
+for x in xs {
+  acc = acc + x
+}
+acc"
+`;
+
+exports[`Lowering > lowers iterate through the loop fallback 1`] = `
+"for n in ns {
+  _ = log(n)
+}"
+`;
+
+exports[`Lowering > lowers iterate to forEach 1`] = `"ns.forEach { n in _ = log(n) }"`;
+
+exports[`Lowering > map over a list > lowers idiomatically 1`] = `"ns.map { n in n + 1 }"`;
+
+exports[`Lowering > map over a list > lowers through the loop fallback 1`] = `
+"var mapped: [Int32] = []
+for n in ns {
+  mapped.append(n + 1)
+}
+mapped"
+`;
+
+exports[`Lowering > map over an array > lowers idiomatically 1`] = `"xs.map { x in x * 2.0 }"`;
+
+exports[`Lowering > map over an array > lowers through the loop fallback 1`] = `
+"var mapped: [Float] = Array(repeating: 0.0, count: 4)
+for i in 0 ..< UInt32(4) {
+  let x: Float = xs[Int(i)]
+  mapped[Int(i)] = x * 2.0
+}
+mapped"
+`;
