@@ -132,7 +132,23 @@ export class Local extends Schema.TaggedClass<Local, { readonly Local: unique sy
 }) {}
 
 /**
- * `(func $id typeuse local*)`: a function's signature and locals.
+ * How a function body prints: `flat`, one instruction per line with
+ * `block … end`, or `folded`, as nested S-expressions.
+ *
+ * @since 0.0.0
+ * @category models
+ */
+export const Style = Schema.Literals(["flat", "folded"])
+
+/**
+ * @since 0.0.0
+ * @category models
+ */
+export type Style = typeof Style.Type
+
+/**
+ * `(func $id typeuse local* instr*)`. `style` overrides the style the
+ * module is printed with, for this function's body.
  *
  * @since 0.0.0
  * @category fields
@@ -142,6 +158,8 @@ export class Func extends Schema.TaggedClass<Func, { readonly Func: unique symbo
   exports,
   type: Types.TypeUse,
   locals: Schema.Array(Local),
+  body: Instruction.Expr,
+  style: Schema.optionalKey(Style),
   ...Trivia.fields
 }) {}
 

@@ -1,0 +1,182 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`end to end > prints factorial and memory copy in both styles, which assemble to the same binary 1`] = `
+"(module
+  (memory (export "memory") 1)
+  (data (i32.const 0) "hello")
+  (func $fac (export "fac") (param $n i64) (result i64)
+    local.get $n
+    i64.const 2
+    i64.lt_u
+    if (result i64)
+      i64.const 1
+    else
+      local.get $n
+      local.get $n
+      i64.const 1
+      i64.sub
+      call $fac
+      i64.mul
+    end)
+  (func $copy (export "copy") (param $dst i32) (param $src i32) (param $len i32)
+    (local $i i32)
+    block $done
+      loop $next
+        local.get $i
+        local.get $len
+        i32.ge_u
+        br_if $done
+        local.get $dst
+        local.get $i
+        i32.add
+        local.get $src
+        local.get $i
+        i32.add
+        i32.load8_u
+        i32.store8
+        local.get $i
+        i32.const 1
+        i32.add
+        local.set $i
+        br $next
+      end
+    end))"
+`;
+
+exports[`end to end > prints factorial and memory copy in both styles, which assemble to the same binary 2`] = `
+"(module
+  (memory (export "memory") 1)
+  (data (i32.const 0) "hello")
+  (func $fac (export "fac") (param $n i64) (result i64)
+    (if (result i64)
+      (i64.lt_u (local.get $n) (i64.const 2))
+      (then
+        (i64.const 1))
+      (else
+        (i64.mul
+          (local.get $n)
+          (call $fac (i64.sub (local.get $n) (i64.const 1)))))))
+  (func $copy (export "copy") (param $dst i32) (param $src i32) (param $len i32)
+    (local $i i32)
+    (block $done
+      (loop $next
+        (br_if $done (i32.ge_u (local.get $i) (local.get $len)))
+        (i32.store8
+          (i32.add (local.get $dst) (local.get $i))
+          (i32.load8_u (i32.add (local.get $src) (local.get $i))))
+        (local.set $i (i32.add (local.get $i) (i32.const 1)))
+        (br $next)))))"
+`;
+
+exports[`instructions > prints every kind of instruction in both styles, which assemble to the same binary 1`] = `
+"(module
+  (type $t (func))
+  (memory 1)
+  (table 1 funcref)
+  (global $g (mut i32) (i32.const 0))
+  (data $d "abc")
+  (elem declare func $misc)
+  (func $misc (param $p i32) (result i32)
+    nop
+    i32.const 1
+    i32.const 2
+    local.get $p
+    select
+    drop
+    i32.const 5
+    local.tee $p
+    global.set $g
+    global.get $g
+    drop
+    memory.size
+    drop
+    i32.const 0
+    memory.grow
+    drop
+    i32.const 0
+    i32.const 0
+    i32.const 0
+    memory.fill
+    i32.const 0
+    i32.const 8
+    i32.const 4
+    memory.copy
+    i32.const 0
+    i32.const 0
+    i32.const 3
+    memory.init $d
+    data.drop $d
+    i32.const 0
+    i32.const 0
+    i64.load offset=16 align=4
+    i64.store offset=8 align=8
+    local.get $p
+    i64.extend_i32_u
+    drop
+    f32.const 1.5
+    f64.promote_f32
+    drop
+    ref.null func
+    ref.is_null
+    drop
+    ref.null func
+    ref.func $misc
+    local.get $p
+    select (result funcref)
+    drop
+    block $outer
+      block $inner
+        local.get $p
+        br_table $inner 1 $outer
+      end
+      i32.const 0
+      call_indirect (type $t)
+    end
+    local.get $p
+    if (result i32)
+      i32.const 1
+    else
+      unreachable
+    end
+    return))"
+`;
+
+exports[`instructions > prints every kind of instruction in both styles, which assemble to the same binary 2`] = `
+"(module
+  (type $t (func))
+  (memory 1)
+  (table 1 funcref)
+  (global $g (mut i32) (i32.const 0))
+  (data $d "abc")
+  (elem declare func $misc)
+  (func $misc (param $p i32) (result i32)
+    (nop)
+    (drop (select (i32.const 1) (i32.const 2) (local.get $p)))
+    (global.set $g (local.tee $p (i32.const 5)))
+    (drop (global.get $g))
+    (drop (memory.size))
+    (drop (memory.grow (i32.const 0)))
+    (memory.fill (i32.const 0) (i32.const 0) (i32.const 0))
+    (memory.copy (i32.const 0) (i32.const 8) (i32.const 4))
+    (memory.init $d (i32.const 0) (i32.const 0) (i32.const 3))
+    (data.drop $d)
+    (i64.store offset=8 align=8
+      (i32.const 0)
+      (i64.load offset=16 align=4 (i32.const 0)))
+    (drop (i64.extend_i32_u (local.get $p)))
+    (drop (f64.promote_f32 (f32.const 1.5)))
+    (drop (ref.is_null (ref.null func)))
+    (drop
+      (select (result funcref) (ref.null func) (ref.func $misc) (local.get $p)))
+    (block $outer
+      (block $inner
+        (br_table $inner 1 $outer (local.get $p)))
+      (call_indirect (type $t) (i32.const 0)))
+    (return
+      (if (result i32)
+        (local.get $p)
+        (then
+          (i32.const 1))
+        (else
+          (unreachable))))))"
+`;

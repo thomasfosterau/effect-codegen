@@ -119,9 +119,10 @@ describe("module fields", () => {
         new M.Local({ type: "f32" }),
         new M.Local({ id: id("tmp"), type: "f64" }),
         new M.Local({ type: T.funcref })
-      ]
+      ],
+      body: []
     }),
-    new M.Func({ id: id("init"), type: sig([], []), locals: [] }),
+    new M.Func({ id: id("init"), type: sig([], []), locals: [], body: [] }),
     new M.Table({ id: id("fns"), type: new T.TableType({ limits: limits(2n, 10n), element: T.funcref }) }),
     new M.Memory({ id: id("mem"), exports: ["memory"], type: new T.MemoryType({ limits: limits(1n, 2n) }) }),
     new M.Global({
@@ -217,7 +218,8 @@ describe("types", () => {
           ],
           []
         ),
-        locals: []
+        locals: [],
+        body: []
       })
     ])
     // wabt.js parses `(ref $t)` but not yet `(ref null $t)`.
@@ -239,7 +241,7 @@ describe("types", () => {
 })
 
 const commented = (trivia: Trivia.Trivia) =>
-  print([new M.Start({ func: Id.index(0), trivia }), new M.Func({ type: sig([], []), locals: [] })])
+  print([new M.Start({ func: Id.index(0), trivia }), new M.Func({ type: sig([], []), locals: [], body: [] })])
 
 describe("comments", () => {
   it("prints leading comments on their own lines and trailing ones after the field", () => {
