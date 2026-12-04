@@ -1,0 +1,161 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Printer.statement > braces an if whose else would otherwise attach to it 1`] = `
+"if (a)
+{
+  while (b)
+    if (c)
+      System.Console.WriteLine(1);
+}
+else
+  System.Console.WriteLine(2);"
+`;
+
+exports[`Printer.statement > prints every statement kind 1`] = `
+"int Fact(int n) => n <= 1 ? 1 : n * Fact(n - 1);
+System.Console.WriteLine(Fact(5));
+var total = 0;
+for (var i = 0; i < 10; i++)
+{
+  if (i % 2 == 0)
+    continue;
+  if (i > 7)
+    break;
+  total += i;
+}
+System.Console.WriteLine(total);
+var n = 3;
+while (n > 0)
+  n--;
+System.Console.WriteLine(n);
+do
+{
+  n++;
+}
+while (n < 5);
+System.Console.WriteLine(n);
+foreach (var (k, v) in new[] { (1, 2), (3, 4) })
+  System.Console.WriteLine(k * v);
+foreach (int x in new[] { 0, 1, 2 })
+  if (x > 0)
+  {
+    if (x > 1)
+      System.Console.WriteLine("big");
+  }
+  else
+    System.Console.WriteLine("zero");
+if (n == 4)
+  System.Console.WriteLine("four");
+else if (n == 5)
+  System.Console.WriteLine("five");
+else
+  System.Console.WriteLine("neither");
+switch (n)
+{
+  case 5 when total > 0:
+    System.Console.WriteLine("case five");
+    goto case 6;
+  case 6:
+  case 7:
+    {
+      System.Console.WriteLine("case six");
+      break;
+    }
+  default:
+    System.Console.WriteLine("default");
+    break;
+}
+try
+{
+  throw new System.InvalidOperationException("boom");
+}
+catch (System.InvalidOperationException e) when (e.Message == "boom")
+{
+  System.Console.WriteLine("caught");
+}
+catch
+{
+  System.Console.WriteLine("anything");
+}
+finally
+{
+  System.Console.WriteLine("finally");
+}
+try
+{
+  try
+  {
+    throw new System.Exception();
+  }
+  catch (System.Exception)
+  {
+    throw;
+  }
+}
+catch
+{
+  System.Console.WriteLine("rethrown");
+}
+using (var writer = new System.IO.StringWriter())
+{
+  writer.Write("used");
+  System.Console.WriteLine(writer);
+}
+lock (new object())
+  System.Console.WriteLine("locked");
+unchecked
+{
+  System.Console.WriteLine(int.MaxValue + 1);
+}
+goto end;
+System.Console.WriteLine("skipped");
+end:
+System.Console.WriteLine("end");
+static System.Collections.Generic.IEnumerable<int> Count(int to)
+{
+  for (var i = 0; i < to; i++)
+    yield return i;
+  yield break;
+}
+System.Console.WriteLine(string.Join(",", Count(3)));
+;
+{ }
+const int a = 1, b = 2;
+await using var stream = Open();
+int[] values;
+for (i = 0, j = 10; i < j; i++, j--)
+  ;
+for (;;)
+{
+  break;
+}
+await foreach (var item in ReadAllAsync())
+{ }
+await using (Acquire())
+  ;
+unsafe
+{
+  fixed (int* p = values)
+    *p = 1;
+}
+while (true)
+  if (done)
+    break;
+  else
+    continue;
+switch (shape)
+{
+  case Circle c:
+    return c.Radius;
+  default:
+    goto default;
+}
+switch (empty)
+{
+}
+async System.Threading.Tasks.Task RunAsync<T>(T value)
+  where T : class
+{
+  await Delay();
+}"
+`;
