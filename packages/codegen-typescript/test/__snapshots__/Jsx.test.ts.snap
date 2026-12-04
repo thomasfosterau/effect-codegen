@@ -1,0 +1,54 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`jsx > prints every JSX node 1`] = `
+[
+  "<br />",
+  "<my-element data-id="1" />",
+  "<svg:rect xlink:href="#a" />",
+  "<Menu.Item />",
+  "<List<string> />",
+  "<input disabled value={value} title='say "hi" &amp; go' {...rest} />",
+  "<p>Hello, {name}!</p>",
+  "<p>{}</p>",
+  "(
+  <>
+    <a />
+    <b />
+  </>
+)",
+  "<></>",
+]
+`;
+
+exports[`layout > breaks long attribute lists one per line 1`] = `
+"(
+  <Button
+    variant="primary"
+    onClick={() => save()}
+    disabled={isSaving || isInvalid}
+  >
+    Save
+  </Button>
+)"
+`;
+
+exports[`layout > breaks long attribute lists one per line 2`] = `
+"(
+  <Button
+    variant="primary"
+    onClick={() => save()}
+    disabled={isSaving || isInvalid}
+  />
+)"
+`;
+
+exports[`layout > fills text and keeps spaces at line breaks 1`] = `
+"(
+  <p>
+    Some text before a{" "}
+    <strong>bold</strong>{" "}
+    word and more text after it, long
+    enough to wrap.
+  </p>
+)"
+`;

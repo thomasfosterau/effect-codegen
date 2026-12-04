@@ -10,6 +10,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
 import * as Arr from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as P from "effect/Predicate"
@@ -23,35 +24,45 @@ import * as Literal from "./Literal.ts"
 // Lists
 // ---------------------------------------------------------------------------
 
-/**
- * A delimited, comma-separated list that stays on one line when it fits and
- * otherwise puts each item on its own line, with a trailing comma when
- * `trailingComma` allows one.
- */
+interface ListOptions {
+  /** A trailing comma once the list breaks. */
+  readonly trailingComma: boolean
+  /** Break even if the list fits. */
+  readonly shouldBreak: boolean
+  /** The line inside the delimiters: none (`softline`) or a space (`line`) when flat. */
+  readonly padding: Doc.Doc
+}
+
+// A delimited, comma-separated list that stays on one line when it fits and
+// otherwise puts each item on its own line.
+const delimited = (open: string, items: ReadonlyArray<Doc.Doc>, close: string, options: ListOptions): Doc.Doc =>
+  Arr.match(items, {
+    onEmpty: () => Doc.text(`${open}${close}`),
+    onNonEmpty: (nonEmpty) =>
+      Doc.group(
+        Doc.concat(
+          Doc.text(open),
+          Doc.indent(
+            Doc.concat(
+              options.padding,
+              Doc.join(nonEmpty, Doc.concat(Doc.text(","), Doc.line)),
+              options.trailingComma ? Doc.ifBreak(Doc.text(",")) : Doc.empty
+            )
+          ),
+          options.padding,
+          Doc.text(close)
+        ),
+        { shouldBreak: options.shouldBreak }
+      )
+  })
+
 const list = (
   open: string,
   items: ReadonlyArray<Doc.Doc>,
   close: string,
   trailingComma = true,
   shouldBreak = false
-): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
-    ? Doc.group(
-        Doc.concat(
-          Doc.text(open),
-          Doc.indent(
-            Doc.concat(
-              Doc.softline,
-              Doc.join(items, Doc.concat(Doc.text(","), Doc.line)),
-              trailingComma ? Doc.ifBreak(Doc.text(",")) : Doc.empty
-            )
-          ),
-          Doc.softline,
-          Doc.text(close)
-        ),
-        { shouldBreak }
-      )
-    : Doc.text(`${open}${close}`)
+): Doc.Doc => delimited(open, items, close, { trailingComma, shouldBreak, padding: Doc.softline })
 
 const parenthesized = (doc: Doc.Doc): Doc.Doc => Doc.concat(Doc.text("("), doc, Doc.text(")"))
 
@@ -358,14 +369,23 @@ const mappedType = (node: Ast.MappedType): Doc.Doc => {
   ])
 }
 
-const templateLiteralType = (node: Ast.TemplateLiteralType): Doc.Doc =>
+// A template literal or template literal type: text, then each
+// substitution and the text after it.
+const template = <A extends { readonly text: string }>(
+  head: string,
+  spans: ReadonlyArray<A>,
+  substitution: (span: A) => Doc.Doc
+): Doc.Doc =>
   Doc.concat(
-    Doc.text(`\`${Literal.templateText(node.head)}`),
-    ...Arr.map(node.spans, (span) =>
-      Doc.concat(Doc.text("${"), type(span.type), Doc.text(`}${Literal.templateText(span.text)}`))
+    Doc.text(`\`${Literal.templateText(head)}`),
+    ...Arr.map(spans, (span) =>
+      Doc.concat(Doc.text("${"), substitution(span), Doc.text(`}${Literal.templateText(span.text)}`))
     ),
     Doc.text("`")
   )
+
+const templateLiteralType = (node: Ast.TemplateLiteralType): Doc.Doc =>
+  template(node.head, node.spans, (span) => type(span.type))
 
 const importType = (node: Ast.ImportType): Doc.Doc =>
   Doc.concat(
@@ -497,22 +517,7 @@ const arrayElements = (docs: ReadonlyArray<Doc.Doc>, trailingComma: boolean, hol
  * per line when it doesn't fit.
  */
 const braced = (items: ReadonlyArray<Doc.Doc>, trailingComma: boolean): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
-    ? Doc.group(
-        Doc.concat(
-          Doc.text("{"),
-          Doc.indent(
-            Doc.concat(
-              Doc.line,
-              Doc.join(items, Doc.concat(Doc.text(","), Doc.line)),
-              trailingComma ? Doc.ifBreak(Doc.text(",")) : Doc.empty
-            )
-          ),
-          Doc.line,
-          Doc.text("}")
-        )
-      )
-    : Doc.text("{}")
+  delimited("{", items, "}", { trailingComma, shouldBreak: false, padding: Doc.line })
 
 /**
  * Prints a binding: a name, or an object or array destructuring pattern.
@@ -630,6 +635,8 @@ const expressionLevel = (node: Ast.Expression): Precedence.Operator =>
     AwaitExpression: () => unaryLevel,
     AsExpression: () => relationalLevel,
     SatisfiesExpression: () => relationalLevel,
+    JsxElement: () => primaryLevel,
+    JsxFragment: () => primaryLevel,
     BinaryExpression: (binary) => binaryLevels[binary.operator],
     ConditionalExpression: () => conditionalLevel,
     ArrowFunction: () => assignmentLevel,
@@ -676,6 +683,8 @@ const leftmost = (node: Ast.Expression): Ast.Expression =>
       ConditionalExpression: (conditional) => leftmostOf(node, conditional.condition),
       AsExpression: (as) => leftmostOf(node, as.expression),
       SatisfiesExpression: (satisfies) => leftmostOf(node, satisfies.expression),
+      JsxElement: () => node,
+      JsxFragment: () => node,
       StringLiteral: () => node,
       NumericLiteral: () => node,
       BigIntLiteral: () => node,
@@ -750,13 +759,7 @@ const tag = (node: Ast.Expression): Doc.Doc =>
   hasOptionalChain(node) ? parenthesized(expression(node)) : memberObject(node)
 
 const templateLiteral = (node: Ast.TemplateExpression): Doc.Doc =>
-  Doc.concat(
-    Doc.text(`\`${Literal.templateText(node.head)}`),
-    ...Arr.map(node.spans, (span) =>
-      Doc.concat(Doc.text("${"), expression(span.expression), Doc.text(`}${Literal.templateText(span.text)}`))
-    ),
-    Doc.text("`")
-  )
+  template(node.head, node.spans, (span) => expression(span.expression))
 
 const spreadable = (node: Ast.Expression | Ast.SpreadElement): Doc.Doc =>
   P.isTagged(node, "SpreadElement")
@@ -969,7 +972,9 @@ const staysOnArrowLine = (node: Ast.Expression): boolean =>
   P.isTagged(node, "ObjectLiteralExpression") ||
   P.isTagged(node, "ArrayLiteralExpression") ||
   P.isTagged(node, "TemplateExpression") ||
-  P.isTagged(node, "ArrowFunction")
+  P.isTagged(node, "ArrowFunction") ||
+  P.isTagged(node, "JsxElement") ||
+  P.isTagged(node, "JsxFragment")
 
 const arrowBody = (node: Ast.Block | Ast.Expression): Doc.Doc => {
   if (P.isTagged(node, "Block")) {
@@ -1177,8 +1182,181 @@ export const expression = (node: Ast.Expression): Doc.Doc =>
         P.isString(as.type) ? Doc.text(as.type) : type(as.type)
       ),
     SatisfiesExpression: (satisfies) =>
-      Doc.concat(operand(satisfies.expression, relationalLevel, "left"), Doc.text(" satisfies "), type(satisfies.type))
+      Doc.concat(operand(satisfies.expression, relationalLevel, "left"), Doc.text(" satisfies "), type(satisfies.type)),
+    JsxElement: jsx,
+    JsxFragment: jsx
   })
+
+// ---------------------------------------------------------------------------
+// JSX
+// ---------------------------------------------------------------------------
+
+const jsxTagName = (node: Ast.JsxTagName): Doc.Doc =>
+  P.isTagged(node, "JsxIdentifier")
+    ? Doc.text(node.name)
+    : P.isTagged(node, "JsxNamespacedName")
+      ? Doc.text(`${node.namespace}:${node.name}`)
+      : entityName(node)
+
+const jsxAttributeName = (node: Ast.JsxIdentifier | Ast.JsxNamespacedName): Doc.Doc => jsxTagName(node)
+
+// JSX strings have no escapes, only HTML entities, so `&` is written as an
+// entity in case it would start one.
+const jsxString = (node: Literal.StringLiteral): Doc.Doc => {
+  const quote = node.value.includes('"') ? "'" : '"'
+  return Doc.text(`${quote}${node.value.replace(/&/g, "&amp;")}${quote}`)
+}
+
+const jsxBraced = (node: Ast.Expression): Doc.Doc =>
+  Doc.concat(Doc.text("{"), operand(node, assignmentLevel, "right"), Doc.text("}"))
+
+const jsxAttribute = (node: Ast.JsxAttribute | Ast.JsxSpreadAttribute): Doc.Doc =>
+  P.isTagged(node, "JsxSpreadAttribute")
+    ? Doc.concat(Doc.text("{..."), operand(node.expression, assignmentLevel, "right"), Doc.text("}"))
+    : Doc.concat(
+        jsxAttributeName(node.name),
+        node.initializer === undefined
+          ? Doc.empty
+          : Doc.concat(
+              Doc.text("="),
+              P.isTagged(node.initializer, "JsxExpression")
+                ? jsxExpressionChild(node.initializer)
+                : jsxString(node.initializer)
+            )
+      )
+
+const jsxExpressionChild = (node: Ast.JsxExpression): Doc.Doc =>
+  node.expression === undefined ? Doc.text("{}") : jsxBraced(node.expression)
+
+const jsxEntities = HashMap.make(["&", "&amp;"], ["<", "&lt;"], [">", "&gt;"], ["{", "&#123;"], ["}", "&#125;"])
+
+const jsxWord = (text: string): Doc.Doc =>
+  Doc.text(text.replace(/[&<>{}]/g, (char) => Option.getOrElse(HashMap.get(jsxEntities, char), () => char)))
+
+// Text, a JSX expression, or an element or fragment, which sits on its own
+// line once its parent breaks.
+interface JsxContent {
+  readonly kind: "word" | "inline" | "block"
+  readonly doc: Doc.Doc
+}
+
+interface JsxSpace {
+  readonly kind: "space"
+}
+
+type JsxItem = JsxContent | JsxSpace
+
+const space: JsxItem = { kind: "space" }
+const word = (doc: Doc.Doc): JsxItem => ({ kind: "word", doc })
+const inline = (doc: Doc.Doc): JsxItem => ({ kind: "inline", doc })
+const blockItem = (doc: Doc.Doc): JsxItem => ({ kind: "block", doc })
+
+// JSX drops whitespace next to a line break, so only single spaces stay as
+// text (where a break may replace them); other whitespace, as TypeScript
+// counts it, prints as a string expression.
+const jsxWhitespace = /^[\s\u0085\u200B]/u
+
+const jsxTextItems = (text: string): ReadonlyArray<JsxItem> =>
+  Arr.map(text.match(/[\s\u0085\u200B]+|[^\s\u0085\u200B]+/gu) ?? [], (run) =>
+    run === " " ? space : jsxWhitespace.test(run) ? inline(jsxBraced(Literal.string(run))) : word(jsxWord(run))
+  )
+
+const jsxItems = (children: ReadonlyArray<Ast.JsxChild>): ReadonlyArray<JsxItem> =>
+  Arr.flatMap(children, (child): ReadonlyArray<JsxItem> =>
+    Match.valueTags(child, {
+      JsxText: (text) => jsxTextItems(text.text),
+      JsxExpression: (inner) => [inline(jsxExpressionChild(inner))],
+      JsxElement: (element) => [blockItem(jsxElement(element))],
+      JsxFragment: (fragment) => [blockItem(jsxFragment(fragment))]
+    })
+  )
+
+// A space that survives a line break: `{" "}` before it, a plain space when
+// the line doesn't break.
+const jsxSpace = Doc.ifBreak(Doc.concat(Doc.text('{" "}'), Doc.softline), Doc.text(" "))
+
+const jsxSeparator = (previous: JsxContent, next: JsxContent, spaced: boolean): Doc.Doc => {
+  if (previous.kind === "block" || next.kind === "block") {
+    return spaced ? jsxSpace : Doc.softline
+  }
+  if (previous.kind === "word" && next.kind === "word") {
+    return spaced ? Doc.group(Doc.line) : Doc.empty
+  }
+  return Doc.group(spaced ? jsxSpace : Doc.softline)
+}
+
+const isSpace = (item: JsxItem): boolean => item.kind === "space"
+
+// Text flows to fill each line; elements take a line each once the parent
+// breaks, and spaces at the edges are kept with `{" "}`.
+const jsxChildren = (items: ReadonlyArray<JsxItem>): Doc.Doc => {
+  const edge = Doc.ifBreak(Doc.text('{" "}'), Doc.text(" "))
+  const leading = Option.exists(Arr.head(items), isSpace)
+  const trailing = Option.exists(Arr.last(items), isSpace)
+  const parts = Arr.reduce(
+    items,
+    { docs: Arr.empty<Doc.Doc>(), previous: Option.none<JsxContent>(), spaced: false },
+    (state, item) =>
+      item.kind === "space"
+        ? { ...state, spaced: true }
+        : {
+            docs: [
+              ...state.docs,
+              Option.match(state.previous, {
+                onNone: () => item.doc,
+                onSome: (previous) => Doc.concat(jsxSeparator(previous, item, state.spaced), item.doc)
+              })
+            ],
+            previous: Option.some(item),
+            spaced: false
+          }
+  )
+  return Doc.concat(
+    leading ? edge : Doc.empty,
+    ...parts.docs,
+    trailing && Option.isSome(parts.previous) ? edge : Doc.empty
+  )
+}
+
+// Like Prettier, an element breaks when it holds another element or more
+// than one expression.
+const jsxBody = (open: Doc.Doc, children: ReadonlyArray<Ast.JsxChild>, close: Doc.Doc): Doc.Doc => {
+  const items = jsxItems(children)
+  const shouldBreak =
+    Arr.some(items, (item) => item.kind === "block") ||
+    Arr.filter(children, (child) => P.isTagged(child, "JsxExpression")).length > 1
+  return Doc.group(Doc.concat(open, Doc.indent(Doc.concat(Doc.softline, jsxChildren(items))), Doc.softline, close), {
+    shouldBreak
+  })
+}
+
+const jsxElement = (node: Ast.JsxElement): Doc.Doc => {
+  const name = Doc.concat(jsxTagName(node.tagName), typeArguments(node.typeArguments))
+  const attributes = Arr.map(node.attributes, jsxAttribute)
+  const hasAttributes = Arr.isReadonlyArrayNonEmpty(attributes)
+  const attributeLines = Doc.indent(Doc.concat(...Arr.map(attributes, (attribute) => Doc.concat(Doc.line, attribute))))
+  if (Arr.isReadonlyArrayEmpty(node.children)) {
+    return Doc.group(Doc.concat(Doc.text("<"), name, attributeLines, Doc.line, Doc.text("/>")))
+  }
+  const open = Doc.group(
+    Doc.concat(Doc.text("<"), name, attributeLines, hasAttributes ? Doc.softline : Doc.empty, Doc.text(">"))
+  )
+  return jsxBody(open, node.children, Doc.concat(Doc.text("</"), jsxTagName(node.tagName), Doc.text(">")))
+}
+
+const jsxFragment = (node: Ast.JsxFragment): Doc.Doc =>
+  Arr.isReadonlyArrayEmpty(node.children) ? Doc.text("<></>") : jsxBody(Doc.text("<>"), node.children, Doc.text("</>"))
+
+// JSX that spans several lines goes in parentheses, Prettier style.
+const jsx = (node: Ast.JsxElement | Ast.JsxFragment): Doc.Doc =>
+  Doc.group(
+    Doc.concat(
+      Doc.ifBreak(Doc.text("(")),
+      Doc.indent(Doc.concat(Doc.softline, P.isTagged(node, "JsxElement") ? jsxElement(node) : jsxFragment(node))),
+      Doc.softline,
+      Doc.ifBreak(Doc.text(")"))
+    )
+  )
 
 // ---------------------------------------------------------------------------
 // Statements

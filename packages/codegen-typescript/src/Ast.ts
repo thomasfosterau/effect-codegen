@@ -1496,6 +1496,196 @@ export class SatisfiesExpression extends Schema.TaggedClass<
   type
 }) {}
 
+// ---------------------------------------------------------------------------
+// JSX
+// ---------------------------------------------------------------------------
+
+/**
+ * A JSX name: an identifier that may also hold `-`, as in `data-id` or
+ * `my-element`. Reserved words are fine.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export const JsxName = Schema.String.check(
+  Schema.makeFilter((name) => /^[\p{ID_Start}$_][\p{ID_Continue}$\-‌‍]*$/u.test(name) || "not a JSX name", {
+    identifier: "TypeScriptJsxName",
+    title: "TypeScript JSX name",
+    description: "an identifier that may contain hyphens"
+  })
+)
+
+/**
+ * @since 0.0.0
+ * @category jsx
+ */
+export type JsxName = typeof JsxName.Type
+
+/**
+ * A plain tag or attribute name, `div`, `my-element` or `aria-label`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxIdentifier extends Schema.TaggedClass<JsxIdentifier, { readonly JsxIdentifier: unique symbol }>()(
+  "JsxIdentifier",
+  {
+    name: JsxName
+  }
+) {}
+
+/**
+ * A namespaced tag or attribute name, `svg:rect` or `xlink:href`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxNamespacedName extends Schema.TaggedClass<
+  JsxNamespacedName,
+  { readonly JsxNamespacedName: unique symbol }
+>()("JsxNamespacedName", {
+  namespace: JsxName,
+  name: JsxName
+}) {}
+
+/**
+ * A tag name: an intrinsic element (`div`), a namespaced one, or a
+ * component, `Button` or `Menu.Item`, named by a binding and its members.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export const JsxTagName = Schema.Union([JsxIdentifier, JsxNamespacedName, EntityName])
+
+/**
+ * @since 0.0.0
+ * @category jsx
+ */
+export type JsxTagName = typeof JsxTagName.Type
+
+/**
+ * An expression in braces, `{value}` as an attribute value or child, or an
+ * empty `{}` as a child.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxExpression extends Schema.TaggedClass<JsxExpression, { readonly JsxExpression: unique symbol }>()(
+  "JsxExpression",
+  {
+    expression: Schema.optionalKey(expression)
+  }
+) {}
+
+/**
+ * Text between tags. `text` is the string the element receives: the printer
+ * escapes `{`, `}`, `<`, `>` and `&`, and writes whitespace so the JSX
+ * whitespace rules keep it.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxText extends Schema.TaggedClass<JsxText, { readonly JsxText: unique symbol }>()("JsxText", {
+  text: Schema.String
+}) {}
+
+const jsxChild = Schema.suspend((): Schema.Schema<JsxChild> => JsxChild)
+
+/**
+ * An attribute, `name="text"`, `name={value}`, or `name` alone for `true`.
+ * A string value is written in double quotes unless it holds one, and can't
+ * hold both kinds of quote; its `&` is written as `&amp;`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxAttribute extends Schema.TaggedClass<JsxAttribute, { readonly JsxAttribute: unique symbol }>()(
+  "JsxAttribute",
+  {
+    name: Schema.Union([JsxIdentifier, JsxNamespacedName]),
+    initializer: Schema.optionalKey(
+      Schema.Union([
+        Literal.StringLiteral.check(
+          Schema.makeFilter(
+            (literal) =>
+              !(literal.value.includes('"') && literal.value.includes("'")) ||
+              "a JSX attribute string can't hold both quotes",
+            {
+              identifier: "TypeScriptJsxAttributeString",
+              title: "TypeScript JSX attribute string",
+              description: "a string without both kinds of quote"
+            }
+          )
+        ),
+        JsxExpression.check(
+          Schema.makeFilter(
+            (value) => value.expression !== undefined || "a JSX attribute can't be an empty expression",
+            {
+              identifier: "TypeScriptJsxAttributeExpression",
+              title: "TypeScript JSX attribute expression",
+              description: "a non-empty JSX expression"
+            }
+          )
+        )
+      ])
+    )
+  }
+) {}
+
+/**
+ * A spread attribute, `{...props}`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxSpreadAttribute extends Schema.TaggedClass<
+  JsxSpreadAttribute,
+  { readonly JsxSpreadAttribute: unique symbol }
+>()("JsxSpreadAttribute", {
+  expression
+}) {}
+
+/**
+ * An element, `<Tag<T> a="1" {...rest}>children</Tag>`. Without children it
+ * prints self-closing, `<Tag />`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxElement extends Schema.TaggedClass<JsxElement, { readonly JsxElement: unique symbol }>()("JsxElement", {
+  tagName: JsxTagName,
+  typeArguments: list(type),
+  attributes: list(Schema.Union([JsxAttribute, JsxSpreadAttribute])),
+  children: Schema.Array(jsxChild)
+}) {}
+
+/**
+ * A fragment, `<>children</>`.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export class JsxFragment extends Schema.TaggedClass<JsxFragment, { readonly JsxFragment: unique symbol }>()(
+  "JsxFragment",
+  {
+    children: Schema.Array(jsxChild)
+  }
+) {}
+
+/**
+ * A child of an element or fragment.
+ *
+ * @since 0.0.0
+ * @category jsx
+ */
+export type JsxChild = JsxText | JsxExpression | JsxElement | JsxFragment
+
+/**
+ * @since 0.0.0
+ * @category jsx
+ */
+export const JsxChild: Schema.Schema<JsxChild> = Schema.Union([JsxText, JsxExpression, JsxElement, JsxFragment])
+
 /**
  * Any expression.
  *
@@ -1533,6 +1723,8 @@ export type Expression =
   | ConditionalExpression
   | AsExpression
   | SatisfiesExpression
+  | JsxElement
+  | JsxFragment
 
 /**
  * @since 0.0.0
@@ -1573,7 +1765,9 @@ export const Expression: Schema.Schema<Expression> = Schema.Union([
   BinaryExpression,
   ConditionalExpression,
   AsExpression,
-  SatisfiesExpression
+  SatisfiesExpression,
+  JsxElement,
+  JsxFragment
 ])
 
 // ---------------------------------------------------------------------------
