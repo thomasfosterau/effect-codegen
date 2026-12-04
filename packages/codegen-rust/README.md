@@ -7,11 +7,12 @@ Rust syntax trees and printers for [effect-codegen](../codegen), modelled on the
 
 ## Modules
 
-| Module    | What it gives                                                                                   |
-| --------- | ----------------------------------------------------------------------------------------------- |
-| `Ident`   | Rust's identifier rules: keywords, and raw identifiers (`r#type`) for the ones that can be raw  |
-| `Ast`     | The syntax tree, from literals to whole files: one node per `syn` type, named as `syn` names it |
-| `Printer` | Prints nodes to a `Doc` from the core package, adding the parentheses Rust's grammar needs      |
+| Module     | What it gives                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------- |
+| `Ident`    | Rust's identifier rules: keywords, and raw identifiers (`r#type`) for the ones that can be raw  |
+| `Ast`      | The syntax tree, from literals to whole files: one node per `syn` type, named as `syn` names it |
+| `Printer`  | Prints nodes to a `Doc` from the core package, adding the parentheses Rust's grammar needs      |
+| `Lowering` | The Rust `Lowerer` for abstract operations, and Rust's capabilities                             |
 
 The tree follows the core package's [node convention](../codegen/README.md#defining-nodes). It models Rust 2024's syntax: printed source parses, but types, lifetimes and name resolution are the compiler's to check. Lifetimes are syntax only.
 

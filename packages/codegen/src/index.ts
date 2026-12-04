@@ -74,3 +74,10 @@ export * as Precedence from "./Precedence.ts"
  * @since 0.0.0
  */
 export * as Trivia from "./Trivia.ts"
+
+/**
+ * What a target can express, and the error lowering reports when it can't.
+ *
+ * @since 0.0.0
+ */
+export * as Capability from "./Capability.ts"

@@ -15,6 +15,7 @@ Language-agnostic code generation primitives for Effect: documents, pretty-print
 | `Literal`    | String, character, integer, float and boolean values, and an `Escaper` to quote them        |
 | `Trivia`     | Line, block and doc comments, and a `trivia` field any node can carry                       |
 | `Precedence` | `needsParens`: whether a child expression needs parentheses under its parent operator       |
+| `Capability` | The capability vocabulary, the `Capabilities` service and the `Unsupported` error           |
 
 ## Defining nodes
 

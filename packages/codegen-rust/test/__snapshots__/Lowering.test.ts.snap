@@ -1,0 +1,102 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers idiomatically 1`] = `"xs.map(|x| x * x).iter().copied().fold(0.0f32, |acc, x1| acc + x1)"`;
+
+exports[`Lowering > a fold of a map, which hoists the map's… > lowers through the loop fallback 1`] = `
+"{
+    let mut mapped: [f32; 4] = [0.0f32; 4];
+    for i in 0..4u32 {
+        let x: f32 = xs[i as usize];
+        mapped[i as usize] = x * x;
+    }
+    let source: [f32; 4] = mapped;
+    let mut acc: f32 = 0.0f32;
+    for x1 in source.iter().copied() {
+        acc = acc + x1;
+    }
+    acc
+}"
+`;
+
+exports[`Lowering > filter of cloned elements, which falls … > lowers idiomatically 1`] = `
+"{
+    let mut filtered: Vec<String> = Vec::new();
+    for word in words.iter().cloned() {
+        if word != String::from("a") {
+            filtered.push(word);
+        }
+    }
+    filtered
+}"
+`;
+
+exports[`Lowering > filter of cloned elements, which falls … > lowers through the loop fallback 1`] = `
+"{
+    let mut filtered: Vec<String> = Vec::new();
+    for word in words.iter().cloned() {
+        if word != String::from("a") {
+            filtered.push(word);
+        }
+    }
+    filtered
+}"
+`;
+
+exports[`Lowering > filter of copied elements > lowers idiomatically 1`] = `"ns.iter().copied().filter(|&n| n > 1).collect::<Vec<i32>>()"`;
+
+exports[`Lowering > filter of copied elements > lowers through the loop fallback 1`] = `
+"{
+    let mut filtered: Vec<i32> = Vec::new();
+    for n in ns.iter().copied() {
+        if n > 1 {
+            filtered.push(n);
+        }
+    }
+    filtered
+}"
+`;
+
+exports[`Lowering > fold > lowers idiomatically 1`] = `"xs.iter().copied().fold(0.0f32, |acc, x| acc + x)"`;
+
+exports[`Lowering > fold > lowers through the loop fallback 1`] = `
+"{
+    let mut acc: f32 = 0.0f32;
+    for x in xs.iter().copied() {
+        acc = acc + x;
+    }
+    acc
+}"
+`;
+
+exports[`Lowering > lowers iterate to a for loop 1`] = `
+"{
+  for n in ns.iter().copied() {
+    log(n);
+  }
+}"
+`;
+
+exports[`Lowering > map over a list > lowers idiomatically 1`] = `"ns.iter().copied().map(|n| n + 1).collect::<Vec<i32>>()"`;
+
+exports[`Lowering > map over a list > lowers through the loop fallback 1`] = `
+"{
+    let mut mapped: Vec<i32> = Vec::new();
+    for n in ns.iter().copied() {
+        mapped.push(n + 1);
+    }
+    mapped
+}"
+`;
+
+exports[`Lowering > map over an array > lowers idiomatically 1`] = `"xs.map(|x| x * 2.0f32)"`;
+
+exports[`Lowering > map over an array > lowers through the loop fallback 1`] = `
+"{
+    let mut mapped: [f32; 4] = [0.0f32; 4];
+    for i in 0..4u32 {
+        let x: f32 = xs[i as usize];
+        mapped[i as usize] = x * 2.0f32;
+    }
+    mapped
+}"
+`;
