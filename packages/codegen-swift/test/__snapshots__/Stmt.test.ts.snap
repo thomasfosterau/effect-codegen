@@ -1,0 +1,62 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Swift statements > breaks long conditions one per line 1`] = `
+"func check() throws {
+  guard let configuration = loadedConfiguration,
+        var session = currentSession,
+        session.isValid else {
+    return
+  }
+}"
+`;
+
+exports[`Swift statements > prints every statement, with conditions holding closures in parentheses 1`] = `
+"func example() throws {
+  guard let first = items.first, first > 0 else {
+    return
+  }
+  if let name {
+    print(name)
+  } else if (items.contains { $0 > 10 }) {
+    print("big")
+  } else {
+    print("small")
+  }
+  if case let .some(x) = maybe {
+    print(x)
+  }
+  switch result {
+  case .success(let value):
+    print(value)
+  case .failure(let error as URLError) where error.isRetryable,
+       1 ... 5:
+    fallthrough
+  default:
+    break
+  }
+  outer: for (i, _) in items.enumerated() where i > 0 {
+    while true {
+      continue outer
+    }
+    break outer
+  }
+  for x in (items.filter { true }) {}
+  repeat {
+    n -= 1
+  } while n > 0
+  defer {
+    print("done")
+  }
+  do {
+    try run()
+  } catch is CancellationError {} catch {
+    throw error
+  }
+  label = if flag {
+    "on"
+  } else {
+    "off"
+  }
+  return 0
+}"
+`;
