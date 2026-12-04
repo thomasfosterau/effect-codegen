@@ -42,7 +42,8 @@ export const PathKeyword = Schema.Literals(["self", "Self", "super", "crate"])
 export type PathKeyword = typeof PathKeyword.Type
 
 /**
- * One `::`-separated segment of a {@link Path}.
+ * One `::`-separated segment of a {@link Path}, with its generic arguments:
+ * `Vec<T>` (written `Vec::<T>` in expressions) or `Fn(A) -> B`.
  *
  * @since 0.0.0
  * @category paths
@@ -50,7 +51,8 @@ export type PathKeyword = typeof PathKeyword.Type
 export class PathSegment extends Schema.TaggedClass<PathSegment, { readonly PathSegment: unique symbol }>()(
   "PathSegment",
   {
-    ident: Schema.Union([Ident, PathKeyword])
+    ident: Schema.Union([Ident, PathKeyword]),
+    arguments: Schema.optionalKey(Schema.suspend((): Schema.Schema<PathArguments> => PathArguments))
   }
 ) {}
 
@@ -241,3 +243,533 @@ export const Lit = Schema.Union([LitStr, LitByteStr, LitCStr, LitByte, LitChar, 
  * @category literals
  */
 export type Lit = typeof Lit.Type
+
+// ---------------------------------------------------------------------------
+// Expressions
+// ---------------------------------------------------------------------------
+
+/**
+ * A literal expression: `1`, `"text"`, `true`.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprLit extends Schema.TaggedClass<ExprLit, { readonly ExprLit: unique symbol }>()("ExprLit", {
+  lit: Lit
+}) {}
+
+/**
+ * A path expression: a variable, constant or function such as `x`,
+ * `std::f64::consts::PI` or `Vec::<u8>::new`, optionally through a
+ * qualified self type (`<T as Default>::default`).
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export class ExprPath extends Schema.TaggedClass<ExprPath, { readonly ExprPath: unique symbol }>()("ExprPath", {
+  qself: Schema.optionalKey(Schema.suspend((): Schema.Schema<QSelf> => QSelf)),
+  path: Path
+}) {}
+
+/**
+ * Any expression.
+ *
+ * @since 0.0.0
+ * @category expressions
+ */
+export type Expr = ExprLit | ExprPath
+
+/**
+ * @since 0.0.0
+ * @category expressions
+ */
+export const Expr: Schema.Schema<Expr> = Schema.Union([ExprLit, ExprPath])
+
+// ---------------------------------------------------------------------------
+// Generic arguments
+// ---------------------------------------------------------------------------
+
+const suspendType = Schema.suspend((): Schema.Schema<Type> => Type)
+const suspendBound = Schema.suspend((): Schema.Schema<TypeParamBound> => TypeParamBound)
+
+/**
+ * An associated type binding in generic arguments: `Item = u8` in
+ * `Iterator<Item = u8>`, or `Item<'a> = &'a u8` with its own arguments.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class AssocType extends Schema.TaggedClass<AssocType, { readonly AssocType: unique symbol }>()("AssocType", {
+  ident: Ident,
+  generics: Schema.optionalKey(
+    Schema.suspend((): Schema.Schema<AngleBracketedGenericArguments> => AngleBracketedGenericArguments)
+  ),
+  ty: suspendType
+}) {}
+
+/**
+ * An associated constant binding: `N = 3` in `Trait<N = 3>`.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class AssocConst extends Schema.TaggedClass<AssocConst, { readonly AssocConst: unique symbol }>()("AssocConst", {
+  ident: Ident,
+  value: Expr
+}) {}
+
+/**
+ * Bounds on an associated type: `Item: Display` in `Iterator<Item: Display>`.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class Constraint extends Schema.TaggedClass<Constraint, { readonly Constraint: unique symbol }>()("Constraint", {
+  ident: Ident,
+  bounds: Schema.NonEmptyArray(suspendBound)
+}) {}
+
+/**
+ * A const generic argument: `3` or `N` in `[T; N]`-style generics. Anything
+ * other than a literal or a single-segment path is braced (`{ N + 1 }`).
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class GenericConst extends Schema.TaggedClass<GenericConst, { readonly GenericConst: unique symbol }>()(
+  "GenericConst",
+  {
+    expr: Expr
+  }
+) {}
+
+/**
+ * One argument between `<` and `>`: a lifetime, a type, a const, or a
+ * binding or constraint on an associated item. `syn` keeps lifetimes and
+ * types as bare variants; here they are the `Lifetime` and type nodes
+ * themselves.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export type GenericArgument = Lifetime | Type | GenericConst | AssocType | AssocConst | Constraint
+
+/**
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export const GenericArgument: Schema.Schema<GenericArgument> = Schema.Union([
+  Lifetime,
+  suspendType,
+  GenericConst,
+  AssocType,
+  AssocConst,
+  Constraint
+])
+
+/**
+ * `<'a, T, Item = u8>`. A path written with these in an expression gets a
+ * turbofish (`::<`).
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class AngleBracketedGenericArguments extends Schema.TaggedClass<
+  AngleBracketedGenericArguments,
+  { readonly AngleBracketedGenericArguments: unique symbol }
+>()("AngleBracketedGenericArguments", {
+  args: Schema.NonEmptyArray(GenericArgument)
+}) {}
+
+/**
+ * `(A, B) -> C`, the arguments of the `Fn` traits.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export class ParenthesizedGenericArguments extends Schema.TaggedClass<
+  ParenthesizedGenericArguments,
+  { readonly ParenthesizedGenericArguments: unique symbol }
+>()("ParenthesizedGenericArguments", {
+  inputs: Schema.Array(suspendType),
+  output: Schema.optionalKey(suspendType)
+}) {}
+
+/**
+ * A path segment's arguments.
+ *
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export type PathArguments = AngleBracketedGenericArguments | ParenthesizedGenericArguments
+
+/**
+ * @since 0.0.0
+ * @category generic arguments
+ */
+export const PathArguments: Schema.Schema<PathArguments> = Schema.Union([
+  AngleBracketedGenericArguments,
+  ParenthesizedGenericArguments
+])
+
+/**
+ * The qualified self type of a path: `<T as Trait>` in
+ * `<T as Trait>::Output`, or `<T>` alone in `<[u8]>::len`.
+ *
+ * @since 0.0.0
+ * @category paths
+ */
+export class QSelf extends Schema.TaggedClass<QSelf, { readonly QSelf: unique symbol }>()("QSelf", {
+  ty: suspendType,
+  trait: Schema.optionalKey(Path)
+}) {}
+
+// ---------------------------------------------------------------------------
+// Bounds and generics
+// ---------------------------------------------------------------------------
+
+/**
+ * `for<'a, 'b>`, the higher-ranked lifetimes of a bound or function pointer.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class BoundLifetimes extends Schema.TaggedClass<BoundLifetimes, { readonly BoundLifetimes: unique symbol }>()(
+  "BoundLifetimes",
+  {
+    lifetimes: Schema.Array(Schema.suspend((): Schema.Schema<LifetimeParam> => LifetimeParam))
+  }
+) {}
+
+/**
+ * A trait bound: `Clone`, `?Sized`, `for<'a> Fn(&'a T)`, or `const Trait`
+ * style modifiers left out as they are unstable.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class TraitBound extends Schema.TaggedClass<TraitBound, { readonly TraitBound: unique symbol }>()("TraitBound", {
+  maybe: Schema.optionalKey(Schema.Boolean),
+  lifetimes: Schema.optionalKey(BoundLifetimes),
+  path: Path
+}) {}
+
+/**
+ * `use<'a, T>`, the precise capturing bound of an `impl Trait` (Rust 2024).
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class PreciseCapture extends Schema.TaggedClass<PreciseCapture, { readonly PreciseCapture: unique symbol }>()(
+  "PreciseCapture",
+  {
+    params: Schema.Array(Schema.Union([Lifetime, Ident]))
+  }
+) {}
+
+/**
+ * A bound on a type parameter or in `impl`/`dyn`: a trait, a lifetime
+ * (`'a`), or a precise capture.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export type TypeParamBound = TraitBound | Lifetime | PreciseCapture
+
+/**
+ * @since 0.0.0
+ * @category generics
+ */
+export const TypeParamBound: Schema.Schema<TypeParamBound> = Schema.Union([TraitBound, Lifetime, PreciseCapture])
+
+/**
+ * A lifetime parameter: `'a` or `'a: 'b + 'c`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class LifetimeParam extends Schema.TaggedClass<LifetimeParam, { readonly LifetimeParam: unique symbol }>()(
+  "LifetimeParam",
+  {
+    lifetime: Lifetime,
+    bounds: Schema.Array(Lifetime)
+  }
+) {}
+
+/**
+ * A type parameter: `T`, `T: Clone + 'a` or `T = String`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class TypeParam extends Schema.TaggedClass<TypeParam, { readonly TypeParam: unique symbol }>()("TypeParam", {
+  ident: Ident,
+  bounds: Schema.Array(suspendBound),
+  default: Schema.optionalKey(suspendType)
+}) {}
+
+/**
+ * A const parameter: `const N: usize` or `const N: usize = 3`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class ConstParam extends Schema.TaggedClass<ConstParam, { readonly ConstParam: unique symbol }>()("ConstParam", {
+  ident: Ident,
+  ty: suspendType,
+  default: Schema.optionalKey(Expr)
+}) {}
+
+/**
+ * Any generic parameter.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export const GenericParam = Schema.Union([LifetimeParam, TypeParam, ConstParam])
+
+/**
+ * @since 0.0.0
+ * @category generics
+ */
+export type GenericParam = typeof GenericParam.Type
+
+/**
+ * A `where` predicate on a lifetime: `'a: 'b`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class PredicateLifetime extends Schema.TaggedClass<
+  PredicateLifetime,
+  { readonly PredicateLifetime: unique symbol }
+>()("PredicateLifetime", {
+  lifetime: Lifetime,
+  bounds: Schema.NonEmptyArray(Lifetime)
+}) {}
+
+/**
+ * A `where` predicate on a type: `T: Clone`, `for<'a> &'a T: IntoIterator`.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class PredicateType extends Schema.TaggedClass<PredicateType, { readonly PredicateType: unique symbol }>()(
+  "PredicateType",
+  {
+    lifetimes: Schema.optionalKey(BoundLifetimes),
+    boundedTy: suspendType,
+    bounds: Schema.NonEmptyArray(suspendBound)
+  }
+) {}
+
+/**
+ * Any `where` predicate.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export const WherePredicate = Schema.Union([PredicateLifetime, PredicateType])
+
+/**
+ * @since 0.0.0
+ * @category generics
+ */
+export type WherePredicate = typeof WherePredicate.Type
+
+/**
+ * A declaration's generics: the parameters between `<` and `>`, and the
+ * predicates of its `where` clause.
+ *
+ * @since 0.0.0
+ * @category generics
+ */
+export class Generics extends Schema.TaggedClass<Generics, { readonly Generics: unique symbol }>()("Generics", {
+  params: Schema.Array(GenericParam),
+  whereClause: Schema.Array(WherePredicate)
+}) {}
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+/**
+ * `[T; N]`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeArray extends Schema.TaggedClass<TypeArray, { readonly TypeArray: unique symbol }>()("TypeArray", {
+  elem: suspendType,
+  len: Expr
+}) {}
+
+/**
+ * A function pointer argument: a type, optionally named (`x: u8`, `_: u8`).
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class BareFnArg extends Schema.TaggedClass<BareFnArg, { readonly BareFnArg: unique symbol }>()("BareFnArg", {
+  name: Schema.optionalKey(Schema.Union([Ident, Schema.Literal("_")])),
+  ty: suspendType
+}) {}
+
+/**
+ * A function pointer: `fn(u8) -> bool`, `unsafe extern "C" fn()`,
+ * `for<'a> fn(&'a str)`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeBareFn extends Schema.TaggedClass<TypeBareFn, { readonly TypeBareFn: unique symbol }>()("TypeBareFn", {
+  lifetimes: Schema.optionalKey(BoundLifetimes),
+  unsafety: Schema.optionalKey(Schema.Boolean),
+  abi: Schema.optionalKey(LitStr),
+  inputs: Schema.Array(BareFnArg),
+  variadic: Schema.optionalKey(Schema.Boolean),
+  output: Schema.optionalKey(suspendType)
+}) {}
+
+/**
+ * `impl Trait + 'a`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeImplTrait extends Schema.TaggedClass<TypeImplTrait, { readonly TypeImplTrait: unique symbol }>()(
+  "TypeImplTrait",
+  {
+    bounds: Schema.NonEmptyArray(suspendBound)
+  }
+) {}
+
+/**
+ * `_`, a type the compiler infers.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeInfer extends Schema.TaggedClass<TypeInfer, { readonly TypeInfer: unique symbol }>()(
+  "TypeInfer",
+  {}
+) {}
+
+/**
+ * `!`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeNever extends Schema.TaggedClass<TypeNever, { readonly TypeNever: unique symbol }>()(
+  "TypeNever",
+  {}
+) {}
+
+/**
+ * A path type: `u8`, `Vec<T>`, `<T as Iterator>::Item`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypePath extends Schema.TaggedClass<TypePath, { readonly TypePath: unique symbol }>()("TypePath", {
+  qself: Schema.optionalKey(QSelf),
+  path: Path
+}) {}
+
+/**
+ * A raw pointer: `*const T` or `*mut T`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypePtr extends Schema.TaggedClass<TypePtr, { readonly TypePtr: unique symbol }>()("TypePtr", {
+  mutable: Schema.Boolean,
+  elem: suspendType
+}) {}
+
+/**
+ * A reference: `&T`, `&'a mut T`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeReference extends Schema.TaggedClass<TypeReference, { readonly TypeReference: unique symbol }>()(
+  "TypeReference",
+  {
+    lifetime: Schema.optionalKey(Lifetime),
+    mutable: Schema.Boolean,
+    elem: suspendType
+  }
+) {}
+
+/**
+ * `[T]`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeSlice extends Schema.TaggedClass<TypeSlice, { readonly TypeSlice: unique symbol }>()("TypeSlice", {
+  elem: suspendType
+}) {}
+
+/**
+ * `dyn Trait + Send + 'a`. Rust 2021 and later require the `dyn`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeTraitObject extends Schema.TaggedClass<TypeTraitObject, { readonly TypeTraitObject: unique symbol }>()(
+  "TypeTraitObject",
+  {
+    bounds: Schema.NonEmptyArray(suspendBound)
+  }
+) {}
+
+/**
+ * A tuple: `()`, `(T,)`, `(A, B)`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export class TypeTuple extends Schema.TaggedClass<TypeTuple, { readonly TypeTuple: unique symbol }>()("TypeTuple", {
+  elems: Schema.Array(suspendType)
+}) {}
+
+/**
+ * Any type. There is no parenthesised-type node: the printer adds the
+ * parentheses the grammar needs, such as `&(dyn A + B)`.
+ *
+ * @since 0.0.0
+ * @category types
+ */
+export type Type =
+  | TypeArray
+  | TypeBareFn
+  | TypeImplTrait
+  | TypeInfer
+  | TypeNever
+  | TypePath
+  | TypePtr
+  | TypeReference
+  | TypeSlice
+  | TypeTraitObject
+  | TypeTuple
+
+/**
+ * @since 0.0.0
+ * @category types
+ */
+export const Type: Schema.Schema<Type> = Schema.Union([
+  TypeArray,
+  TypeBareFn,
+  TypeImplTrait,
+  TypeInfer,
+  TypeNever,
+  TypePath,
+  TypePtr,
+  TypeReference,
+  TypeSlice,
+  TypeTraitObject,
+  TypeTuple
+])
