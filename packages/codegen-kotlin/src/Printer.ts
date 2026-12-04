@@ -13,7 +13,8 @@ import * as Arr from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as P from "effect/Predicate"
-import type * as Ast from "./Ast.ts"
+import * as Result from "effect/Result"
+import * as Ast from "./Ast.ts"
 import * as Comment from "./Comment.ts"
 import * as Identifier from "./Identifier.ts"
 import * as Literal from "./Literal.ts"
@@ -48,7 +49,14 @@ const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string): Doc.D
  * @since 0.0.0
  * @category annotations
  */
-export const annotation = (node: Ast.Annotation): Doc.Doc => Doc.concat(Doc.text("@"), userType(node.type))
+export const annotation = (node: Ast.Annotation): Doc.Doc => annotationFor(Option.fromUndefinedOr(node.target), node)
+
+const annotationFor = (target: Option.Option<Ast.AnnotationTarget>, node: Ast.Annotation): Doc.Doc =>
+  Doc.concat(
+    Doc.text(Option.match(target, { onNone: () => "@", onSome: (name) => `@${name}:` })),
+    userType(node.type),
+    Arr.isReadonlyArrayNonEmpty(node.arguments) ? list("(", Arr.map(node.arguments, valueArgument), ")") : Doc.empty
+  )
 
 const annotations = (nodes: ReadonlyArray<Ast.Annotation>): Doc.Doc =>
   Doc.concat(...Arr.map(nodes, (node) => Doc.concat(annotation(node), Doc.text(" "))))
@@ -642,18 +650,10 @@ const loopVariables = (node: Ast.ForStatement): Doc.Doc => {
 const statementIn = (node: Ast.Statement, tail: Tail): Doc.Doc =>
   Match.value(node).pipe(
     Match.tags({
-      Property: (property) =>
-        Comment.withTrivia(
-          Doc.concat(
-            Doc.text(property.isVar ? "var " : "val "),
-            Identifier.print(property.name),
-            property.type === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(property.type)),
-            property.initializer === undefined
-              ? Doc.empty
-              : Doc.concat(Doc.text(" = "), expressionIn(property.initializer, tail))
-          ),
-          property
-        ),
+      Property: (local) => property(local, tail),
+      FunctionDeclaration: functionDeclaration,
+      ClassDeclaration: classDeclaration,
+      ObjectDeclaration: objectDeclaration,
       Assignment: (assignment) =>
         Comment.withTrivia(
           Doc.concat(
@@ -719,3 +719,339 @@ const statementIn = (node: Ast.Statement, tail: Tail): Doc.Doc =>
  * @category statements
  */
 export const statement = (node: Ast.Statement): Doc.Doc => statementIn(node, "end")
+
+// ---------------------------------------------------------------------------
+// Declarations
+// ---------------------------------------------------------------------------
+
+// Kotlin's coding conventions order modifiers this way.
+const modifierOrder: ReadonlyArray<Ast.Modifier> = Ast.Modifier.literals
+
+const modifiers = (values: ReadonlyArray<Ast.Modifier>): Doc.Doc =>
+  Doc.concat(
+    ...Arr.filterMap(modifierOrder, (modifier) =>
+      Arr.contains(values, modifier) ? Result.succeed(Doc.text(`${modifier} `)) : Result.failVoid
+    )
+  )
+
+// A declaration's annotations go on their own lines, before its modifiers.
+const declarationHead = (node: {
+  readonly annotations: ReadonlyArray<Ast.Annotation>
+  readonly modifiers: ReadonlyArray<Ast.Modifier>
+}): Doc.Doc =>
+  Doc.concat(
+    ...Arr.map(node.annotations, (item) => Doc.concat(annotation(item), Doc.hardline)),
+    modifiers(node.modifiers)
+  )
+
+// What follows a name or parameter list when present: `: Type`, a body, …
+const suffix =
+  <A>(print: (value: A) => Doc.Doc) =>
+  (value: Option.Option<A>): Doc.Doc =>
+    Option.match(value, { onNone: () => Doc.empty, onSome: print })
+
+const optionalType = suffix((node: Ast.Type) => Doc.concat(Doc.text(": "), type(node)))
+
+const receiverType = (node: { readonly receiver?: Ast.Type }): Doc.Doc =>
+  node.receiver === undefined ? Doc.empty : Doc.concat(operand(node.receiver), Doc.text("."))
+
+// `<T> ` before a function or property name.
+const leadingTypeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(nodes) ? Doc.concat(typeParameters(nodes), Doc.text(" ")) : Doc.empty
+
+const parameter = (node: Ast.Parameter): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      annotations(node.annotations),
+      modifiers(node.modifiers),
+      node.binding === undefined ? Doc.empty : Doc.text(`${node.binding} `),
+      Identifier.print(node.name),
+      Doc.text(": "),
+      type(node.type),
+      node.defaultValue === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expression(node.defaultValue))
+    ),
+    node
+  )
+
+const parameters = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc => list("(", Arr.map(nodes, parameter), ")")
+
+// `= value` or ` { … }`; an expression body moves to the next line when it
+// doesn't fit.
+const functionBody = suffix((body: Ast.Block | Ast.Expression) =>
+  P.isTagged(body, "Block")
+    ? Doc.concat(Doc.text(" "), block(body))
+    : Doc.concat(Doc.text(" ="), Doc.group(Doc.indent(Doc.concat(Doc.line, expression(body)))))
+)
+
+/**
+ * Prints a function declaration.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const functionDeclaration = (node: Ast.FunctionDeclaration): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      declarationHead(node),
+      Doc.text("fun "),
+      leadingTypeParameters(node.typeParameters),
+      receiverType(node),
+      Identifier.print(node.name),
+      parameters(node.parameters),
+      optionalType(Option.fromUndefinedOr(node.returnType)),
+      typeConstraints(node.typeConstraints),
+      functionBody(Option.fromUndefinedOr(node.body))
+    ),
+    node
+  )
+
+const accessor = (keyword: string, node: Ast.PropertyGetter | Ast.PropertySetter, parameterName: Doc.Doc): Doc.Doc =>
+  Doc.concat(
+    Doc.hardline,
+    annotations(node.annotations),
+    modifiers(node.modifiers),
+    Doc.text(keyword),
+    node.body === undefined
+      ? Doc.empty
+      : Doc.concat(Doc.text("("), parameterName, Doc.text(")"), functionBody(Option.fromUndefinedOr(node.body)))
+  )
+
+const property = (node: Ast.Property, tail: Tail): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      declarationHead(node),
+      Doc.text(node.isVar ? "var " : "val "),
+      leadingTypeParameters(node.typeParameters),
+      receiverType(node),
+      Identifier.print(node.name),
+      optionalType(Option.fromUndefinedOr(node.type)),
+      typeConstraints(node.typeConstraints),
+      node.initializer === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expressionIn(node.initializer, tail)),
+      node.delegate === undefined ? Doc.empty : Doc.concat(Doc.text(" by "), expressionIn(node.delegate, tail)),
+      Doc.indent(
+        Doc.concat(
+          node.getter === undefined ? Doc.empty : accessor("get", node.getter, Doc.empty),
+          node.setter === undefined
+            ? Doc.empty
+            : accessor(
+                "set",
+                node.setter,
+                node.setter.parameter === undefined ? Doc.text("value") : Identifier.print(node.setter.parameter)
+              )
+        )
+      )
+    ),
+    node
+  )
+
+const superTypeEntry = (node: Ast.SuperTypeEntry): Doc.Doc =>
+  Match.valueTags(node, {
+    SuperType: (entry) => userType(entry.type),
+    SuperTypeCall: (entry) => Doc.concat(userType(entry.type), list("(", Arr.map(entry.arguments, valueArgument), ")")),
+    DelegatedSuperType: (entry) => Doc.concat(userType(entry.type), Doc.text(" by "), expression(entry.delegate))
+  })
+
+// A long supertype list moves to the following lines, one entry per line.
+const superTypes = (nodes: ReadonlyArray<Ast.SuperTypeEntry>): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(nodes)
+    ? Doc.concat(
+        Doc.text(" :"),
+        Doc.group(
+          Doc.indent(
+            Doc.concat(Doc.line, Doc.join(Arr.map(nodes, superTypeEntry), Doc.concat(Doc.text(","), Doc.line)))
+          )
+        )
+      )
+    : Doc.empty
+
+const enumEntry = (node: Ast.EnumEntry): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      annotations(node.annotations),
+      Identifier.print(node.name),
+      node.arguments === undefined ? Doc.empty : list("(", Arr.map(node.arguments, valueArgument), ")"),
+      node.body === undefined ? Doc.empty : Doc.concat(Doc.text(" "), classBody(node.body))
+    ),
+    node
+  )
+
+// Properties sit on consecutive lines; anything else gets a blank line around it.
+const isCompact = (node: Ast.Declaration): boolean =>
+  P.isTagged(node, "Property") && node.getter === undefined && node.setter === undefined
+
+const declarationList = (nodes: ReadonlyArray<Ast.Declaration>): Doc.Doc =>
+  Doc.concat(
+    ...Arr.map(nodes, (node, i) => {
+      const previous = nodes[i - 1]
+      return Doc.concat(
+        previous === undefined
+          ? Doc.empty
+          : isCompact(previous) && isCompact(node)
+            ? Doc.hardline
+            : Doc.concat(Doc.hardline, Doc.hardline),
+        declaration(node)
+      )
+    })
+  )
+
+const classBody = (node: Ast.ClassBody): Doc.Doc => {
+  const entries = Arr.isReadonlyArrayNonEmpty(node.enumEntries)
+    ? Doc.concat(
+        Doc.join(Arr.map(node.enumEntries, enumEntry), Doc.concat(Doc.text(","), Doc.hardline)),
+        Arr.isReadonlyArrayNonEmpty(node.members) ? Doc.text(";") : Doc.empty
+      )
+    : Doc.empty
+  const members = declarationList(node.members)
+  if (!Arr.isReadonlyArrayNonEmpty(node.enumEntries) && !Arr.isReadonlyArrayNonEmpty(node.members)) {
+    return Doc.text("{}")
+  }
+  return Doc.concat(
+    Doc.text("{"),
+    Doc.indent(
+      Doc.concat(
+        Doc.hardline,
+        entries,
+        Arr.isReadonlyArrayNonEmpty(node.enumEntries) && Arr.isReadonlyArrayNonEmpty(node.members)
+          ? Doc.concat(Doc.hardline, Doc.hardline)
+          : Doc.empty,
+        members
+      )
+    ),
+    Doc.hardline,
+    Doc.text("}")
+  )
+}
+
+const optionalClassBody = suffix((node: Ast.ClassBody) => Doc.concat(Doc.text(" "), classBody(node)))
+
+const primaryConstructor = (node: Ast.PrimaryConstructor): Doc.Doc =>
+  Arr.isReadonlyArrayNonEmpty(node.annotations) || Arr.isReadonlyArrayNonEmpty(node.modifiers)
+    ? Doc.concat(
+        Doc.text(" "),
+        annotations(node.annotations),
+        modifiers(node.modifiers),
+        Doc.text("constructor"),
+        parameters(node.parameters)
+      )
+    : parameters(node.parameters)
+
+/**
+ * Prints a class or interface.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const classDeclaration = (node: Ast.ClassDeclaration): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      declarationHead(node),
+      Doc.text(`${node.kind} `),
+      Identifier.print(node.name),
+      typeParameters(node.typeParameters),
+      node.primaryConstructor === undefined ? Doc.empty : primaryConstructor(node.primaryConstructor),
+      superTypes(node.superTypes),
+      typeConstraints(node.typeConstraints),
+      optionalClassBody(Option.fromUndefinedOr(node.body))
+    ),
+    node
+  )
+
+/**
+ * Prints an object declaration or companion object.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const objectDeclaration = (node: Ast.ObjectDeclaration): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      declarationHead(node),
+      Doc.text("object"),
+      node.name === undefined ? Doc.empty : Doc.concat(Doc.text(" "), Identifier.print(node.name)),
+      superTypes(node.superTypes),
+      optionalClassBody(Option.fromUndefinedOr(node.body))
+    ),
+    node
+  )
+
+const secondaryConstructor = (node: Ast.SecondaryConstructor): Doc.Doc =>
+  Comment.withTrivia(
+    Doc.concat(
+      declarationHead(node),
+      Doc.text("constructor"),
+      parameters(node.parameters),
+      node.delegation === undefined
+        ? Doc.empty
+        : Doc.concat(
+            Doc.text(` : ${node.delegation.target}`),
+            list("(", Arr.map(node.delegation.arguments, valueArgument), ")")
+          ),
+      node.body === undefined ? Doc.empty : Doc.concat(Doc.text(" "), block(node.body))
+    ),
+    node
+  )
+
+/**
+ * Prints any declaration.
+ *
+ * @since 0.0.0
+ * @category declarations
+ */
+export const declaration = (node: Ast.Declaration): Doc.Doc =>
+  Match.valueTags(node, {
+    ClassDeclaration: classDeclaration,
+    ObjectDeclaration: objectDeclaration,
+    FunctionDeclaration: functionDeclaration,
+    Property: (propertyNode) => property(propertyNode, "end"),
+    TypeAlias: (alias) =>
+      Comment.withTrivia(
+        Doc.concat(
+          declarationHead(alias),
+          Doc.text("typealias "),
+          Identifier.print(alias.name),
+          typeParameters(alias.typeParameters),
+          Doc.text(" = "),
+          type(alias.type)
+        ),
+        alias
+      ),
+    SecondaryConstructor: secondaryConstructor,
+    AnonymousInitializer: (initializer) =>
+      Comment.withTrivia(Doc.concat(Doc.text("init "), block(initializer.body)), initializer)
+  })
+
+const dotted = (names: ReadonlyArray<CoreIdentifier.Identifier>): Doc.Doc =>
+  Doc.join(Arr.map(names, Identifier.print), Doc.text("."))
+
+const importDirective = (node: Ast.ImportDirective): Doc.Doc =>
+  Doc.concat(
+    Doc.text("import "),
+    dotted(node.path),
+    node.isAllUnder ? Doc.text(".*") : Doc.empty,
+    node.alias === undefined ? Doc.empty : Doc.concat(Doc.text(" as "), Identifier.print(node.alias))
+  )
+
+/**
+ * Prints a whole source file, ending with a newline. Its annotations print
+ * as file annotations (`@file:JvmName("Main")`), whatever their target.
+ *
+ * @since 0.0.0
+ * @category files
+ */
+export const sourceFile = (node: Ast.SourceFile): Doc.Doc => {
+  const sections = Arr.filter(
+    [
+      Arr.isReadonlyArrayNonEmpty(node.annotations)
+        ? Doc.join(
+            Arr.map(node.annotations, (fileAnnotation) => annotationFor(Option.some("file"), fileAnnotation)),
+            Doc.hardline
+          )
+        : Doc.empty,
+      node.packageName === undefined ? Doc.empty : Doc.concat(Doc.text("package "), dotted(node.packageName)),
+      Doc.join(Arr.map(node.imports, importDirective), Doc.hardline),
+      declarationList(node.declarations)
+    ],
+    (section) => !P.isTagged(section, "Empty")
+  )
+  return Comment.withTrivia(Doc.concat(Doc.join(sections, Doc.concat(Doc.hardline, Doc.hardline)), Doc.hardline), node)
+}
