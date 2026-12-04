@@ -924,6 +924,21 @@ export class Discard extends Schema.TaggedClass<Discard, { readonly Discard: uni
 }) {}
 
 /**
+ * `const_assert condition;`, checked when the shader is created. Allowed at
+ * module scope too.
+ *
+ * @since 0.0.0
+ * @category statements
+ */
+export class ConstAssert extends Schema.TaggedClass<ConstAssert, { readonly ConstAssert: unique symbol }>()(
+  "ConstAssert",
+  {
+    condition: Expression,
+    ...Trivia.fields
+  }
+) {}
+
+/**
  * Any statement allowed in a function body.
  *
  * @since 0.0.0
@@ -948,6 +963,7 @@ export type Statement =
   | Continue
   | Return
   | Discard
+  | ConstAssert
 
 /**
  * @since 0.0.0
@@ -971,5 +987,6 @@ export const Statement: Schema.Schema<Statement> = Schema.Union([
   Break,
   Continue,
   Return,
-  Discard
+  Discard,
+  ConstAssert
 ])
