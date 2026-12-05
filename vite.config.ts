@@ -86,6 +86,35 @@ export default defineConfig({
         }
       },
       {
+        // Kernels take their dtypes and shapes as data, as effect-ext's
+        // `Kernel` gives them: `shape` is an array's dimensions there, and an
+        // optional `axis` is absent rather than an `Option`.
+        files: [
+          "packages/codegen-wgsl/src/Kernel.ts",
+          "packages/codegen-wgsl/src/internal/kernels/**",
+          "packages/codegen-wgsl/test/Kernel.test.ts"
+        ],
+        rules: {
+          "effect/no-shape-in-symbol-names": "off"
+        }
+      },
+      {
+        files: ["packages/codegen-wgsl/src/internal/kernels/model.ts"],
+        rules: {
+          "effect/prefer-option-over-null": "off"
+        }
+      },
+      {
+        // A kernel picks its WGSL types from dtypes at run time, so it uses
+        // the builder untyped.
+        files: ["packages/codegen-wgsl/src/internal/kernels/emit.ts"],
+        rules: {
+          "effect/avoid-any": "off",
+          "effect/no-known-value-widening": "off",
+          "typescript/no-unsafe-type-assertion": "off"
+        }
+      },
+      {
         // The Builder suite mixes naga checks, which await a child process,
         // with snapshot tests, so snapshots take `expect` from the context.
         files: ["packages/codegen-wgsl/test/Builder.test.ts"],

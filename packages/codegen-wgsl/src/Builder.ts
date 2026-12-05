@@ -732,6 +732,14 @@ export const workgroupUniformLoad = builtins.workgroupUniformLoad
 export const Block = block.Block
 
 /**
+ * The service a body's statements need.
+ *
+ * @since 0.0.1
+ * @category statements
+ */
+export type Block = block.Block
+
+/**
  * A body: a generator function using statements, a function giving an
  * Effect or a value, or an Effect.
  *

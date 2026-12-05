@@ -273,17 +273,19 @@ export const switchOn = (
     return yield* emit(new Ast.Switch({ selector: selector.node, clauses: Arr.append(clauses, last) }), [selector])
   })
 
-type Counter = Expr<U32> | Expr<I32>
+type CounterKind = "u32" | "i32"
 
 /**
  * `for (var name = from; name < to; name++) { … }`, or stepping by `step`
  * (`name += step`). The counter is a u32 unless `from` or `to` is an i32.
  */
-export const forRange = (
+export const forRange = <S extends CounterKind = "u32">(
   name: string,
-  from: Arg<U32> | Arg<I32>,
-  to: Arg<U32> | Arg<I32>,
-  body: (i: Counter) => Effect.gen.Return<unknown, BuilderError, Block> | Effect.Effect<unknown, BuilderError, Block>,
+  from: Arg<ScalarT<S>>,
+  to: Arg<ScalarT<S>>,
+  body: (
+    i: Expr<ScalarT<S>>
+  ) => Effect.gen.Return<unknown, BuilderError, Block> | Effect.Effect<unknown, BuilderError, Block>,
   options: { readonly step?: Arg<U32> | Arg<I32> } = {}
 ) =>
   Effect.gen(function* () {
@@ -294,7 +296,7 @@ export const forRange = (
       return yield* failBody(`a for loop from a ${lo.type.wgsl} to a ${hi.type.wgsl}`)
     }
     const id = fresh(b.scope, name)
-    const counter = named(id, like, [], true) as Counter
+    const counter = named(id, like, [], true) as Expr<ScalarT<S>>
     const inner = yield* nested(() => body(counter))
     const step = yield* attempt(() => Option.map(Option.fromUndefinedOr(options.step), (s) => lift(s, like)))
     const update = Option.match(step, {
