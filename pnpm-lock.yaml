@@ -27,6 +27,12 @@ catalogs:
     '@enfect/oxlint':
       specifier: ^0.10.0
       version: 0.10.1
+    '@thomasfosterau/effect-ext':
+      specifier: ^0.6.0
+      version: 0.6.0
+    '@thomasfosterau/effect-platform-worker-shared':
+      specifier: ^0.3.0
+      version: 0.3.0
     '@types/node':
       specifier: ^26.6.11
       version: 26.6.11
@@ -246,6 +252,12 @@ importers:
       '@effect/vitest':
         specifier: 'catalog:'
         version: 4.2.0(effect@4.2.0)(vitest@5.1.1)
+      '@thomasfosterau/effect-ext':
+        specifier: 'catalog:'
+        version: 0.6.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)
+      '@thomasfosterau/effect-platform-worker-shared':
+        specifier: 'catalog:'
+        version: 0.3.0(effect@4.2.0)
       effect:
         specifier: 4.2.0
         version: 4.2.0
@@ -916,6 +928,25 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@thomasfosterau/effect-ext@0.6.0':
+    resolution: {integrity: sha512-TE3gH/cK+e8osjKEqG4LYcfc77W3RUBbUwEz49s++mD+Fug77CCaK27dtqEguOqm5+6Aa9OByGEtXAPmmj5tNw==}
+    engines: {node: '>=22'}
+    hasBin: true
+    peerDependencies:
+      '@effect/platform-node': ^4.0.0
+      '@thomasfosterau/effect-parse': ^0.4.1 || ^0.5.0 || ^0.6.0
+      effect: 4.2.0
+    peerDependenciesMeta:
+      '@effect/platform-node':
+        optional: true
+      '@thomasfosterau/effect-parse':
+        optional: true
+
+  '@thomasfosterau/effect-platform-worker-shared@0.3.0':
+    resolution: {integrity: sha512-K1L/9K2n4+FcYhYGd1Pilfm5bEgb2YK8lUiB/2oC7Ix2wCKMm6xFHyTTOkvwZ58OAmV5yEwe/eZ4wLmCwvAk7w==}
+    peerDependencies:
+      effect: 4.2.0
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -2284,6 +2315,16 @@ snapshots:
   '@testing-library/user-event@14.6.14(@testing-library/dom@10.4.2)':
     dependencies:
       '@testing-library/dom': 10.4.2
+
+  '@thomasfosterau/effect-ext@0.6.0(@effect/platform-node@4.2.0(effect@4.2.0)(redis@6.4.0))(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
+    optionalDependencies:
+      '@effect/platform-node': 4.2.0(effect@4.2.0)(redis@6.4.0)
+
+  '@thomasfosterau/effect-platform-worker-shared@0.3.0(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     optional: true
