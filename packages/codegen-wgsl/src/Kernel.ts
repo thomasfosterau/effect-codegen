@@ -69,7 +69,7 @@ export interface Plan {
   /** `dispatchWorkgroups(x, y, z)`; `[0, 0, 0]` when there is nothing to do. */
   readonly workgroups: readonly [number, number, number]
   /** Words for the uniform at binding 0, for kernels that take one. */
-  readonly uniform: Option.Option<Uint32Array>
+  readonly uniform: Option.Option<Uint32Array<ArrayBuffer>>
 }
 
 const MAX_GROUPS = 65535
