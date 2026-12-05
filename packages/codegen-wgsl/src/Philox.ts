@@ -5,7 +5,7 @@
  *
  * @since 0.0.1
  */
-import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as W from "./Builder.ts"
 
 const M0 = 0xd2511f53
 const M1 = 0xcd9e8d57

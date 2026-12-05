@@ -9,7 +9,6 @@
     { "path": "packages/codegen-kotlin" },
     { "path": "packages/codegen-swift" },
     { "path": "packages/codegen-wgsl" },
-    { "path": "packages/codegen-kernels" },
     { "path": "packages/codegen-wasm" },
     { "path": "packages/codegen-typescript" },
     { "path": "packages/codegen-csharp" }

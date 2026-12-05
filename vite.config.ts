@@ -65,7 +65,7 @@ export default defineConfig({
         // The WGSL tests' validator runs the naga CLI. effect has no Node
         // process spawner without @effect/platform-node, and the check that
         // CI has naga runs at import time, outside any Effect.
-        files: ["packages/codegen-wgsl/test/validate.ts", "packages/codegen-kernels/test/validate.ts"],
+        files: ["packages/codegen-wgsl/test/validate.ts"],
         rules: {
           "effect/use-command-executor-service": "off",
           "effect/avoid-process-env": "off",
@@ -89,13 +89,17 @@ export default defineConfig({
         // Kernels take their dtypes and shapes as data, as effect-ext's
         // `Kernel` gives them: `shape` is an array's dimensions there, and an
         // optional `axis` is absent rather than an `Option`.
-        files: ["packages/codegen-kernels/**"],
+        files: [
+          "packages/codegen-wgsl/src/Kernel.ts",
+          "packages/codegen-wgsl/src/internal/kernels/**",
+          "packages/codegen-wgsl/test/Kernel.test.ts"
+        ],
         rules: {
           "effect/no-shape-in-symbol-names": "off"
         }
       },
       {
-        files: ["packages/codegen-kernels/src/internal/model.ts"],
+        files: ["packages/codegen-wgsl/src/internal/kernels/model.ts"],
         rules: {
           "effect/prefer-option-over-null": "off"
         }
@@ -103,7 +107,7 @@ export default defineConfig({
       {
         // A kernel picks its WGSL types from dtypes at run time, so it uses
         // the builder untyped.
-        files: ["packages/codegen-kernels/src/internal/emit.ts"],
+        files: ["packages/codegen-wgsl/src/internal/kernels/emit.ts"],
         rules: {
           "effect/avoid-any": "off",
           "effect/no-known-value-widening": "off",

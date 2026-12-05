@@ -11,11 +11,11 @@
  *
  * @since 0.0.1
  */
-import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as W from "./Builder.ts"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
-import * as Emit from "./internal/emit.ts"
-import { type Kernel as KernelT, type Spec as SpecT, workgroupSize } from "./internal/model.ts"
+import * as Emit from "./internal/kernels/emit.ts"
+import { type Kernel as KernelT, type Spec as SpecT, workgroupSize } from "./internal/kernels/model.ts"
 
 /**
  * A kernel description, structurally matching effect-ext's `Kernel`.
@@ -93,7 +93,7 @@ export const workgroups = (invocations: number): readonly [number, number, numbe
  *
  * @example
  * ```ts
- * import * as Kernel from "@thomasfosterau/effect-codegen-kernels/Kernel"
+ * import * as Kernel from "@thomasfosterau/effect-codegen-wgsl/Kernel"
  * import * as Effect from "effect/Effect"
  *
  * const plan = Effect.runSync(

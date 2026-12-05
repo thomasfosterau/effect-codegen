@@ -7,13 +7,14 @@
 
 ## Modules
 
-| Module        | What it gives you                                                                               |
-| ------------- | ----------------------------------------------------------------------------------------------- |
-| `Identifier`  | `make` checks a name against WGSL's rules; reserved words are refused, since WGSL can't escape  |
-| `Ast`         | Types, expressions and function-body statements                                                 |
-| `Declaration` | Attributes, directives, module-scope declarations and the whole `Module`                        |
-| `Printer`     | `type`, `expression`, `statement`, `declaration` and `module`, each turning a node into a `Doc` |
-| `Builder`     | Typed expressions and statements in generators, linked into a module from its entry points      |
+| Module                                                      | What it gives you                                                                               |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `Identifier`                                                | `make` checks a name against WGSL's rules; reserved words are refused, since WGSL can't escape  |
+| `Ast`                                                       | Types, expressions and function-body statements                                                 |
+| `Declaration`                                               | Attributes, directives, module-scope declarations and the whole `Module`                        |
+| `Printer`                                                   | `type`, `expression`, `statement`, `declaration` and `module`, each turning a node into a `Doc` |
+| `Builder`                                                   | Typed expressions and statements in generators, linked into a module from its entry points      |
+| `Kernel`, `Philox`, `Matmul`, `PointTransform`, `RadixSort` | WebGPU compute kernels; see [Kernels](#kernels)                                                 |
 
 Nodes follow the core package's [node convention](../codegen/README.md#defining-nodes): constructors validate their fields, so an out-of-range literal (`2147483648i`), a storage access mode on a `function` pointer or a `switch` without exactly one `default` can't be built, and printing never fails.
 
@@ -160,6 +161,25 @@ It covers what compute kernels need:
 Misuse is refused when it happens or when linking: an operator between mismatched types, assigning to a `let`, read-only storage holding atomics, a body that gives the wrong type or doesn't return, a local shadowing a module-scope name it uses, two declarations with one name, two bindings in one slot, and recursion. Errors are `BuilderError`s with where and why.
 
 Not yet covered: vertex and fragment stages, textures and samplers, and `f16`.
+
+## Kernels
+
+WebGPU compute kernels built with `Builder`, for effect-ext's backend-neutral `Kernel` descriptions and a few specialised passes. They take effect-ext's kernels as structural data, so this package doesn't depend on effect-ext.
+
+| Module           | What it gives you                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Kernel`         | `plan(kernel, inputs, output)`: the WGSL source, entry point, workgroups to dispatch and uniform words for a kernel |
+| `Philox`         | The Philox4x32-10 fills, matching effect-ext's `Random.keyedPhilox`, and their `Params` uniform                     |
+| `Matmul`         | Tiled `f32` matrix multiplication with 16 × 16 tiles in workgroup memory                                            |
+| `PointTransform` | One `Matrix4` applied to many packed `[x, y, z]` points, dividing by `w` as three.js does                           |
+| `RadixSort`      | A stable LSD radix sort of `u32` keys with `u32` values: count, scan and scatter kernels per 4-bit pass             |
+
+Each module is specialised on its kernel's dtypes and shapes, so a backend can cache pipelines by source. Bindings are all in group 0: inputs at 0, 1, … and the output after them; Philox binds its `Params` uniform at 0 and the output at 1.
+
+- **Element-wise** `Unary` and `Binary` kernels broadcast as NumPy does. Comparisons write `bool`, one byte per element, packed four to a `u32` word. `expm1`, `log1p` and `log10` are computed from WGSL's `exp`, `log` and `log2`.
+- **Reductions** and **scans** run one invocation per output run (per element of the remaining axes), looping along the axis.
+- **Histograms** count with `atomicAdd` into zeroed `u32` bins, over `[min, max]` with `max` in the last bin; NaN and out-of-range values are dropped.
+- Inputs are `f32`, `i32` or `u32`. WebGPU has no `f64`, so a kernel that reads or writes one fails with `UnsupportedKernel`, as does an unknown op.
 
 ## Testing
 

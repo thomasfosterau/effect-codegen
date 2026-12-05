@@ -48,3 +48,38 @@ export * as Printer from "./Printer.ts"
  * @since 0.0.1
  */
 export * as Builder from "./Builder.ts"
+
+/**
+ * Plans a WebGPU compute pass for one of effect-ext's backend-neutral kernels.
+ *
+ * @since 0.0.1
+ */
+export * as Kernel from "./Kernel.ts"
+
+/**
+ * Tiled `f32` matrix multiplication.
+ *
+ * @since 0.0.1
+ */
+export * as Matmul from "./Matmul.ts"
+
+/**
+ * Philox4x32-10 fills matching effect-ext's keyed Philox.
+ *
+ * @since 0.0.1
+ */
+export * as Philox from "./Philox.ts"
+
+/**
+ * One 4 × 4 matrix applied to many points.
+ *
+ * @since 0.0.1
+ */
+export * as PointTransform from "./PointTransform.ts"
+
+/**
+ * A stable radix sort of `u32` keys with values.
+ *
+ * @since 0.0.1
+ */
+export * as RadixSort from "./RadixSort.ts"

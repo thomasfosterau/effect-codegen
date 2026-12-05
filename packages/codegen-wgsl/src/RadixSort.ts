@@ -18,7 +18,7 @@
  *
  * @since 0.0.1
  */
-import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as W from "./Builder.ts"
 
 /**
  * Keys per workgroup, and invocations per workgroup.

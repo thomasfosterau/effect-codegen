@@ -9,9 +9,9 @@
  *
  * @since 0.0.1
  */
-import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as W from "./Builder.ts"
 import { workgroups as dispatch } from "./Kernel.ts"
-import { workgroupSize } from "./internal/model.ts"
+import { workgroupSize } from "./internal/kernels/model.ts"
 
 /**
  * The matrix and the point count, in the uniform.

@@ -1,5 +1,5 @@
 import { describe, it } from "@effect/vitest"
-import * as Kernel from "@thomasfosterau/effect-codegen-kernels/Kernel"
+import * as Kernel from "@thomasfosterau/effect-codegen-wgsl/Kernel"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
@@ -21,7 +21,7 @@ const cases: ReadonlyArray<readonly [string, Kernel.Kernel, ReadonlyArray<Kernel
   ["reduce-sum-axis", { _tag: "Reduce", op: "sum", axis: -1 }, [f32(3, 4)], f32(3)],
   ["reduce-argmax", { _tag: "Reduce", op: "argmax" }, [i32(10)], i32()],
   ["scan-cumsum-axis", { _tag: "Scan", op: "cumsum", axis: 0 }, [i32(3, 4)], i32(3, 4)],
-  ["histogram", { _tag: "Histogram", bins: 10, min: -1, max: 1 }, [f32(100)], u32(10)],
+  ["kernel-histogram", { _tag: "Histogram", bins: 10, min: -1, max: 1 }, [f32(100)], u32(10)],
   ["kernel-philox", { _tag: "Philox", keys: [4, 5], dtype: "u32", shape: [1000] }, [], u32(1000)]
 ]
 

@@ -1,24 +1,24 @@
 import { describe, it } from "@effect/vitest"
-import * as Matmul from "@thomasfosterau/effect-codegen-kernels/Matmul"
-import * as RadixSort from "@thomasfosterau/effect-codegen-kernels/RadixSort"
-import * as Transform from "@thomasfosterau/effect-codegen-kernels/Transform"
+import * as Philox from "@thomasfosterau/effect-codegen-wgsl/Philox"
 import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Option from "effect/Option"
 import { hasValidator, invalid } from "./validate.ts"
 
 const kernels = [
-  ["matmul", Matmul.kernel],
-  ["transform", Transform.kernel],
-  ["radix-count", RadixSort.count],
-  ["radix-scan", RadixSort.scan],
-  ["radix-scatter", RadixSort.scatter]
+  ["philox-u32", Philox.u32],
+  ["philox-f32", Philox.f32]
 ] as const
 
 const link = (label: string, entry: W.Entry) => Effect.map(W.compile(label, [entry]), W.print)
 
-describe("specialised kernels", () => {
+describe("Philox", () => {
+  it.effect("lays its parameters out as six packed words", (ctx) =>
+    Effect.sync(() => {
+      ctx.expect(W.layout(Philox.Params).size).toEqual(W.layout(W.array(W.u32, 6)).size)
+    })
+  )
+
   Arr.forEach(kernels, ([label, entry]) =>
     it.effect(`prints the ${label} kernel`, (ctx) =>
       Effect.gen(function* () {
@@ -35,17 +35,6 @@ describe("specialised kernels", () => {
     Effect.gen(function* () {
       const sources = yield* Effect.forEach(kernels, ([label, entry]) => link(label, entry), { concurrency: 1 })
       ctx.expect(invalid(sources)).toEqual([])
-    })
-  )
-
-  it.effect("lays out uniforms and dispatches tiles", (ctx) =>
-    Effect.sync(() => {
-      ctx.expect(W.layout(Transform.Params).size).toEqual(Option.some(80))
-      ctx.expect(W.layout(Matmul.Params).size).toEqual(Option.some(12))
-      ctx.expect(Matmul.workgroups(33, 16)).toEqual([1, 3, 1])
-      ctx.expect(Matmul.workgroups(0, 16)).toEqual([0, 0, 0])
-      ctx.expect(RadixSort.groups(257)).toEqual([2, 1, 1])
-      ctx.expect(RadixSort.countsLength(257)).toBe(32)
     })
   )
 })

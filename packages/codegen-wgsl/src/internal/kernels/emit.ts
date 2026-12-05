@@ -1,13 +1,13 @@
 // Emits one WGSL module per kernel, specialised on its dtypes and shapes:
 // a backend caches pipelines by the plan's source.
-import * as Builder from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as Builder from "../../Builder.ts"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 import * as R from "effect/Record"
 import * as Schema from "effect/Schema"
-import * as Philox from "../Philox.ts"
+import * as Philox from "../../Philox.ts"
 import { type Kernel, type Spec, workgroupSize } from "./model.ts"
 
 /** A kernel no WGSL module here can run. */
