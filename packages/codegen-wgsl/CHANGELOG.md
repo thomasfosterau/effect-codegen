@@ -1,5 +1,17 @@
 # @thomasfosterau/effect-codegen-wgsl
 
+## 0.1.0
+
+### Minor Changes
+
+- [#91](https://github.com/thomasfosterau/effect-codegen/pull/91) [`760e8f2`](https://github.com/thomasfosterau/effect-codegen/commit/760e8f26e3242e3d17f529f076f8a241792fa550) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `Builder`: typed WGSL compute shaders written as generators, with atomics, workgroup memory, barriers, overrides, indirect dispatch arguments and host-shareable memory layout, linked into a module from their entry points.
+
+- [#92](https://github.com/thomasfosterau/effect-codegen/pull/92) [`15a7b88`](https://github.com/thomasfosterau/effect-codegen/commit/15a7b88879ff0d8a310a0351b8002b3ca84ea904) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add WebGPU compute kernels: `Kernel.plan` plans a pass for effect-ext's backend-neutral kernels (element-wise ops with broadcasting, reductions, cumulative sums, histograms and Philox4x32-10 fills), and `Matmul`, `PointTransform` and `RadixSort` give tiled matrix multiplication, batched 4 × 4 point transforms and a stable radix sort.
+
+### Patch Changes
+
+- [#92](https://github.com/thomasfosterau/effect-codegen/pull/92) [`9918c81`](https://github.com/thomasfosterau/effect-codegen/commit/9918c81f5c6d4afdc235acf49286e074eb35c390) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `Builder.for` types its counter as a `u32` unless its bounds are `i32`, and `Builder.Block` is exported as a type.
+
 ## 0.0.1
 
 ### Patch Changes
