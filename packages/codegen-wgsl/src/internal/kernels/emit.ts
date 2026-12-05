@@ -14,7 +14,11 @@ import { type Kernel, type Spec, workgroupSize } from "./model.ts"
 export class UnsupportedKernel extends Schema.TaggedError<
   UnsupportedKernel,
   { readonly UnsupportedKernel: unique symbol }
->()("UnsupportedKernel", { kernel: Schema.String, reason: Schema.String }) {}
+>()("UnsupportedKernel", { kernel: Schema.String, reason: Schema.String }) {
+  override get message(): string {
+    return `${this.kernel}: ${this.reason}`
+  }
+}
 
 // The builder types expressions by their WGSL type; kernels pick that type
 // from dtypes at run time, so they use the builder untyped.
@@ -75,7 +79,7 @@ const runBase = (o: E, shape: ReadonlyArray<number>, axis: number): E => {
 export interface Emitted {
   readonly entry: Builder.Entry
   readonly invocations: number
-  readonly uniform: Option.Option<Uint32Array>
+  readonly uniform: Option.Option<Uint32Array<ArrayBuffer>>
 }
 
 const entry = (name: string, invocations: number, body: (i: E) => E): Builder.Entry =>
