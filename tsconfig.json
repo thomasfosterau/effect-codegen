@@ -32,6 +32,8 @@
       "@thomasfosterau/effect-codegen-kotlin/*": ["./packages/codegen-kotlin/src/*.ts"],
       "@thomasfosterau/effect-codegen-swift": ["./packages/codegen-swift/src/index.ts"],
       "@thomasfosterau/effect-codegen-swift/*": ["./packages/codegen-swift/src/*.ts"],
+      "@thomasfosterau/effect-codegen-kernels": ["./packages/codegen-kernels/src/index.ts"],
+      "@thomasfosterau/effect-codegen-kernels/*": ["./packages/codegen-kernels/src/*.ts"],
       "@thomasfosterau/effect-codegen-wgsl": ["./packages/codegen-wgsl/src/index.ts"],
       "@thomasfosterau/effect-codegen-wgsl/*": ["./packages/codegen-wgsl/src/*.ts"],
       "@thomasfosterau/effect-codegen-wasm": ["./packages/codegen-wasm/src/index.ts"],

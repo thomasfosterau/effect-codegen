@@ -65,7 +65,7 @@ export default defineConfig({
         // The WGSL tests' validator runs the naga CLI. effect has no Node
         // process spawner without @effect/platform-node, and the check that
         // CI has naga runs at import time, outside any Effect.
-        files: ["packages/codegen-wgsl/test/validate.ts"],
+        files: ["packages/codegen-wgsl/test/validate.ts", "packages/codegen-kernels/test/validate.ts"],
         rules: {
           "effect/use-command-executor-service": "off",
           "effect/avoid-process-env": "off",

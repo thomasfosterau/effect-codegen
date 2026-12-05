@@ -70,6 +70,10 @@
         "patterns": ["packages/codegen-wgsl/**"]
       },
       {
+        "name": "codegen-kernels",
+        "patterns": ["packages/codegen-kernels/**"]
+      },
+      {
         "name": "codegen-wasm",
         "patterns": ["packages/codegen-wasm/**"]
       },
@@ -119,6 +123,10 @@
       {
         "from": "codegen-wgsl",
         "allow": ["codegen"]
+      },
+      {
+        "from": "codegen-kernels",
+        "allow": ["codegen", "codegen-wgsl"]
       },
       {
         "from": "codegen-wasm",
