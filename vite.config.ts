@@ -4,6 +4,11 @@ import { defineConfig } from "vite-plus"
 
 const ignored = ["**/dist/**", "**/build/**", "**/coverage/**", "**/*.tsbuildinfo"]
 
+// Every package's `dist/`, which the release publishes.
+const buildAll = ["", "-abstract", "-csharp", "-kotlin", "-rust", "-swift", "-typescript", "-wasm", "-wgsl"].map(
+  (suffix) => `@thomasfosterau/effect-codegen${suffix}#build`
+)
+
 export default defineConfig({
   // Format with fixes, lint without: a type-aware autofix at commit time would
   // make the commit differ from the tree that was verified.
@@ -157,9 +162,26 @@ export default defineConfig({
         command: "vp exec fallow --summary",
         cache: false
       },
-      // Applies pending changesets: bumps versions and writes changelogs.
+      // Run by the Release workflow's version job: bumps versions and writes changelogs.
       "changeset:version": {
         command: "changeset version && vp fmt && vp install --lockfile-only",
+        cache: false
+      },
+      // The Release workflow's publish script, after every package's build:
+      // pnpm publishes each public package whose version is not on npm yet, in
+      // dependency order, under OIDC trusted publishing; then `changeset
+      // git-tag` tags each version not tagged yet and reports the new tags to
+      // `changesets/action` through `CHANGESETS_OUTPUT`, which pushes them and
+      // creates the GitHub releases. A failed publish stops before tagging.
+      release: {
+        command: ["vp pm publish -r --access public --no-git-checks -- --ignore-scripts", "changeset git-tag"],
+        dependsOn: buildAll,
+        cache: false
+      },
+      // What `release` would publish, without publishing or tagging.
+      "release:dry-run": {
+        command: "vp pm publish -r --access public --dry-run --no-git-checks -- --ignore-scripts",
+        dependsOn: buildAll,
         cache: false
       }
     }

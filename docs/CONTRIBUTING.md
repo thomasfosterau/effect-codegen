@@ -44,7 +44,7 @@ Run `vp run ci` (format, lint, type gate, tests, build, `pnpm audit`). The pre-c
 
 ## Changesets
 
-Every change to a published package's behaviour or its emitted `.d.ts` (doc comments included, as a `patch`) needs a changeset: run `pnpm changeset` and commit the file with the change. Docs, CI and tooling changes need none. While pre-1.0, a breaking change is a `minor`. Nothing publishes yet: there is no release workflow, so never version or publish by hand.
+Every change to a published package's behaviour or its emitted `.d.ts` (doc comments included, as a `patch`) needs a changeset: run `pnpm changeset` and commit the file with the change. Docs, CI and tooling changes need none. While pre-1.0, a breaking change is a `minor`. Never version or publish by hand: the Release workflow opens the `chore: version packages` PR, and merging it publishes (`vp run release`; `vp run release:dry-run` shows what it would publish). See [PUBLISHING.md](PUBLISHING.md).
 
 ## Coding guidelines
 
