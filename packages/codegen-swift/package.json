@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-codegen-swift",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Swift syntax trees and printers for effect-codegen.",
   "bugs": {
     "url": "https://github.com/thomasfosterau/effect-codegen/issues"

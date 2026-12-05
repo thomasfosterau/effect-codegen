@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-codegen-abstract",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Language-neutral abstract operations for effect-codegen, and the driver that lowers them into each language.",
   "bugs": {
     "url": "https://github.com/thomasfosterau/effect-codegen/issues"
