@@ -5,10 +5,13 @@ WGSL compute kernels for the backend-neutral `Kernel` descriptions of [effect-ex
 > [!WARNING]
 > This package is highly experimental.
 
-| Module   | What it gives you                                                                                                   |
-| -------- | ------------------------------------------------------------------------------------------------------------------- |
-| `Kernel` | `plan(kernel, inputs, output)`: the WGSL source, entry point, workgroups to dispatch and uniform words for a kernel |
-| `Philox` | The Philox4x32-10 fills, matching effect-ext's `Random.keyedPhilox`, and their `Params` uniform                     |
+| Module      | What it gives you                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| `Kernel`    | `plan(kernel, inputs, output)`: the WGSL source, entry point, workgroups to dispatch and uniform words for a kernel |
+| `Philox`    | The Philox4x32-10 fills, matching effect-ext's `Random.keyedPhilox`, and their `Params` uniform                     |
+| `Matmul`    | Tiled `f32` matrix multiplication with 16 × 16 tiles in workgroup memory                                            |
+| `Transform` | One `Matrix4` applied to many packed `[x, y, z]` points, dividing by `w` as three.js does                           |
+| `RadixSort` | A stable LSD radix sort of `u32` keys with `u32` values: count, scan and scatter kernels per 4-bit pass             |
 
 Each module is specialised on its kernel's dtypes and shapes, so a backend can cache pipelines by source. Bindings are all in group 0: inputs at 0, 1, … and the output after them; Philox binds its `Params` uniform at 0 and the output at 1.
 

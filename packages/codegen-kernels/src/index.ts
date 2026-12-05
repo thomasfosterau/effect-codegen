@@ -11,3 +11,24 @@ export * as Kernel from "./Kernel.ts"
  * @since 0.0.1
  */
 export * as Philox from "./Philox.ts"
+
+/**
+ * Tiled `f32` matrix multiplication.
+ *
+ * @since 0.0.1
+ */
+export * as Matmul from "./Matmul.ts"
+
+/**
+ * Batched 4 × 4 point transforms.
+ *
+ * @since 0.0.1
+ */
+export * as Transform from "./Transform.ts"
+
+/**
+ * A stable radix sort of `u32` keys with values.
+ *
+ * @since 0.0.1
+ */
+export * as RadixSort from "./RadixSort.ts"
