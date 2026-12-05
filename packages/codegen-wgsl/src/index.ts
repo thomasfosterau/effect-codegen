@@ -40,3 +40,11 @@ export * as Declaration from "./Declaration.ts"
  * @since 0.0.0
  */
 export * as Printer from "./Printer.ts"
+
+/**
+ * Typed WGSL built with Effect: types, expressions, statements, functions,
+ * bindings and compute entry points, linked into a module.
+ *
+ * @since 0.0.1
+ */
+export * as Builder from "./Builder.ts"
