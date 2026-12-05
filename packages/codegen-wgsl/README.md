@@ -13,6 +13,7 @@
 | `Ast`         | Types, expressions and function-body statements                                                 |
 | `Declaration` | Attributes, directives, module-scope declarations and the whole `Module`                        |
 | `Printer`     | `type`, `expression`, `statement`, `declaration` and `module`, each turning a node into a `Doc` |
+| `Builder`     | Typed expressions and statements in generators, linked into a module from its entry points      |
 
 Nodes follow the core package's [node convention](../codegen/README.md#defining-nodes): constructors validate their fields, so an out-of-range literal (`2147483648i`), a storage access mode on a `function` pointer or a `switch` without exactly one `default` can't be built, and printing never fails.
 
@@ -102,7 +103,63 @@ SourceFile.make({ path: "double.wgsl", content: Printer.module(shader) })
 // }
 ```
 
-The tests build a vertex and fragment shader and a compute shader end to end ([`test/Module.test.ts`](test/Module.test.ts)).
+The tests build a vertex and fragment shader and a compute shader end to end ([`test/Module.test.ts`](test/Module.test.ts)), and the builder's tests a crowd animation pass, a workgroup reduction, an atomic histogram and an indirect dispatch ([`test/Builder.test.ts`](test/Builder.test.ts)), each snapshotted and validated.
+
+## Builder
+
+`Builder` writes compute shaders as TypeScript: expressions carry their WGSL type (`W.vec3f(1).mul(0.5).x` is an `Expr<f32>`), statements are effects yielded in a generator, and declarations are values that refer to each other. `compile` links a module holding exactly what its entry points reach, each declaration once, and lists its bindings in slot order with the entries that use them.
+
+```ts
+import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
+import * as Effect from "effect/Effect"
+
+const io = W.group(0, {
+  input: W.storage(W.array(W.f32)),
+  partials: W.storage(W.array(W.f32), "read_write")
+})
+const scratch = W.workgroup("scratch", W.array(W.f32, 256))
+
+// Each workgroup sums its slice in shared memory and writes one partial sum.
+const reduceSum = W.compute(
+  "reduceSum",
+  { workgroupSize: 256, builtins: { gid: "global_invocation_id", lid: "local_invocation_index", wid: "workgroup_id" } },
+  function* ({ gid, lid, wid }) {
+    const { input, partials } = io.$
+    const value = yield* W.var("value", W.f32(0))
+    yield* W.if(gid.x.lt(W.arrayLength(input)), function* () {
+      yield* W.assign(value, input.at(gid.x))
+    })
+    yield* W.assign(scratch.at(lid), value)
+    yield* W.workgroupBarrier
+    const stride = yield* W.var("stride", W.u32(128))
+    yield* W.while(stride.gt(0), function* () {
+      yield* W.if(lid.lt(stride), function* () {
+        yield* W.compound(scratch.at(lid), "+=", scratch.at(lid.add(stride)))
+      })
+      yield* W.workgroupBarrier
+      yield* W.compound(stride, ">>=", 1)
+    })
+    yield* W.if(lid.eq(0), function* () {
+      yield* W.assign(partials.at(wid.x), scratch.at(0))
+    })
+  }
+)
+
+const source = Effect.map(W.compile("reduce", [reduceSum]), W.print)
+```
+
+It covers what compute kernels need:
+
+- **Types**: scalars, vectors, square `f32` matrices, fixed and runtime-sized arrays, structures (`W.struct` gives a constructor and typed members) and atomics.
+- **Declarations**: `constant`, `override` (pipeline constants), `workgroup` and `privateVar` variables, `uniform` and `storage` bindings numbered by `group`, functions (`fn`) and `compute` entries with their built-ins and a checked workgroup size.
+- **Statements**: `let`, `var`, assignment and compound assignment, `if` (with `else if`), `switch`, `for`, `while`, `loop`, `break`, `continue`, `return`, and the `workgroupBarrier`, `storageBarrier` and `textureBarrier` barriers.
+- **Built-ins**: the numeric, vector and matrix functions, `select`, `arrayLength`, `bitcast`, bit operations, packing, the atomics (`atomicAdd`, `atomicCompareExchangeWeak`, …) and `workgroupUniformLoad`.
+- **Indirect dispatch**: `DispatchIndirectArgs` is the `{ x, y, z }` structure `dispatchWorkgroupsIndirect` reads.
+- **Layout**: `layout(type)` gives a host-shareable type's size, alignment, array stride and member offsets by WGSL's rules, so a buffer can be written to match.
+
+Misuse is refused when it happens or when linking: an operator between mismatched types, assigning to a `let`, read-only storage holding atomics, a body that gives the wrong type or doesn't return, a local shadowing a module-scope name it uses, two declarations with one name, two bindings in one slot, and recursion. Errors are `BuilderError`s with where and why.
+
+Not yet covered: vertex and fragment stages, textures and samplers, and `f16`.
 
 ## Testing
 

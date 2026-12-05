@@ -73,6 +73,27 @@ export default defineConfig({
         }
       },
       {
+        // The WGSL builder types expressions at the type level (`Expr<T>`)
+        // over one runtime class; its assertions are where the two meet, and
+        // the callable type constructors widen through `unknown`.
+        files: ["packages/codegen-wgsl/src/internal/builder/**", "packages/codegen-wgsl/src/Builder.ts"],
+        rules: {
+          "effect/require-safety-comment-for-type-assertion": "off",
+          "effect/casting-awareness": "off",
+          "typescript/no-unsafe-type-assertion": "off",
+          "effect/no-chained-type-assertions": "off",
+          "effect/avoid-any": "off"
+        }
+      },
+      {
+        // The Builder suite mixes naga checks, which await a child process,
+        // with snapshot tests, so snapshots take `expect` from the context.
+        files: ["packages/codegen-wgsl/test/Builder.test.ts"],
+        rules: {
+          "vitest/no-standalone-expect": "off"
+        }
+      },
+      {
         // The Doc layout engine runs over an explicit, mutable work stack so
         // document depth never reaches the call stack, and its per-node
         // dispatch indexes a handler table by `_tag`.
