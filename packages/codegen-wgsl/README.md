@@ -15,6 +15,7 @@
 | `Printer`                                                   | `type`, `expression`, `statement`, `declaration` and `module`, each turning a node into a `Doc` |
 | `Builder`                                                   | Typed expressions and statements in generators, linked into a module from its entry points      |
 | `Kernel`, `Philox`, `Matmul`, `PointTransform`, `RadixSort` | WebGPU compute kernels; see [Kernels](#kernels)                                                 |
+| `WebGpuBackend`                                             | effect-ext's `ComputeBackend` on WebGPU; see [WebGPU backend](#webgpu-backend)                  |
 
 Nodes follow the core package's [node convention](../codegen/README.md#defining-nodes): constructors validate their fields, so an out-of-range literal (`2147483648i`), a storage access mode on a `function` pointer or a `switch` without exactly one `default` can't be built, and printing never fails.
 
@@ -164,7 +165,7 @@ Not yet covered: vertex and fragment stages, textures and samplers, and `f16`.
 
 ## Kernels
 
-WebGPU compute kernels built with `Builder`, for effect-ext's backend-neutral `Kernel` descriptions and a few specialised passes. They take effect-ext's kernels as structural data, so this package doesn't depend on effect-ext.
+WebGPU compute kernels built with `Builder`, for effect-ext's backend-neutral `Kernel` descriptions and a few specialised passes. They take effect-ext's kernels as structural data, so they don't need effect-ext; only `WebGpuBackend` does.
 
 | Module           | What it gives you                                                                                                   |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -180,6 +181,27 @@ Each module is specialised on its kernel's dtypes and shapes, so a backend can c
 - **Reductions** and **scans** run one invocation per output run (per element of the remaining axes), looping along the axis.
 - **Histograms** count with `atomicAdd` into zeroed `u32` bins, over `[min, max]` with `max` in the last bin; NaN and out-of-range values are dropped.
 - Inputs are `f32`, `i32` or `u32`. WebGPU has no `f64`, so a kernel that reads or writes one fails with `UnsupportedKernel`, as does an unknown op.
+
+## WebGPU backend
+
+`WebGpuBackend` runs effect-ext's kernels on WebGPU as an effect-ext `ComputeBackend`, through the WebGPU services in `@thomasfosterau/effect-platform-worker-shared`. Both are optional peers that only this module imports, so it isn't re-exported from the package index: import `@thomasfosterau/effect-codegen-wgsl/WebGpuBackend`.
+
+```ts
+import * as WebGpuBackend from "@thomasfosterau/effect-codegen-wgsl/WebGpuBackend"
+import * as ComputeBackend from "@thomasfosterau/effect-ext/ComputeBackend"
+import * as Kernel from "@thomasfosterau/effect-ext/Kernel"
+import * as Gpu from "@thomasfosterau/effect-platform-worker-shared/Gpu"
+
+// Sums `xs` on the GPU.
+const total = ComputeBackend.compute(Kernel.reduce("sum"), [xs]).pipe(
+  Effect.provide(WebGpuBackend.layer.pipe(Layer.provide(Gpu.layer())))
+)
+```
+
+- Arrays stay in device buffers between runs; use the backend's `upload`, `allocate`, `run` and `download` to chain kernels without reading back.
+- It holds `f32`, `i32`, `u32` and `bool` arrays (bools one byte each), and refuses any other dtype with a `ComputeError`. Run effect-ext's `ComputeConformance.verify({ dtypes: ["f32", "i32", "u32", "bool"] })` on a device to compare it with the CPU backend.
+- Each kernel's plan and pipeline are cached for the backend's life, the pipeline by its WGSL source.
+- A shader, pipeline, buffer or lost-device failure is a `ComputeError`; an output of the wrong signature, or an array from another backend, is a defect.
 
 ## Testing
 

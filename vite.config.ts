@@ -91,8 +91,10 @@ export default defineConfig({
         // optional `axis` is absent rather than an `Option`.
         files: [
           "packages/codegen-wgsl/src/Kernel.ts",
+          "packages/codegen-wgsl/src/WebGpuBackend.ts",
           "packages/codegen-wgsl/src/internal/kernels/**",
-          "packages/codegen-wgsl/test/Kernel.test.ts"
+          "packages/codegen-wgsl/test/Kernel.test.ts",
+          "packages/codegen-wgsl/test/WebGpuBackend.test.ts"
         ],
         rules: {
           "effect/no-shape-in-symbol-names": "off"
