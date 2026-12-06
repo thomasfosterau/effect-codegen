@@ -42,9 +42,21 @@
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@thomasfosterau/effect-ext": "catalog:",
+    "@thomasfosterau/effect-platform-worker-shared": "catalog:",
     "effect": "catalog:"
   },
   "peerDependencies": {
+    "@thomasfosterau/effect-ext": "catalog:peers-compute",
+    "@thomasfosterau/effect-platform-worker-shared": "catalog:peers-compute",
     "effect": "catalog:peers"
+  },
+  "peerDependenciesMeta": {
+    "@thomasfosterau/effect-ext": {
+      "optional": true
+    },
+    "@thomasfosterau/effect-platform-worker-shared": {
+      "optional": true
+    }
   }
 }
