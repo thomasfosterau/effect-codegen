@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-codegen-wgsl
 
+## 0.2.0
+
+### Minor Changes
+
+- [#96](https://github.com/thomasfosterau/effect-codegen/pull/96) [`360bcae`](https://github.com/thomasfosterau/effect-codegen/commit/360bcae111725ad41b9ae670f22959a0bbc38b9b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `SpatialHash`, a GPU spatial-hash broad phase that finds the same pairs as effect-physics's `Broadphase.spatialHash`, and `Xpbd`, a kernel that steps many independent XPBD worlds at once (joints, muscles, distances, drives, ground contact) with `pack` and `unpack` between effect-physics worlds and its buffers.
+
+- [#94](https://github.com/thomasfosterau/effect-codegen/pull/94) [`aaa4484`](https://github.com/thomasfosterau/effect-codegen/commit/aaa4484b7390f90703ac1747d89384002684fea4) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add `WebGpuBackend`, effect-ext's `ComputeBackend` on WebGPU: arrays stay in device buffers, and kernels run as the passes `Kernel.plan` generates, with plans and pipelines cached. effect-ext and effect-platform-worker-shared are optional peers, needed only by this module. `UnsupportedKernel` now has a message.
+
 ## 0.1.0
 
 ### Minor Changes

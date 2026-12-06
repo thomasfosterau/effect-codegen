@@ -1,6 +1,6 @@
 {
   "name": "@thomasfosterau/effect-codegen-wgsl",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "WGSL (WebGPU Shading Language) syntax trees and printers for effect-codegen.",
   "bugs": {
     "url": "https://github.com/thomasfosterau/effect-codegen/issues"
