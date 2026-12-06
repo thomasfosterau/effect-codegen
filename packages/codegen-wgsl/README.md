@@ -15,6 +15,7 @@
 | `Printer`                                                   | `type`, `expression`, `statement`, `declaration` and `module`, each turning a node into a `Doc` |
 | `Builder`                                                   | Typed expressions and statements in generators, linked into a module from its entry points      |
 | `Kernel`, `Philox`, `Matmul`, `PointTransform`, `RadixSort` | WebGPU compute kernels; see [Kernels](#kernels)                                                 |
+| `SpatialHash`, `Xpbd`                                       | GPU broad phase and XPBD for many worlds; see [Physics](#physics)                               |
 
 Nodes follow the core package's [node convention](../codegen/README.md#defining-nodes): constructors validate their fields, so an out-of-range literal (`2147483648i`), a storage access mode on a `function` pointer or a `switch` without exactly one `default` can't be built, and printing never fails.
 
@@ -180,6 +181,25 @@ Each module is specialised on its kernel's dtypes and shapes, so a backend can c
 - **Reductions** and **scans** run one invocation per output run (per element of the remaining axes), looping along the axis.
 - **Histograms** count with `atomicAdd` into zeroed `u32` bins, over `[min, max]` with `max` in the last bin; NaN and out-of-range values are dropped.
 - Inputs are `f32`, `i32` or `u32`. WebGPU has no `f64`, so a kernel that reads or writes one fails with `UnsupportedKernel`, as does an unknown op.
+
+## Physics
+
+GPU counterparts of effect-physics's broad phase and XPBD solver. Like the kernels, they take effect-physics's data structurally, so this package doesn't depend on it.
+
+| Module        | What it gives you                                                                                                                 |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `SpatialHash` | `count`, `scan`, `fill` and `collect` kernels: the overlapping pairs among many boxes, the same pairs as `Broadphase.spatialHash` |
+| `Xpbd`        | `kernel`, one invocation per world stepping it a frame in substeps, and `pack` / `unpack` between `Xpbd.World`s and its buffers   |
+
+`Xpbd` is for many independent worlds at once (a crowd of ragdolls, or many trials of one scene), not one large world: each invocation solves its world's constraints in the CPU solver's order, so a GPU frame agrees with `Xpbd.step` up to `f32` rounding. It solves joints (muscles, hinges, cones), distance constraints, drives and ground contact with friction and rolling friction; `pack` refuses a world with collisions between its bodies turned on.
+
+```ts
+import * as Xpbd from "@thomasfosterau/effect-codegen-wgsl/Xpbd"
+
+const packed = Xpbd.pack(worlds) // write each buffer to the binding of the same name
+// Params: { h: dt / substeps, substeps, worlds: packed.count }; dispatch Xpbd.workgroups(packed.count)
+Xpbd.unpack(bodiesReadBack, worlds) // positions, orientations and velocities back into the worlds
+```
 
 ## Testing
 

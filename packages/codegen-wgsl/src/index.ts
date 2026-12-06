@@ -83,3 +83,17 @@ export * as PointTransform from "./PointTransform.ts"
  * @since 0.0.1
  */
 export * as RadixSort from "./RadixSort.ts"
+
+/**
+ * A spatial-hash broad phase: the overlapping pairs among many boxes.
+ *
+ * @since 0.0.1
+ */
+export * as SpatialHash from "./SpatialHash.ts"
+
+/**
+ * Many independent XPBD worlds stepped at once, one per invocation.
+ *
+ * @since 0.0.1
+ */
+export * as Xpbd from "./Xpbd.ts"

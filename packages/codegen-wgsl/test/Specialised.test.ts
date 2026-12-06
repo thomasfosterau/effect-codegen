@@ -2,6 +2,8 @@ import { describe, it } from "@effect/vitest"
 import * as Matmul from "@thomasfosterau/effect-codegen-wgsl/Matmul"
 import * as RadixSort from "@thomasfosterau/effect-codegen-wgsl/RadixSort"
 import * as PointTransform from "@thomasfosterau/effect-codegen-wgsl/PointTransform"
+import * as SpatialHash from "@thomasfosterau/effect-codegen-wgsl/SpatialHash"
+import * as Xpbd from "@thomasfosterau/effect-codegen-wgsl/Xpbd"
 import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
 import * as Arr from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -13,7 +15,12 @@ const kernels = [
   ["transform", PointTransform.kernel],
   ["radix-count", RadixSort.count],
   ["radix-scan", RadixSort.scan],
-  ["radix-scatter", RadixSort.scatter]
+  ["radix-scatter", RadixSort.scatter],
+  ["spatial-hash-count", SpatialHash.count],
+  ["spatial-hash-scan", SpatialHash.scan],
+  ["spatial-hash-fill", SpatialHash.fill],
+  ["spatial-hash-collect", SpatialHash.collect],
+  ["xpbd-step", Xpbd.kernel]
 ] as const
 
 const link = (label: string, entry: W.Entry) => Effect.map(W.compile(label, [entry]), W.print)

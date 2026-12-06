@@ -115,6 +115,16 @@ export default defineConfig({
         }
       },
       {
+        // Xpbd mirrors effect-physics's world structurally, whose joints and
+        // drives leave optional fields absent; packing runs over every body
+        // each frame, so it loops over typed arrays.
+        files: ["packages/codegen-wgsl/src/Xpbd.ts", "packages/codegen-wgsl/test/Xpbd.test.ts"],
+        rules: {
+          "effect/prefer-option-over-null": "off",
+          "effect/imperative-loops": "off"
+        }
+      },
+      {
         // The Builder suite mixes naga checks, which await a child process,
         // with snapshot tests, so snapshots take `expect` from the context.
         files: ["packages/codegen-wgsl/test/Builder.test.ts"],
