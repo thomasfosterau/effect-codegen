@@ -4,7 +4,7 @@ Read the [README](../README.md) first. Agents should also read [AGENTS.md](../AG
 
 ## Workflow
 
-- Branch off the default branch (`main`) and open a pull request into it; never commit to it directly. Open a draft PR as soon as you start, so others can see the work.
+- Branch off the default branch (`trunk`) and open a pull request into it; never commit to it directly. Open a draft PR as soon as you start, so others can see the work.
 - It is your job to get the PR green, reviewed and free of conflicts. Rebase rather than merging the default branch in; PRs are squash-merged with a conventional prefix (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`).
 - Found something out of scope? File an issue and carry on. Keep issue bodies evergreen: update the body with context, rationale and the proposed fix rather than appending comments.
 - Dependabot keeps dependencies current; update one by hand only when your change needs it or Dependabot can't (below).
@@ -40,7 +40,7 @@ Give it a `vite.config.ts` calling `packageConfig()` from `vite.package.ts`, a `
 
 ## Before you push
 
-Run `vp run ci` (format, lint, type gate, tests, build, `pnpm audit`). The pre-commit hook already ran the Fallow audit.
+Run `vp run ci` (format, lint, type gate, tests, build, `pnpm audit`). CI runs it on Node `lts`, and `vp run ci:node` (the suites and builds) on `latest`. The pre-commit hook already ran the Fallow audit.
 
 ## Changesets
 
@@ -62,4 +62,4 @@ Every change to a published package's behaviour or its emitted `.d.ts` (doc comm
 ### Tests
 
 - Tests live in `packages/<name>/test/**/*.test.ts`, use `@effect/vitest` (`it.effect` for effectful tests) and import packages by name. Prefer snapshots for printers and generated output.
-- Test logic, edge cases and regressions; don't test what the type system already enforces, or trivial code.
+- Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md). Test logic, edge cases and regressions; don't test what the type system already enforces, or trivial code.

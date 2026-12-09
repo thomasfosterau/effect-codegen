@@ -8,12 +8,12 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
-    branches: [main]
+    branches: [trunk]
   workflow_dispatch:
 
 concurrency:
   group: swift-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' }}
 
 permissions: {}
 

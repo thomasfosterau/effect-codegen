@@ -8,11 +8,15 @@ Read [README.md](README.md) and [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) fir
 - `vp check` and `vp run check` are different commands: format and lint, and the type gate. Run `vp run ci` before you push, and say in the PR whether it passed.
 - The `codegen` packages stay generic: they never depend on or mention a consumer such as effect-loco; `.fallowrc.json`'s boundaries enforce the imports, review enforces the wording.
 
+## Tests
+
+Follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): lints and type checks first; unit tests only for what they can't check, and never trivial; integration tests with mocked collaborators before end-to-end tests. Say in the PR which level a new test belongs to.
+
 ## Pull requests
 
 - **Write the PR body with the `pr` skill** from Matt Pocock's skills (`mattpocock-skills:pr`), filling in the repository's pull request template where there is one.
 - **Size PRs by judgment, not rules.** Fewer PRs are better: each one costs a CI run and can conflict with others, so don't slice a change into many small PRs. But don't hold back work that's ready to merge while a small remaining piece is finished: open it, and follow up. Keep each PR reviewable. An issue or a thread can take one PR or several, and one PR can cover several issues; do what makes sense.
-- **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/main` and push; a PR that conflicts with `main` isn't finished.
+- **Resolve merge conflicts before you hand a PR over.** Rebase onto `origin/trunk` and push; a PR that conflicts with `trunk` isn't finished.
 - **Mark the PR ready for review as soon as the initial draft is finished.** Don't wait for CI to run, for reviews, or for the owner to do it. Keep fixing CI failures and review findings on the ready PR.
 
 ## Fallow
