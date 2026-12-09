@@ -7,12 +7,12 @@ on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
   push:
-    branches: [main]
+    branches: [trunk]
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/trunk' }}
 
 permissions: {}
 
@@ -83,4 +83,5 @@ jobs:
           echo "$KTFMT_SHA256  $jar" | sha256sum -c -
           echo "KTFMT_JAR=$jar" >> "$GITHUB_ENV"
       - name: CI
-        run: vp run ci
+        # Format, lint and type checks don't depend on Node: the latest leg runs only ci:node.
+        run: vp run ${{ matrix.node == 'lts' && 'ci' || 'ci:node' }}
