@@ -10,9 +10,9 @@
   "format": false,
   "linked": [],
   "access": "public",
-  "baseBranch": "main",
+  "baseBranch": "trunk",
   "updateInternalDependencies": "patch",
   "ignore": [],
   "privatePackages": false,
-  "fixed": []
+  "fixed": [["@thomasfosterau/*"]]
 }
