@@ -12,7 +12,7 @@ catalog:
   "@effect/platform-node": 4.2.0
   # Moves with `@typescript/native` and vite-plus's oxlint and tsrs: read the
   # `components` table in node_modules/@effect/tsgo/dist/effect-tsgo.cjs first.
-  "@effect/tsgo": 0.73.4
+  "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.2.0
   "@enfect/oxlint": ^0.10.0
   "@types/node": ^26.6.11
@@ -20,18 +20,18 @@ catalog:
   "@thomasfosterau/effect-ext": ^0.6.0
   "@thomasfosterau/effect-platform-worker-shared": ^0.3.0
   # Must equal vite-plus's vitest.
-  "@vitest/coverage-istanbul": 5.1.1
+  "@vitest/coverage-istanbul": 5.1.2
   effect: 4.2.0
   fallow: 3.48.0
   # TS6 for JS-API consumers (the language service, `vp pack`'s declarations);
   # TS7 (`@typescript/native`, bin `tsc`) type-checks and must match @effect/tsgo.
   typescript: "npm:@typescript/typescript6@6.0.2"
-  "@typescript/native": "npm:typescript@7.0.2"
+  "@typescript/native": "npm:typescript@7.1.2"
   # `vite` and `vitest` equal what vite-plus itself depends on (`npm view
   # vite-plus@<v> dependencies`); `vite` no longer equals vite-plus.
-  vite-plus: 1.8.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.1
+  vite-plus: 1.12.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vitest: 5.1.2
   # wabt's Emscripten build, which the WASM tests validate printed modules with.
   wabt: 1.0.39
 
@@ -68,7 +68,7 @@ permissions:
     skills: [fallow]
 
 skills:
-  dirs: [.claude/skills]
+  dirs: [.claude/skills, .agents/skills]
 
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
