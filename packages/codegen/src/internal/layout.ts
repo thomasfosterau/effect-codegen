@@ -304,7 +304,10 @@ export const layout = (document: Doc.Doc, config: Config): string => {
       lineSuffixes.push({ indentation: command.indentation, mode: command.mode, doc: doc.doc })
     },
     Line: (doc, command) => {
-      if (command.mode === "break") return breakLine(command)
+      if (command.mode === "break") {
+        breakLine(command)
+        return
+      }
       if (!doc.soft) {
         current += " "
         column += 1
