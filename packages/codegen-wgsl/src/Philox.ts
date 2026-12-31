@@ -36,14 +36,15 @@ const mulhi = W.fn(
     ["b", W.u32]
   ],
   W.u32,
-  function* (a, b) {
-    const a0 = yield* W.let("a0", a.and(0xffff))
-    const a1 = yield* W.let("a1", a.shr(16))
-    const b0 = yield* W.let("b0", b.and(0xffff))
-    const b1 = yield* W.let("b1", b.shr(16))
+  function* (left, right) {
+    const a0 = yield* W.let("a0", left.and(0xffff))
+    const a1 = yield* W.let("a1", left.shr(16))
+    const b0 = yield* W.let("b0", right.and(0xffff))
+    const b1 = yield* W.let("b1", right.shr(16))
     const mid1 = yield* W.let("mid1", a1.mul(b0))
     const mid2 = yield* W.let("mid2", a0.mul(b1))
     const carry = yield* W.let("carry", a0.mul(b0).shr(16).add(mid1.and(0xffff)).add(mid2.and(0xffff)).shr(16))
+
     return a1.mul(b1).add(mid1.shr(16)).add(mid2.shr(16)).add(carry)
   }
 )
@@ -56,13 +57,13 @@ const philox = W.fn(
     ["p", Params]
   ],
   W.u32,
-  function* (a, p) {
-    const k0 = yield* W.var("k0", p.$.k0)
-    const k1 = yield* W.var("k1", p.$.k1)
-    const c0 = yield* W.var("c0", a)
-    const c1 = yield* W.var("c1", p.$.b)
-    const c2 = yield* W.var("c2", p.$.c)
-    const c3 = yield* W.var("c3", p.$.stream)
+  function* (firstExpr, secondExpr) {
+    const k0 = yield* W.var("k0", secondExpr.$.k0)
+    const k1 = yield* W.var("k1", secondExpr.$.k1)
+    const c0 = yield* W.var("c0", firstExpr)
+    const c1 = yield* W.var("c1", secondExpr.$.b)
+    const c2 = yield* W.var("c2", secondExpr.$.c)
+    const c3 = yield* W.var("c3", secondExpr.$.stream)
     yield* W.for("round", 0, 10, function* () {
       const hi0 = yield* W.let("hi0", mulhi(W.u32(M0), c0))
       const lo0 = yield* W.let("lo0", W.u32(M0).mul(c0))
@@ -75,6 +76,7 @@ const philox = W.fn(
       yield* W.compound(k0, "+=", W0)
       yield* W.compound(k1, "+=", W1)
     })
+
     return c0
   }
 )
@@ -95,9 +97,9 @@ const fill = (name: string, element: W.WType, convert: (word: W.Expr<W.ScalarT<"
     { workgroupSize, builtins: { gid: "global_invocation_id", groups: "num_workgroups" } },
     function* ({ gid, groups }) {
       const { params, out } = io.$
-      const i = yield* W.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
-      yield* W.if(i.lt(params.$.count), function* () {
-        yield* W.assign(out.at(i), convert(philox(i, params)))
+      const expr = yield* W.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
+      yield* W.if(expr.lt(params.$.count), function* () {
+        yield* W.assign(out.at(expr), convert(philox(expr, params)))
       })
     }
   )

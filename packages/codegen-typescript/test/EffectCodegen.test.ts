@@ -76,7 +76,7 @@ describe("fragments", () => {
   it("lays expressions and types out at the width given", ({ expect }) => {
     const module = new Codegen.Module()
     const value = module.declare("value")
-    const long = call("combine", ...Array.from({ length: 6 }, (_, i) => reference(id(`argument${i}`))))
+    const long = call("combine", ...Array.from({ length: 6 }, (_, index) => reference(id(`argument${index}`))))
     const source = module
       .define(value, [
         Codegen.code`export const ${value}: ${EffectCodegen.type(ref("Array", ref("number")))} = ${EffectCodegen.expression(long, { width: 40 })}`

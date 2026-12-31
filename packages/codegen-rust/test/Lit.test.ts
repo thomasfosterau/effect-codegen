@@ -3,7 +3,7 @@ import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -26,7 +26,7 @@ const floatWith = (value: number, suffix: Ast.FloatSuffix) =>
 const message = <A>(result: Result.Result<A, Schema.SchemaError>) =>
   Result.match(result, { onSuccess: () => "accepted", onFailure: (error) => error.message })
 
-const utf8 = (s: string) => Arr.fromIterable(new TextEncoder().encode(s))
+const utf8 = (text: string) => Array.fromIterable(new TextEncoder().encode(text))
 
 // Strings that stress escaping: quotes, backslashes, line breaks, NUL and
 // other controls, invisible format characters, astral code points, and text
@@ -53,7 +53,7 @@ const tricky = [
 describe("Printer.literal", () => {
   it("prints each kind of literal", (ctx) => {
     ctx.expect(
-      Arr.map(
+      Array.map(
         [
           str("hi"),
           str('a"b\\c', true),
@@ -97,7 +97,7 @@ describe("Printer.literal", () => {
   })
 
   it("uses as few hashes as a raw literal needs", () => {
-    expect(Arr.map(["a", 'a"b', 'a"#b', '"##'], (s) => print(str(s, true)))).toEqual([
+    expect(Array.map(["a", 'a"b', 'a"#b', '"##'], (text) => print(str(text, true)))).toEqual([
       'r"a"',
       'r#"a"b"#',
       'r##"a"#b"##',
@@ -134,56 +134,58 @@ describe("Printer.literal", () => {
 describeRust("literal syntax", () => {
   it("prints literals rustc parses", async () => {
     const lits: ReadonlyArray<Ast.Lit> = [
-      ...Arr.flatMap(tricky, (s) => [
-        str(s),
-        str(s, true),
-        cstr(s.replaceAll("\0", "")),
-        cstr(s.replaceAll("\0", ""), true)
+      ...Array.flatMap(tricky, (text) => [
+        str(text),
+        str(text, true),
+        cstr(text.replaceAll("\0", "")),
+        cstr(text.replaceAll("\0", ""), true)
       ]),
-      ...Arr.flatMap(tricky, (s) => [bstr(utf8(s)), bstr(utf8(s), true)]),
-      ...Arr.map(
-        Arr.makeBy(256, (n) => n),
-        (n) => new Ast.LitByte({ value: n })
+      ...Array.flatMap(tricky, (text) => [bstr(utf8(text)), bstr(utf8(text), true)]),
+      ...Array.map(
+        Array.makeBy(256, (index) => index),
+        (count) => new Ast.LitByte({ value: count })
       ),
-      ...Arr.map(["'", '"', "\\", "\n", "\0", "​", "😀", "a"], char),
+      ...Array.map(["'", '"', "\\", "\n", "\0", "​", "😀", "a"], char),
       int(0n, { base: "hex", suffix: "u128" }),
       int(2n ** 128n - 1n, { suffix: "u128" }),
       floatWith(0, "f32"),
       float(Number.MAX_VALUE),
       float(Number.MIN_VALUE)
     ]
-    const source = Arr.map(lits, (lit) => `const _: () = { let _ = ${print(lit)}; };`).join("\n")
+    const source = Array.map(lits, (lit) => `const _: () = { let _ = ${print(lit)}; };`).join("\n")
     expect(await parseErrors(source)).toEqual(Option.none())
   })
 })
 
 describeRustc("literal values", () => {
   it("reads back every string, C string and byte string as its value", async () => {
-    const cases = Arr.flatMap(tricky, (s) => {
-      const nulFree = s.replaceAll("\0", "")
+    const cases = Array.flatMap(tricky, (text) => {
+      const nulFree = text.replaceAll("\0", "")
       return [
-        { expr: `${print(str(s))}.as_bytes()`, bytes: utf8(s) },
-        { expr: `${print(str(s, true))}.as_bytes()`, bytes: utf8(s) },
+        { expr: `${print(str(text))}.as_bytes()`, bytes: utf8(text) },
+        { expr: `${print(str(text, true))}.as_bytes()`, bytes: utf8(text) },
         { expr: `${print(cstr(nulFree))}.to_bytes()`, bytes: utf8(nulFree) },
         { expr: `${print(cstr(nulFree, true))}.to_bytes()`, bytes: utf8(nulFree) },
-        { expr: print(bstr(utf8(s))), bytes: utf8(s) },
-        { expr: print(bstr(utf8(s), true)), bytes: utf8(s) }
+        { expr: print(bstr(utf8(text))), bytes: utf8(text) },
+        { expr: print(bstr(utf8(text), true)), bytes: utf8(text) }
       ]
     })
-    const chars = Arr.map(["'", '"', "\\", "\n", "\0", "​", "😀"], (c) => ({
-      expr: `${print(char(c))}.to_string().as_bytes()`,
-      bytes: utf8(c)
+    const chars = Array.map(["'", '"', "\\", "\n", "\0", "​", "😀"], (character) => ({
+      expr: `${print(char(character))}.to_string().as_bytes()`,
+      bytes: utf8(character)
     }))
-    const bytes = Arr.map(
-      Arr.makeBy(256, (n) => n),
-      (n) => ({
-        expr: `&[${print(new Ast.LitByte({ value: n }))}]`,
-        bytes: [n]
+    const bytes = Array.map(
+      Array.makeBy(256, (index) => index),
+      (count) => ({
+        expr: `&[${print(new Ast.LitByte({ value: count }))}]`,
+        bytes: [count]
       })
     )
     const all = [...cases, ...chars, ...bytes]
-    expect(Arr.map(await evaluateBytes(Arr.map(all, (c) => c.expr)), (b) => Arr.fromIterable(b))).toEqual(
-      Arr.map(all, (c) => c.bytes)
-    )
+    expect(
+      Array.map(await evaluateBytes(Array.map(all, (current) => current.expr)), (evaluateByte) =>
+        Array.fromIterable(evaluateByte)
+      )
+    ).toEqual(Array.map(all, (current) => current.bytes))
   })
 })

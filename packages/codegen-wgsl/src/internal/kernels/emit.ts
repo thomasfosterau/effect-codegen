@@ -1,11 +1,11 @@
 // Emits one WGSL module per kernel, specialised on its dtypes and shapes:
 // a backend caches pipelines by the plan's source.
 import * as Builder from "../../Builder.ts"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as R from "effect/Record"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Philox from "../../Philox.ts"
 import { type Kernel, type Spec, workgroupSize } from "./model.ts"
@@ -23,23 +23,25 @@ export class UnsupportedKernel extends Schema.TaggedError<
 // The builder types expressions by their WGSL type; kernels pick that type
 // from dtypes at run time, so they use the builder untyped.
 type E = any
-const W: E = Builder
+const currentBuilder: E = Builder
 
 type Scalar = "f32" | "i32" | "u32"
 
-export const size = (shape: ReadonlyArray<number>) => Arr.reduce(shape, 1, (a, b) => a * b)
+export const size = (shape: ReadonlyArray<number>) => Array.reduce(shape, 1, (total, second) => total * second)
 
 // `Arr.range` is never empty, so dimensions are counted here.
-const dims = (rank: number): ReadonlyArray<number> => (rank === 0 ? [] : Arr.range(0, rank - 1))
+const dims = (rank: number): ReadonlyArray<number> => (rank === 0 ? [] : Array.range(0, rank - 1))
 
 const strides = (shape: ReadonlyArray<number>): ReadonlyArray<number> =>
-  Arr.map(shape, (_, d) => size(Arr.drop(shape, d + 1)))
+  Array.map(shape, (_, index) => size(Array.drop(shape, index + 1)))
 
-const wgslType = (s: Scalar): Builder.WType => (s === "f32" ? W.f32 : s === "i32" ? W.i32 : W.u32)
+const wgslType = (scalar: Scalar): Builder.WType =>
+  scalar === "f32" ? currentBuilder.f32 : scalar === "i32" ? currentBuilder.i32 : currentBuilder.u32
 
-const construct = (s: Scalar): ((x: E) => E) => (s === "f32" ? W.f32 : s === "i32" ? W.i32 : W.u32)
+const construct = (scalar: Scalar): ((x: E) => E) =>
+  scalar === "f32" ? currentBuilder.f32 : scalar === "i32" ? currentBuilder.i32 : currentBuilder.u32
 
-const convert = (x: E, from: Scalar, to: Scalar): E => (from === to ? x : construct(to)(x))
+const convert = (item: E, from: Scalar, to: Scalar): E => (from === to ? item : construct(to)(item))
 
 export const unsupported = (kernel: string, reason: string) => new UnsupportedKernel({ kernel, reason })
 
@@ -49,30 +51,30 @@ const scalarOf = (kernel: string, dtype: string): Effect.Effect<Scalar, Unsuppor
     : Effect.fail(unsupported(kernel, `WebGPU kernels take f32, i32 and u32 inputs, not ${dtype}`))
 
 /** The flat index into `input` of output element `i`, broadcasting as NumPy does. */
-const broadcastIndex = (i: E, out: ReadonlyArray<number>, input: ReadonlyArray<number>): E => {
-  if (out.length === input.length && Arr.every(out, (n, d) => n === input[d])) {
-    return i
+const broadcastIndex = (item: E, out: ReadonlyArray<number>, input: ReadonlyArray<number>): E => {
+  if (out.length === input.length && Array.every(out, (count, index) => count === input[index])) {
+    return item
   }
   const outStrides = strides(out)
   const inStrides = strides(input)
   const offset = out.length - input.length
-  return Arr.reduce(dims(out.length), W.u32(0), (index, d) => {
-    const dim = d - offset
-    if (dim < 0 || input[dim] === 1 || out[d] === 1) {
+  return Array.reduce(dims(out.length), currentBuilder.u32(0), (index, delta) => {
+    const dim = delta - offset
+    if (dim < 0 || input[dim] === 1 || out[delta] === 1) {
       return index
     }
-    return index.add(i.div(outStrides[d]).rem(out[d]).mul(inStrides[dim]))
+    return index.add(item.div(outStrides[delta]).rem(out[delta]).mul(inStrides[dim]))
   })
 }
 
-/** The flat input index of the first element of output element `o`'s run along `axis`. */
-const runBase = (o: E, shape: ReadonlyArray<number>, axis: number): E => {
+/** The flat input index of the first element of output element `options`'s run along `axis`. */
+const runBase = (options: E, shape: ReadonlyArray<number>, axis: number): E => {
   const inStrides = strides(shape)
-  const rest = Arr.filter(dims(shape.length), (d) => d !== axis)
-  const restShape = Arr.map(rest, (d) => shape[d])
+  const rest = Array.filter(dims(shape.length), (dim) => dim !== axis)
+  const restShape = Array.map(rest, (delta) => shape[delta])
   const restStrides = strides(restShape)
-  return Arr.reduce(rest, W.u32(0), (index, d, k) =>
-    index.add(o.div(restStrides[k]).rem(restShape[k]).mul(inStrides[d]))
+  return Array.reduce(rest, currentBuilder.u32(0), (index, delta, position) =>
+    index.add(options.div(restStrides[position]).rem(restShape[position]).mul(inStrides[delta]))
   )
 }
 
@@ -83,21 +85,24 @@ export interface Emitted {
 }
 
 const entry = (name: string, invocations: number, body: (i: E) => E): Builder.Entry =>
-  W.compute(
+  currentBuilder.compute(
     name,
     { workgroupSize, builtins: { gid: "global_invocation_id", groups: "num_workgroups" } },
     function* ({ gid, groups }: E) {
-      const i = yield* W.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
-      yield* W.if(i.lt(invocations), () => body(i))
+      const letResult = yield* currentBuilder.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
+      yield* currentBuilder.if(letResult.lt(invocations), () => body(letResult))
     }
   )
 
 const outputs = (types: ReadonlyArray<Scalar>, out: Builder.WType) =>
-  W.group(
+  currentBuilder.group(
     0,
-    R.fromEntries([
-      ...Arr.map(types, (t, k) => [`input${k}`, W.storage(W.array(wgslType(t)))] as const),
-      ["output", W.storage(W.array(out), "read_write")] as const
+    Record.fromEntries([
+      ...Array.map(
+        types,
+        (type, index) => [`input${index}`, currentBuilder.storage(currentBuilder.array(wgslType(type)))] as const
+      ),
+      ["output", currentBuilder.storage(currentBuilder.array(out), "read_write")] as const
     ])
   )
 
@@ -116,99 +121,122 @@ const elementwise = (
   inShapes: ReadonlyArray<ReadonlyArray<number>>
 ): Effect.Effect<Emitted, UnsupportedKernel> =>
   Effect.gen(function* () {
-    const n = size(output.shape)
+    const count = size(output.shape)
     const isBool = output.dtype === "bool"
     const outType = isBool ? undefined : yield* scalarOf(name, output.dtype)
-    const io = outputs(types, isBool ? W.u32 : wgslType(outType ?? "f32"))
-    const read = Arr.map(
+
+    const io = outputs(types, isBool ? currentBuilder.u32 : wgslType(outType ?? "f32"))
+    const read = Array.map(
       types,
-      (_, k) => (i: E) => io.$[`input${k}`].at(broadcastIndex(i, output.shape, inShapes[k] ?? []))
+      (_, index) => (item: E) => io.$[`input${index}`].at(broadcastIndex(item, output.shape, inShapes[index] ?? []))
     )
-    const element = W.fn("element", [["i", W.u32]], isBool ? W.bool : wgslType(outType ?? "f32"), (i: E) =>
-      value((k) => read[k]?.(i))
+    const element = currentBuilder.fn(
+      "element",
+      [["i", currentBuilder.u32]],
+      isBool ? currentBuilder.bool : wgslType(outType ?? "f32"),
+      (item: E) => value((position) => read[position]?.(item))
     )
     const out = io.$.output
     if (!isBool) {
       return {
-        entry: entry(name, n, (i) => W.assign(out.at(i), element(i))),
-        invocations: n,
+        entry: entry(name, count, (item) => currentBuilder.assign(out.at(item), element(item))),
+        invocations: count,
         uniform: Option.none()
       }
     }
-    const words = Math.ceil(n / 4)
+    const words = Math.ceil(count / 4)
     return {
-      entry: entry(name, words, function* (w: E) {
-        const word = yield* W.var("word", W.u32(0))
+      entry: entry(name, words, function* (writer: E) {
+        const word = yield* currentBuilder.var("word", currentBuilder.u32(0))
         yield* Effect.forEach(
           BYTES,
-          (j): Effect.Effect<void, Builder.BuilderError, Builder.Block> =>
-            W.if(w.mul(4).add(j).lt(n), function* () {
-              yield* W.compound(word, "|=", W.select(W.u32(0), W.u32(1), element(w.mul(4).add(j))).shl(8 * j))
+          (byte): Effect.Effect<void, Builder.BuilderError, Builder.Block> =>
+            currentBuilder.if(writer.mul(4).add(byte).lt(count), function* () {
+              yield* currentBuilder.compound(
+                word,
+                "|=",
+                currentBuilder
+                  .select(currentBuilder.u32(0), currentBuilder.u32(1), element(writer.mul(4).add(byte)))
+                  .shl(8 * byte)
+              )
             }),
           { concurrency: 1 }
         )
-        yield* W.assign(out.at(w), word)
+        yield* currentBuilder.assign(out.at(writer), word)
       }),
       invocations: words,
       uniform: Option.none()
     }
   })
 
-const expm1 = (x: E): E => W.select(W.exp(x).sub(1), x.add(x.mul(x).mul(0.5)), W.abs(x).lt(1e-5))
+const expm1 = (item: E): E =>
+  currentBuilder.select(
+    currentBuilder.exp(item).sub(1),
+    item.add(item.mul(item).mul(0.5)),
+    currentBuilder.abs(item).lt(1e-5)
+  )
 
-const log1p = (x: E): E => {
-  const u = W.f32(1).add(x)
-  return W.select(W.log(u).mul(x).div(u.sub(1)), x, u.eq(1))
+const log1p = (item: E): E => {
+  const addResult = currentBuilder.f32(1).add(item)
+  return currentBuilder.select(currentBuilder.log(addResult).mul(item).div(addResult.sub(1)), item, addResult.eq(1))
 }
 
 const floatUnary: Readonly<Record<string, (x: E) => E>> = {
-  exp: W.exp,
+  exp: currentBuilder.exp,
   expm1,
-  log: W.log,
+  log: currentBuilder.log,
   log1p,
-  log2: W.log2,
-  log10: (x) => W.log2(x).mul(Math.LOG10E / Math.LOG2E),
-  sqrt: W.sqrt,
-  sin: W.sin,
-  cos: W.cos,
-  tan: W.tan,
-  tanh: W.tanh,
-  floor: W.floor,
-  ceil: W.ceil,
-  rint: W.round
+  log2: currentBuilder.log2,
+  log10: (item) => currentBuilder.log2(item).mul(Math.LOG10E / Math.LOG2E),
+  sqrt: currentBuilder.sqrt,
+  sin: currentBuilder.sin,
+  cos: currentBuilder.cos,
+  tan: currentBuilder.tan,
+  tanh: currentBuilder.tanh,
+  floor: currentBuilder.floor,
+  ceil: currentBuilder.ceil,
+  rint: currentBuilder.round
 }
 
 // Type-preserving ops work in the input's type; the rest in the output's float.
-const unaryValue = (op: string, t: Scalar, out: Scalar): Option.Option<(x: E) => E> =>
+const unaryValue = (op: string, scalar: Scalar, out: Scalar): Option.Option<(x: E) => E> =>
   Match.value(op).pipe(
-    Match.when("negative", () => Option.some((x: E) => (t === "u32" ? W.u32(0).sub(x) : x.neg()))),
-    Match.when("absolute", () => Option.some((x: E) => (t === "u32" ? x : W.abs(x)))),
-    Match.when("square", () => Option.some((x: E) => x.mul(x))),
-    Match.orElse(() => Option.map(Option.fromUndefinedOr(floatUnary[op]), (f) => (x: E) => f(convert(x, t, out))))
+    Match.when("negative", () =>
+      Option.some((item: E) => (scalar === "u32" ? currentBuilder.u32(0).sub(item) : item.neg()))
+    ),
+    Match.when("absolute", () => Option.some((item: E) => (scalar === "u32" ? item : currentBuilder.abs(item)))),
+    Match.when("square", () => Option.some((item: E) => item.mul(item))),
+    Match.orElse(() =>
+      Option.map(
+        Option.fromUndefinedOr(floatUnary[op]),
+        (transform) => (item: E) => transform(convert(item, scalar, out))
+      )
+    )
   )
 
-const ipow = (t: "i32" | "u32") =>
-  W.fn(
-    `pow_${t}`,
+const ipow = (text: "i32" | "u32") =>
+  currentBuilder.fn(
+    `pow_${text}`,
     [
-      ["base", wgslType(t)],
-      ["exponent", wgslType(t)]
+      ["base", wgslType(text)],
+      ["exponent", wgslType(text)]
     ],
-    wgslType(t),
+    wgslType(text),
     function* (base: E, exponent: E) {
-      const result = yield* W.var("result", construct(t)(1))
-      const b = yield* W.var("b", base)
-      const e = yield* W.var("e", exponent)
-      yield* W.if(t === "i32" ? e.lt(0) : W.truth(false), function* () {
-        yield* W.return(construct(t)(0))
+      const result = yield* currentBuilder.var("result", construct(text)(1))
+      const firstVarResult = yield* currentBuilder.var("b", base)
+      const secondVarResult = yield* currentBuilder.var("e", exponent)
+      yield* currentBuilder.if(text === "i32" ? secondVarResult.lt(0) : currentBuilder.truth(false), function* () {
+        yield* currentBuilder.return(construct(text)(0))
       })
-      yield* W.while(e.gt(0), function* () {
-        yield* W.if(e.and(1).eq(1), function* () {
-          yield* W.compound(result, "*=", b)
+      yield* currentBuilder.while(secondVarResult.gt(0), function* () {
+        yield* currentBuilder.if(secondVarResult.and(1).eq(1), function* () {
+          yield* currentBuilder.compound(result, "*=", firstVarResult)
         })
-        yield* W.compound(b, "*=", b)
-        yield* W.compound(e, ">>=", 1)
+        yield* currentBuilder.compound(firstVarResult, "*=", firstVarResult)
+        yield* currentBuilder.compound(secondVarResult, ">>=", 1)
       })
+
       return result
     }
   )
@@ -216,46 +244,52 @@ const ipow = (t: "i32" | "u32") =>
 const powers = { i32: ipow("i32"), u32: ipow("u32") }
 
 const comparisons: Readonly<Record<string, (a: E, b: E) => E>> = {
-  equal: (a, b) => a.eq(b),
-  notEqual: (a, b) => a.ne(b),
-  less: (a, b) => a.lt(b),
-  lessEqual: (a, b) => a.le(b),
-  greater: (a, b) => a.gt(b),
-  greaterEqual: (a, b) => a.ge(b)
+  equal: (left, right) => left.eq(right),
+  notEqual: (left, right) => left.ne(right),
+  less: (left, right) => left.lt(right),
+  lessEqual: (left, right) => left.le(right),
+  greater: (left, right) => left.gt(right),
+  greaterEqual: (left, right) => left.ge(right)
 }
 
-const promote = (a: Scalar, b: Scalar): Scalar =>
-  a === "f32" || b === "f32" ? "f32" : a === "i32" || b === "i32" ? "i32" : "u32"
+const promote = (left: Scalar, right: Scalar): Scalar =>
+  left === "f32" || right === "f32" ? "f32" : left === "i32" || right === "i32" ? "i32" : "u32"
 
-const binaryValue = (op: string, t: Scalar): Option.Option<(a: E, b: E) => E> =>
+const binaryValue = (op: string, scalar: Scalar): Option.Option<(a: E, b: E) => E> =>
   Match.value(op).pipe(
-    Match.when("add", () => Option.some((a: E, b: E) => a.add(b))),
-    Match.when("subtract", () => Option.some((a: E, b: E) => a.sub(b))),
-    Match.when("multiply", () => Option.some((a: E, b: E) => a.mul(b))),
-    Match.when("divide", () => Option.some((a: E, b: E) => a.div(b))),
-    Match.when("minimum", () => Option.some((a: E, b: E) => W.min(a, b))),
-    Match.when("maximum", () => Option.some((a: E, b: E) => W.max(a, b))),
-    Match.when("power", () => Option.some(t === "f32" ? (a: E, b: E) => W.pow(a, b) : (a: E, b: E) => powers[t](a, b))),
+    Match.when("add", () => Option.some((left: E, right: E) => left.add(right))),
+    Match.when("subtract", () => Option.some((left: E, right: E) => left.sub(right))),
+    Match.when("multiply", () => Option.some((left: E, right: E) => left.mul(right))),
+    Match.when("divide", () => Option.some((left: E, right: E) => left.div(right))),
+    Match.when("minimum", () => Option.some((left: E, right: E) => currentBuilder.min(left, right))),
+    Match.when("maximum", () => Option.some((left: E, right: E) => currentBuilder.max(left, right))),
+    Match.when("power", () =>
+      Option.some(
+        scalar === "f32"
+          ? (left: E, right: E) => currentBuilder.pow(left, right)
+          : (left: E, right: E) => powers[scalar](left, right)
+      )
+    ),
     Match.orElse(() => Option.none())
   )
 
 const unary = (kernel: Kernel & { _tag: "Unary" }, input: Spec, output: Spec) =>
   Effect.gen(function* () {
-    const t = yield* scalarOf("Unary", input.dtype)
+    const scalar = yield* scalarOf("Unary", input.dtype)
     const out = yield* scalarOf("Unary", output.dtype)
-    const f = yield* Effect.mapError(Effect.fromOption(unaryValue(kernel.op, t, out)), () =>
+    const transform = yield* Effect.mapError(Effect.fromOption(unaryValue(kernel.op, scalar, out)), () =>
       unsupported("Unary", `no ${kernel.op}`)
     )
-    return yield* elementwise(`unary_${kernel.op}`, [t], output, (read) => f(read(0)), [input.shape])
+    return yield* elementwise(`unary_${kernel.op}`, [scalar], output, (read) => transform(read(0)), [input.shape])
   })
 
-const binary = (kernel: Kernel & { _tag: "Binary" }, a: Spec, b: Spec, output: Spec) =>
+const binary = (kernel: Kernel & { _tag: "Binary" }, firstSpec: Spec, secondSpec: Spec, output: Spec) =>
   Effect.gen(function* () {
-    const ta = yield* scalarOf("Binary", a.dtype)
-    const tb = yield* scalarOf("Binary", b.dtype)
+    const ta = yield* scalarOf("Binary", firstSpec.dtype)
+    const tb = yield* scalarOf("Binary", secondSpec.dtype)
     const compare = comparisons[kernel.op]
     const work = compare === undefined ? yield* scalarOf("Binary", output.dtype) : promote(ta, tb)
-    const f =
+    const currentCompare =
       compare ??
       (yield* Effect.mapError(Effect.fromOption(binaryValue(kernel.op, work)), () =>
         unsupported("Binary", `no ${kernel.op}`)
@@ -264,35 +298,35 @@ const binary = (kernel: Kernel & { _tag: "Binary" }, a: Spec, b: Spec, output: S
       `binary_${kernel.op}`,
       [ta, tb],
       output,
-      (read) => f(convert(read(0), ta, work), convert(read(1), tb, work)),
-      [a.shape, b.shape]
+      (read) => currentCompare(convert(read(0), ta, work), convert(read(1), tb, work)),
+      [firstSpec.shape, secondSpec.shape]
     )
   })
 
 const normaliseAxis = (kernel: string, axis: Option.Option<number>, rank: number) =>
   Option.match(axis, {
     onNone: () => Effect.succeedNone,
-    onSome: (d) =>
-      d >= -rank && d < rank
-        ? Effect.succeedSome(d < 0 ? d + rank : d)
-        : Effect.fail(unsupported(kernel, `axis ${d} is out of range for rank ${rank}`))
+    onSome: (delta) =>
+      delta >= -rank && delta < rank
+        ? Effect.succeedSome(delta < 0 ? delta + rank : delta)
+        : Effect.fail(unsupported(kernel, `axis ${delta} is out of range for rank ${rank}`))
   })
 
 /** Each run is the elements along the axis, or the whole array without one. */
 const runs = (shape: ReadonlyArray<number>, axis: Option.Option<number>) =>
   Option.match(axis, {
-    onNone: () => ({ count: 1, extent: size(shape), stride: 1, base: (_: E): E => W.u32(0) }),
-    onSome: (d) => ({
-      count: size(shape) / Math.max(1, shape[d] ?? 1),
-      extent: shape[d] ?? 0,
-      stride: strides(shape)[d] ?? 1,
-      base: (o: E): E => runBase(o, shape, d)
+    onNone: () => ({ count: 1, extent: size(shape), stride: 1, base: (_: E): E => currentBuilder.u32(0) }),
+    onSome: (delta) => ({
+      count: size(shape) / Math.max(1, shape[delta] ?? 1),
+      extent: shape[delta] ?? 0,
+      stride: strides(shape)[delta] ?? 1,
+      base: (options: E): E => runBase(options, shape, delta)
     })
   })
 
 const reduce = (kernel: Kernel & { _tag: "Reduce" }, input: Spec, output: Spec) =>
   Effect.gen(function* () {
-    const t = yield* scalarOf("Reduce", input.dtype)
+    const scalar = yield* scalarOf("Reduce", input.dtype)
     const out = yield* scalarOf("Reduce", output.dtype)
     const axis = yield* normaliseAxis("Reduce", Option.fromUndefinedOr(kernel.axis), input.shape.length)
     const run = runs(input.shape, axis)
@@ -301,30 +335,32 @@ const reduce = (kernel: Kernel & { _tag: "Reduce" }, input: Spec, output: Spec) 
     if (run.extent === 0 && kernel.op !== "sum" && kernel.op !== "prod") {
       return yield* unsupported("Reduce", `${kernel.op} of an empty axis`)
     }
-    const io = outputs([t], wgslType(out))
+
+    const io = outputs([scalar], wgslType(out))
     const { input0, output: result } = io.$
-    const better = (x: E, best: E): E => (kernel.op === "min" || kernel.op === "argmin" ? x.lt(best) : x.gt(best))
+    const better = (item: E, best: E): E =>
+      kernel.op === "min" || kernel.op === "argmin" ? item.lt(best) : item.gt(best)
     const emitted: Emitted = {
-      entry: entry(`reduce_${kernel.op}`, count, function* (o: E) {
-        const base = yield* W.let("base", run.base(o))
-        const at = (k: E): E => input0.at(base.add(k.mul(run.stride)))
-        const element = (k: E): E => convert(at(k), t, isArg ? t : out)
+      entry: entry(`reduce_${kernel.op}`, count, function* (options: E) {
+        const base = yield* currentBuilder.let("base", run.base(options))
+        const at = (key: E): E => input0.at(base.add(key.mul(run.stride)))
+        const element = (key: E): E => convert(at(key), scalar, isArg ? scalar : out)
         if (kernel.op === "sum" || kernel.op === "prod") {
-          const acc = yield* W.var("acc", construct(out)(kernel.op === "sum" ? 0 : 1))
-          yield* W.for("k", 0, run.extent, function* (k: E) {
-            yield* W.compound(acc, kernel.op === "sum" ? "+=" : "*=", element(k))
+          const acc = yield* currentBuilder.var("acc", construct(out)(kernel.op === "sum" ? 0 : 1))
+          yield* currentBuilder.for("k", 0, run.extent, function* (key: E) {
+            yield* currentBuilder.compound(acc, kernel.op === "sum" ? "+=" : "*=", element(key))
           })
-          yield* W.assign(result.at(o), acc)
+          yield* currentBuilder.assign(result.at(options), acc)
         } else {
-          const best = yield* W.var("best", element(W.u32(0)))
-          const index = yield* W.var("index", W.u32(0))
-          yield* W.for("k", 1, run.extent, function* (k: E) {
-            yield* W.if(better(element(k), best), function* () {
-              yield* W.assign(best, element(k))
-              yield* W.assign(index, k)
+          const best = yield* currentBuilder.var("best", element(currentBuilder.u32(0)))
+          const index = yield* currentBuilder.var("index", currentBuilder.u32(0))
+          yield* currentBuilder.for("k", 1, run.extent, function* (key: E) {
+            yield* currentBuilder.if(better(element(key), best), function* () {
+              yield* currentBuilder.assign(best, element(key))
+              yield* currentBuilder.assign(index, key)
             })
           })
-          yield* W.assign(result.at(o), isArg ? W.i32(index) : best)
+          yield* currentBuilder.assign(result.at(options), isArg ? currentBuilder.i32(index) : best)
         }
       }),
       invocations: count,
@@ -335,20 +371,21 @@ const reduce = (kernel: Kernel & { _tag: "Reduce" }, input: Spec, output: Spec) 
 
 const scan = (kernel: Kernel & { _tag: "Scan" }, input: Spec, output: Spec) =>
   Effect.gen(function* () {
-    const t = yield* scalarOf("Scan", input.dtype)
+    const scalar = yield* scalarOf("Scan", input.dtype)
     const out = yield* scalarOf("Scan", output.dtype)
     const axis = yield* normaliseAxis("Scan", Option.fromUndefinedOr(kernel.axis), input.shape.length)
+
     const run = runs(input.shape, axis)
-    const io = outputs([t], wgslType(out))
+    const io = outputs([scalar], wgslType(out))
     const { input0, output: result } = io.$
     const emitted: Emitted = {
-      entry: entry(`scan_${kernel.op}`, run.count, function* (o: E) {
-        const base = yield* W.let("base", run.base(o))
-        const acc = yield* W.var("acc", construct(out)(0))
-        yield* W.for("k", 0, run.extent, function* (k: E) {
-          const at = yield* W.let("at", base.add(k.mul(run.stride)))
-          yield* W.compound(acc, "+=", convert(input0.at(at), t, out))
-          yield* W.assign(result.at(at), acc)
+      entry: entry(`scan_${kernel.op}`, run.count, function* (options: E) {
+        const base = yield* currentBuilder.let("base", run.base(options))
+        const acc = yield* currentBuilder.var("acc", construct(out)(0))
+        yield* currentBuilder.for("k", 0, run.extent, function* (key: E) {
+          const at = yield* currentBuilder.let("at", base.add(key.mul(run.stride)))
+          yield* currentBuilder.compound(acc, "+=", convert(input0.at(at), scalar, out))
+          yield* currentBuilder.assign(result.at(at), acc)
         })
       }),
       invocations: run.extent === 0 ? 0 : run.count,
@@ -359,47 +396,54 @@ const scan = (kernel: Kernel & { _tag: "Scan" }, input: Spec, output: Spec) =>
 
 const histogram = (kernel: Kernel & { _tag: "Histogram" }, input: Spec) =>
   Effect.gen(function* () {
-    const t = yield* scalarOf("Histogram", input.dtype)
+    const scalar = yield* scalarOf("Histogram", input.dtype)
     if (!(kernel.max > kernel.min) || !Number.isInteger(kernel.bins) || kernel.bins < 1) {
       return yield* unsupported("Histogram", "needs whole bins ≥ 1 and max > min")
     }
-    const io = outputs([t], W.atomic(W.u32))
+
+    const io = outputs([scalar], currentBuilder.atomic(currentBuilder.u32))
     const { input0, output: counts } = io.$
-    const n = size(input.shape)
+    const count = size(input.shape)
     const scale = kernel.bins / (kernel.max - kernel.min)
     const emitted: Emitted = {
-      entry: entry("histogram", n, function* (i: E) {
-        const x = yield* W.let("x", convert(input0.at(i), t, "f32"))
-        yield* W.if(x.ge(kernel.min).and(x.le(kernel.max)), function* () {
-          const bin = yield* W.let("bin", W.min(W.u32(W.floor(x.sub(kernel.min).mul(scale))), kernel.bins - 1))
-          yield* W.exec(W.atomicAdd(counts.at(bin), 1))
+      entry: entry("histogram", count, function* (item: E) {
+        const letResult = yield* currentBuilder.let("x", convert(input0.at(item), scalar, "f32"))
+        yield* currentBuilder.if(letResult.ge(kernel.min).and(letResult.le(kernel.max)), function* () {
+          const bin = yield* currentBuilder.let(
+            "bin",
+            currentBuilder.min(
+              currentBuilder.u32(currentBuilder.floor(letResult.sub(kernel.min).mul(scale))),
+              kernel.bins - 1
+            )
+          )
+          yield* currentBuilder.exec(currentBuilder.atomicAdd(counts.at(bin), 1))
         })
       }),
-      invocations: n,
+      invocations: count,
       uniform: Option.none()
     }
     return emitted
   })
 
-const arityError = (kernel: Kernel, k: number, given: number) =>
-  unsupported(kernel._tag, `takes ${k} inputs, given ${given}`)
+const arityError = (kernel: Kernel, position: number, given: number) =>
+  unsupported(kernel._tag, `takes ${position} inputs, given ${given}`)
 
 const one = (kernel: Kernel, specs: ReadonlyArray<Spec>) =>
-  Arr.match(specs, {
+  Array.match(specs, {
     onEmpty: () => Effect.fail(arityError(kernel, 1, 0)),
-    onNonEmpty: ([a, ...rest]) =>
-      Arr.isReadonlyArrayEmpty(rest) ? Effect.succeed(a) : Effect.fail(arityError(kernel, 1, specs.length))
+    onNonEmpty: ([spec, ...rest]) =>
+      Array.isReadonlyArrayEmpty(rest) ? Effect.succeed(spec) : Effect.fail(arityError(kernel, 1, specs.length))
   })
 
 const two = (kernel: Kernel, specs: ReadonlyArray<Spec>) =>
-  Arr.match(specs, {
+  Array.match(specs, {
     onEmpty: () => Effect.fail(arityError(kernel, 2, 0)),
-    onNonEmpty: ([a, ...rest]) =>
-      Arr.match(rest, {
+    onNonEmpty: ([spec, ...rest]) =>
+      Array.match(rest, {
         onEmpty: () => Effect.fail(arityError(kernel, 2, 1)),
-        onNonEmpty: ([b, ...more]) =>
-          Arr.isReadonlyArrayEmpty(more)
-            ? Effect.succeed([a, b] as const)
+        onNonEmpty: ([other, ...more]) =>
+          Array.isReadonlyArrayEmpty(more)
+            ? Effect.succeed([spec, other] as const)
             : Effect.fail(arityError(kernel, 2, specs.length))
       })
   })
@@ -413,7 +457,7 @@ export interface PhiloxWords {
 
 const philox = (kernel: Extract<Kernel, { _tag: "Philox" }>, words: Option.Option<PhiloxWords>) => {
   const count = size(kernel.shape)
-  const [b, c] = kernel.keys
+  const [second, third] = kernel.keys
   return kernel.dtype === "f64"
     ? Effect.fail(unsupported("Philox", "WebGPU has no f64"))
     : Option.match(words, {
@@ -422,7 +466,7 @@ const philox = (kernel: Extract<Kernel, { _tag: "Philox" }>, words: Option.Optio
           Effect.succeed({
             entry: kernel.dtype === "u32" ? Philox.u32 : Philox.f32,
             invocations: count,
-            uniform: Option.some(new Uint32Array([k0, k1, stream, b, c, count]))
+            uniform: Option.some(new Uint32Array([k0, k1, stream, second, third, count]))
           })
       })
 }
@@ -436,11 +480,13 @@ export const emit = (
 ): Effect.Effect<Emitted, UnsupportedKernel> =>
   Match.value(kernel).pipe(
     Match.discriminatorsExhaustive("_tag")({
-      Unary: (k) => Effect.flatMap(one(k, specs), (a) => unary(k, a, output)),
-      Binary: (k) => Effect.flatMap(two(k, specs), ([a, b]) => binary(k, a, b, output)),
-      Reduce: (k) => Effect.flatMap(one(k, specs), (a) => reduce(k, a, output)),
-      Scan: (k) => Effect.flatMap(one(k, specs), (a) => scan(k, a, output)),
-      Histogram: (k) => Effect.flatMap(one(k, specs), (a) => histogram(k, a)),
-      Philox: (k) => (Arr.isReadonlyArrayEmpty(specs) ? philox(k, words) : Effect.fail(arityError(k, 0, specs.length)))
+      Unary: (key) => Effect.flatMap(one(key, specs), (spec) => unary(key, spec, output)),
+      Binary: (key) =>
+        Effect.flatMap(two(key, specs), ([firstSpec, secondSpec]) => binary(key, firstSpec, secondSpec, output)),
+      Reduce: (key) => Effect.flatMap(one(key, specs), (spec) => reduce(key, spec, output)),
+      Scan: (key) => Effect.flatMap(one(key, specs), (spec) => scan(key, spec, output)),
+      Histogram: (key) => Effect.flatMap(one(key, specs), (spec) => histogram(key, spec)),
+      Philox: (key) =>
+        Array.isReadonlyArrayEmpty(specs) ? philox(key, words) : Effect.fail(arityError(key, 0, specs.length))
     })
   )

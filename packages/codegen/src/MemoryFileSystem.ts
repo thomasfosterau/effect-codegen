@@ -6,7 +6,7 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
@@ -15,8 +15,8 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as PlatformError from "effect/PlatformError"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 
 type Entry = { readonly _tag: "File"; readonly data: Uint8Array } | { readonly _tag: "Directory" }
 
@@ -30,87 +30,95 @@ const directory: Entry = { _tag: "Directory" }
  * @since 0.0.0
  * @category layers
  */
-export const layer = (files: R.ReadonlyRecord<string, string> = {}): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
+export const layer = (
+  files: Record.ReadonlyRecord<string, string> = {}
+): Layer.Layer<FileSystem.FileSystem | Path.Path> =>
   Layer.effect(FileSystem.FileSystem)(
     Effect.gen(function* () {
       const path = yield* Path.Path
       const fs = make(path)
       yield* Effect.forEach(
-        R.toEntries(files),
+        Record.toEntries(files),
         ([file, text]) =>
           fs
             .makeDirectory(path.dirname(path.resolve("/", file)), { recursive: true })
             .pipe(Effect.andThen(fs.writeFileString(file, text)), Effect.orDie),
         { concurrency: 1 }
       )
+
       return fs
     })
   ).pipe(Layer.provideMerge(Path.layer))
 
-const fail = (tag: PlatformError.SystemErrorTag, method: string, p: string) =>
-  Effect.fail(PlatformError.systemError({ _tag: tag, module: "FileSystem", method, pathOrDescriptor: p }))
+const fail = (tag: PlatformError.SystemErrorTag, method: string, path: string) =>
+  Effect.fail(PlatformError.systemError({ _tag: tag, module: "FileSystem", method, pathOrDescriptor: path }))
 
 const make = (path: Path.Path): FileSystem.FileSystem => {
   const entries = MutableHashMap.make<Array<readonly [string, Entry]>>(["/", directory])
-  const resolve = (p: string) => path.resolve("/", p)
-  const get = (p: string) => MutableHashMap.get(entries, p)
-  const isDirectory = (p: string) => Option.exists(get(p), P.isTagged("Directory"))
+  const resolve = (text: string) => path.resolve("/", text)
+  const get = (text: string) => MutableHashMap.get(entries, text)
+  const isDirectory = (text: string) => Option.exists(get(text), Predicate.isTagged("Directory"))
 
-  const makeDirectory = (p: string, recursive: boolean): Effect.Effect<void, PlatformError.PlatformError> =>
-    Option.match(get(p), {
+  const makeDirectory = (text: string, recursive: boolean): Effect.Effect<void, PlatformError.PlatformError> =>
+    Option.match(get(text), {
       onSome: (entry) =>
-        recursive && P.isTagged(entry, "Directory") ? Effect.void : fail("AlreadyExists", "makeDirectory", p),
+        recursive && Predicate.isTagged(entry, "Directory")
+          ? Effect.void
+          : fail("AlreadyExists", "makeDirectory", text),
       onNone: () => {
-        const parent = path.dirname(p)
+        const parent = path.dirname(text)
         const ensureParent = recursive
           ? makeDirectory(parent, true)
           : isDirectory(parent)
             ? Effect.void
-            : fail("NotFound", "makeDirectory", p)
+            : fail("NotFound", "makeDirectory", text)
         return Effect.andThen(
           ensureParent,
-          Effect.sync(() => MutableHashMap.set(entries, p, directory))
+          Effect.sync(() => MutableHashMap.set(entries, text, directory))
         )
       }
     })
 
-  const readFile = (p: string) =>
-    Option.match(get(p), {
-      onNone: () => fail("NotFound", "readFile", p),
+  const readFile = (text: string) =>
+    Option.match(get(text), {
+      onNone: () => fail("NotFound", "readFile", text),
       onSome: (entry) =>
-        P.isTagged(entry, "File") ? Effect.succeed(Uint8Array.from(entry.data)) : fail("BadResource", "readFile", p)
+        Predicate.isTagged(entry, "File")
+          ? Effect.succeed(Uint8Array.from(entry.data))
+          : fail("BadResource", "readFile", text)
     })
 
-  const writeFile = (p: string, data: Uint8Array) =>
-    !isDirectory(path.dirname(p))
-      ? fail("NotFound", "writeFile", p)
-      : isDirectory(p)
-        ? fail("BadResource", "writeFile", p)
+  const writeFile = (text: string, data: Uint8Array) =>
+    !isDirectory(path.dirname(text))
+      ? fail("NotFound", "writeFile", text)
+      : isDirectory(text)
+        ? fail("BadResource", "writeFile", text)
         : Effect.sync(() => {
-            MutableHashMap.set(entries, p, { _tag: "File", data: Uint8Array.from(data) })
+            MutableHashMap.set(entries, text, { _tag: "File", data: Uint8Array.from(data) })
           })
 
   return FileSystem.makeNoop({
-    access: (p) => Effect.suspend(() => (Option.isSome(get(resolve(p))) ? Effect.void : fail("NotFound", "access", p))),
-    exists: (p) => Effect.sync(() => MutableHashMap.has(entries, resolve(p))),
-    makeDirectory: (p, options) => Effect.suspend(() => makeDirectory(resolve(p), options?.recursive ?? false)),
-    readDirectory: (p) =>
+    access: (text) =>
+      Effect.suspend(() => (Option.isSome(get(resolve(text))) ? Effect.void : fail("NotFound", "access", text))),
+    exists: (text) => Effect.sync(() => MutableHashMap.has(entries, resolve(text))),
+    makeDirectory: (text, options) => Effect.suspend(() => makeDirectory(resolve(text), options?.recursive ?? false)),
+    readDirectory: (text) =>
       Effect.suspend(() => {
-        const dir = resolve(p)
+        const dir = resolve(text)
         return isDirectory(dir)
           ? Effect.succeed(
               pipe(
-                Arr.fromIterable(MutableHashMap.keys(entries)),
-                Arr.filter((key) => key !== dir && path.dirname(key) === dir),
-                Arr.map((key) => path.basename(key))
+                Array.fromIterable(MutableHashMap.keys(entries)),
+                Array.filter((key) => key !== dir && path.dirname(key) === dir),
+                Array.map((key) => path.basename(key))
               )
             )
-          : fail("NotFound", "readDirectory", p)
+          : fail("NotFound", "readDirectory", text)
       }),
-    readFile: (p) => Effect.suspend(() => readFile(resolve(p))),
-    readFileString: (p, encoding) =>
+    readFile: (text) => Effect.suspend(() => readFile(resolve(text))),
+    readFileString: (text, encoding) =>
       Effect.flatMap(
-        Effect.suspend(() => readFile(resolve(p))),
+        Effect.suspend(() => readFile(resolve(text))),
         (data) =>
           Effect.try({
             try: () => new TextDecoder(encoding).decode(data),
@@ -123,7 +131,7 @@ const make = (path: Path.Path): FileSystem.FileSystem => {
               })
           })
       ),
-    writeFile: (p, data) => Effect.suspend(() => writeFile(resolve(p), data)),
-    writeFileString: (p, text) => Effect.suspend(() => writeFile(resolve(p), new TextEncoder().encode(text)))
+    writeFile: (text, data) => Effect.suspend(() => writeFile(resolve(text), data)),
+    writeFileString: (part, text) => Effect.suspend(() => writeFile(resolve(part), new TextEncoder().encode(text)))
   })
 }

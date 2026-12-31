@@ -55,6 +55,19 @@ export default defineConfig({
       "vite-plus/prefer-vite-plus-imports": "error"
     },
     overrides: [
+      // `Identifier.make` and `Ident.make` validate a name into a value; neither
+      // is a service, and the rule matches the `make` name alone.
+      {
+        files: [
+          "packages/codegen-csharp/src/Lowering.ts",
+          "packages/codegen-rust/src/Lowering.ts",
+          "packages/codegen-swift/src/Lowering.ts",
+          "packages/codegen-typescript/src/EffectCodegen.ts",
+          "packages/codegen-typescript/src/Lowering.ts",
+          "packages/codegen-wgsl/src/internal/builder/core.ts"
+        ],
+        rules: { "effect/no-service-constructor-imports": "off" }
+      },
       {
         files: ["**/{test,examples,scripts}/**"],
         rules: {
@@ -141,7 +154,7 @@ export default defineConfig({
         files: ["packages/codegen/src/internal/layout.ts"],
         rules: {
           "effect/imperative-loops": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-option-over-null": "off",
           "effect/avoid-native-object-helpers": "off",
           "effect/casting-awareness": "off",

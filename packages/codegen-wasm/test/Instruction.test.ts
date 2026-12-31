@@ -5,7 +5,7 @@ import * as I from "@thomasfosterau/effect-codegen-wasm/Instruction"
 import * as M from "@thomasfosterau/effect-codegen-wasm/Module"
 import * as Wat from "@thomasfosterau/effect-codegen-wasm/Printer"
 import * as T from "@thomasfosterau/effect-codegen-wasm/Types"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import { assemble, validate } from "./wat.ts"
@@ -82,8 +82,10 @@ const programs: ReadonlyArray<M.ModuleField> = [
 
 // What the programs export, checked when the instance is decoded.
 const Exports = Schema.Struct({
-  fac: Schema.declare((u): u is (n: bigint) => bigint => P.isFunction(u)),
-  copy: Schema.declare((u): u is (dst: number, src: number, len: number) => void => P.isFunction(u)),
+  fac: Schema.declare((input): input is (n: bigint) => bigint => Predicate.isFunction(input)),
+  copy: Schema.declare((input): input is (dst: number, src: number, len: number) => void =>
+    Predicate.isFunction(input)
+  ),
   memory: Schema.instanceOf(WebAssembly.Memory)
 })
 
@@ -230,13 +232,16 @@ describe("instructions", () => {
 
 describe("README", () => {
   it("prints the function body example as shown", () => {
-    const a = id("a")
-    const b = id("b")
+    const firstIdentifier = id("a")
+    const secondIdentifier = id("b")
     const add = new M.Func({
       exports: ["add"],
-      type: sig([new T.Param({ id: a, type: "i32" }), new T.Param({ id: b, type: "i32" })], ["i32"]),
+      type: sig(
+        [new T.Param({ id: firstIdentifier, type: "i32" }), new T.Param({ id: secondIdentifier, type: "i32" })],
+        ["i32"]
+      ),
       locals: [],
-      body: [op("i32.add", new I.LocalGet({ index: a }), new I.LocalGet({ index: b }))]
+      body: [op("i32.add", new I.LocalGet({ index: firstIdentifier }), new I.LocalGet({ index: secondIdentifier }))]
     })
     const flat = module([add], "flat")
     const folded = module([add], "folded")

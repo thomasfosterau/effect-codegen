@@ -5,7 +5,7 @@ import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-csharp/Literal"
 import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import {
   args,
   array,
@@ -38,10 +38,10 @@ const print = (node: Ast.CompilationUnit): string => Printer.print(CSharpPrinter
 const attribute = (dotted: string, ...values: ReadonlyArray<Ast.Expression>): Ast.AttributeList =>
   new Ast.AttributeList({
     attributes: [
-      Arr.isReadonlyArrayNonEmpty(values)
+      Array.isReadonlyArrayNonEmpty(values)
         ? new Ast.Attribute({
             name: named(dotted),
-            arguments: Arr.map(values, (expression) => new Ast.AttributeArgument({ expression }))
+            arguments: Array.map(values, (expression) => new Ast.AttributeArgument({ expression }))
           })
         : new Ast.Attribute({ name: named(dotted) })
     ]
@@ -476,7 +476,7 @@ describe("Printer.compilationUnit", () => {
   })
 
   it("writes modifiers in the conventional order", ({ expect }) => {
-    const all = Arr.reverse(Ast.Modifier.literals)
+    const all = Array.reverse(Ast.Modifier.literals)
     expect(Printer.print(CSharpPrinter.member(field(all, int, "x")))).toBe(`${Ast.Modifier.literals.join(" ")} int x;`)
   })
 

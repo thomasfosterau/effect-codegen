@@ -25,8 +25,8 @@ catalogs:
       specifier: 4.2.0
       version: 4.2.0
     '@enfect/oxlint':
-      specifier: ^0.10.0
-      version: 0.10.1
+      specifier: ^0.15.0
+      version: 0.15.0
     '@thomasfosterau/effect-ext':
       specifier: ^0.6.0
       version: 0.6.0
@@ -84,7 +84,7 @@ importers:
         version: 4.2.0(effect@4.2.0)(vitest@5.1.2)
       '@enfect/oxlint':
         specifier: 'catalog:'
-        version: 0.10.1
+        version: 0.15.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.11
@@ -431,8 +431,8 @@ packages:
       effect: 4.2.0
       vitest: 5.1.2
 
-  '@enfect/oxlint@0.10.1':
-    resolution: {integrity: sha512-UuhRFRoPQ/LRp4JxqAG85qN0H+DKMiA7ThS2nbE3mCkMPyUCznqhgDn8y8WvfKy5Kbst96tjfAVMZk63pqM1zg==}
+  '@enfect/oxlint@0.15.0':
+    resolution: {integrity: sha512-DsKjAdO+QMCU+eJkbMO1GJtF7v6z8yYgIDgg359OiSRMQr/c/KlII9RyFvzKNbjQ7Om9X/6I0Io5GYPoA77KDQ==}
 
   '@fallow-cli/darwin-arm64@4.1.0':
     resolution: {integrity: sha512-25F7pk3sz8J2w6CLmikfCCp7wbNqmW5Q+wIWUqMcZKj9b7B0mb1dNHA4ZRnQG1e42/ZfwafAnq0oa608fvicSw==}
@@ -763,10 +763,6 @@ packages:
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
-
-  '@oxlint/plugins@1.96.0':
-    resolution: {integrity: sha512-BeFxs0TMVwJgHRbGGRsnTqgCgs3nst0VcCirPJAlxxezvJekrL321ZIpyQ5TwP3QomZtYzeL494gys/kmeM1ZQ==}
-    engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@oxlint/plugins@1.99.0':
     resolution: {integrity: sha512-CjStYF1dca8eRftFH/oCDUCYSBOngmO191mve1OuDX4uPQKiHOHaG9zIeip1DTedkzXDyPfrQT5YuqLU0aalZw==}
@@ -1395,8 +1391,8 @@ packages:
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
-  effect-oxlint@0.4.0:
-    resolution: {integrity: sha512-IA3ihFKGK0JoZVSPPgPP58988jj4PZ5/asFOhaSYHwDyRRRbkBJn7FX8RiPi++MFpXQvb+3fQpKdPzOvUK9xPQ==}
+  effect-oxlint@0.5.1:
+    resolution: {integrity: sha512-c7ugoMbQhgadXx8ZdQBZlGXqk9BSF2hIMMHCvwBrT+p+yDGl+L92ZonZlPytXMLCpmID2d+2LUg6ceVLwCMOsQ==}
     peerDependencies:
       effect: 4.2.0
 
@@ -2006,11 +2002,11 @@ snapshots:
       effect: 4.2.0
       vitest: 5.1.2(@types/node@26.6.11)(@vitest/browser-preview@5.1.2)(@vitest/coverage-istanbul@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.11)(@typescript/typescript6@6.0.2)(yaml@2.9.1))
 
-  '@enfect/oxlint@0.10.1':
+  '@enfect/oxlint@0.15.0':
     dependencies:
-      '@oxlint/plugins': 1.96.0
+      '@oxlint/plugins': 1.99.0
       effect: 4.2.0
-      effect-oxlint: 0.4.0(effect@4.2.0)
+      effect-oxlint: 0.5.1(effect@4.2.0)
 
   '@fallow-cli/darwin-arm64@4.1.0':
     optional: true
@@ -2191,8 +2187,6 @@ snapshots:
 
   '@oxlint/binding-win32-x64-msvc@1.99.0':
     optional: true
-
-  '@oxlint/plugins@1.96.0': {}
 
   '@oxlint/plugins@1.99.0': {}
 
@@ -2595,9 +2589,9 @@ snapshots:
 
   dom-accessibility-api@0.5.16: {}
 
-  effect-oxlint@0.4.0(effect@4.2.0):
+  effect-oxlint@0.5.1(effect@4.2.0):
     dependencies:
-      '@oxlint/plugins': 1.96.0
+      '@oxlint/plugins': 1.99.0
       effect: 4.2.0
 
   effect@4.2.0: {}

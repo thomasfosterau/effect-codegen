@@ -3,7 +3,7 @@ import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import { bound, id, int, lt, path, ty, variable } from "./support/build.ts"
 import { describeRust, parseErrors } from "./support/rustfmt.ts"
@@ -230,6 +230,6 @@ describe("Printer.item", () => {
 
 describeRust("item syntax", () => {
   it("prints items rustc parses", async () => {
-    expect(await parseErrors(Arr.map(examples, ([, node]) => print(node)).join("\n"))).toEqual(Option.none())
+    expect(await parseErrors(Array.map(examples, ([, node]) => print(node)).join("\n"))).toEqual(Option.none())
   })
 })

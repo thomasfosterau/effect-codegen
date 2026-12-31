@@ -12,9 +12,9 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as ChildProcess from "effect/process/ChildProcess"
-import * as R from "effect/Record"
+import * as Record from "effect/Record"
 import * as Stream from "effect/Stream"
 
 const checker = Config.option(Config.NonEmptyString("CSHARP_CHECKER"))
@@ -28,7 +28,7 @@ type Mode = "parse" | "library" | "run"
 export type Sources = string | Readonly<Record<string, string>>
 
 const files = (sources: Sources): Readonly<Record<string, string>> =>
-  P.isString(sources) ? { "Program.cs": sources } : sources
+  Predicate.isString(sources) ? { "Program.cs": sources } : sources
 
 const run = (dll: string, mode: Mode, sources: Readonly<Record<string, string>>) =>
   Effect.scoped(
@@ -36,7 +36,7 @@ const run = (dll: string, mode: Mode, sources: Readonly<Record<string, string>>)
       const fs = yield* FileSystem.FileSystem
       const path = yield* Path.Path
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "codegen-csharp-" })
-      const names = R.keys(sources)
+      const names = Record.keys(sources)
       yield* Effect.forEach(names, (name) => fs.writeFileString(path.join(dir, name), sources[name] ?? ""), {
         concurrency: "unbounded"
       })
@@ -49,6 +49,7 @@ const run = (dll: string, mode: Mode, sources: Readonly<Record<string, string>>)
         ],
         { concurrency: 3 }
       )
+
       return { stdout, stderr, exitCode }
     })
   )
@@ -64,7 +65,8 @@ const check = (ctx: TestContext, mode: Mode, sources: Sources) =>
     }
     const all = files(sources)
     const result = yield* run(dll.value, mode, all)
-    const listing = R.collect(all, (name, source) => `--- ${name}\n${source}`).join("\n")
+
+    const listing = Record.collect(all, (name, source) => `--- ${name}\n${source}`).join("\n")
     assert.strictEqual(result.exitCode, 0, `${result.stderr}\n${listing}`)
     return result.stdout
   }).pipe(Effect.orDie)

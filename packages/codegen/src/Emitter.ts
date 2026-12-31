@@ -5,7 +5,7 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
@@ -142,7 +142,7 @@ export const emit = Effect.fn("Emitter.emit")(function* (
       }),
     { concurrency: 1 }
   )
-  yield* Option.match(firstDuplicate(Arr.map(resolved, (entry) => entry.path)), {
+  yield* Option.match(firstDuplicate(Array.map(resolved, (entry) => entry.path)), {
     onNone: () => Effect.void,
     onSome: (duplicate) => Effect.fail(new DuplicatePathError({ path: duplicate }))
   })
@@ -175,6 +175,7 @@ const emitOne = (
       yield* fs.makeDirectory(path.dirname(absolute), { recursive: true })
       yield* fs.writeFileString(absolute, text)
     }
+
     return { file, path: absolute, status }
   })
 
@@ -182,6 +183,6 @@ const readIfExists = (fs: FileSystem.FileSystem, file: string) =>
   Effect.flatMap(fs.exists(file), (exists) => (exists ? Effect.asSome(fs.readFileString(file)) : Effect.succeedNone))
 
 const firstDuplicate = (paths: ReadonlyArray<string>): Option.Option<string> => {
-  const sorted = Arr.sort(paths, Order.String)
-  return Arr.findFirst(sorted, (p, i) => i > 0 && sorted[i - 1] === p)
+  const sorted = Array.sort(paths, Order.String)
+  return Array.findFirst(sorted, (path, index) => index > 0 && sorted[index - 1] === path)
 }

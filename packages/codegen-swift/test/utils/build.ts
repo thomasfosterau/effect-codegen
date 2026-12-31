@@ -5,7 +5,7 @@ import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-swift/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-swift/Identifier"
 import * as Printer from "@thomasfosterau/effect-codegen-swift/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Result from "effect/Result"
 
 export const id = (name: string) =>
@@ -14,7 +14,7 @@ export const id = (name: string) =>
 export const ref = (name: string) => Ast.reference(id(name))
 
 export const named = (name: string, ...args: ReadonlyArray<Ast.Type>) =>
-  Arr.isReadonlyArrayNonEmpty(args) ? Ast.typeNamed(id(name), args) : Ast.typeNamed(id(name))
+  Array.isReadonlyArrayNonEmpty(args) ? Ast.typeNamed(id(name), args) : Ast.typeNamed(id(name))
 
 export const printExpr = (node: Ast.Expr, width?: number) =>
   CorePrinter.print(Printer.expr(node), width === undefined ? {} : { width })

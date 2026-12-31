@@ -11,7 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as Schema from "effect/Schema"
 
-const isBmp = (s: string): boolean => (s.codePointAt(0) ?? 0) <= 0xffff
+const isBmp = (text: string): boolean => (text.codePointAt(0) ?? 0) <= 0xffff
 
 /**
  * A character literal (`'c'`). A Kotlin `Char` is one UTF-16 code unit, so
@@ -24,11 +24,14 @@ export class CharConstant extends Schema.TaggedClass<CharConstant, { readonly Ch
   "CharConstant",
   {
     value: CoreLiteral.CharLiteral.check(
-      Schema.makeFilter((c) => isBmp(c.value) || "a Kotlin Char must be in the Basic Multilingual Plane", {
-        identifier: "KotlinChar",
-        title: "Kotlin Char",
-        description: "a character in the Basic Multilingual Plane"
-      })
+      Schema.makeFilter(
+        (charLiteral) => isBmp(charLiteral.value) || "a Kotlin Char must be in the Basic Multilingual Plane",
+        {
+          identifier: "KotlinChar",
+          title: "Kotlin Char",
+          description: "a character in the Basic Multilingual Plane"
+        }
+      )
     )
   }
 ) {}
@@ -269,7 +272,9 @@ export const rawText = (value: string, isEnd: boolean): string =>
     .replace(templateDollar, () => dollarEntry)
     .replace(tripleQuote, () => `""${quoteEntry}`)
     .replace(finalQuote, () => (isEnd ? quoteEntry : '"'))
-    .replace(rawUnwritable, (c) => (c === "\r" || !CoreLiteral.isPrintable(c) ? `\${"${escapedText(c)}"}` : c))
+    .replace(rawUnwritable, (character) =>
+      character === "\r" || !CoreLiteral.isPrintable(character) ? `\${"${escapedText(character)}"}` : character
+    )
 
 const radixPrefix: Record<Radix, string> = { decimal: "", hexadecimal: "0x", binary: "0b" }
 const radixBase: Record<Radix, number> = { decimal: 10, hexadecimal: 16, binary: 2 }

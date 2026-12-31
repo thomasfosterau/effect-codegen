@@ -3,7 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Literal from "@thomasfosterau/effect-codegen-csharp/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -50,7 +50,10 @@ const stringArray = (literals: ReadonlyArray<Literal.Literal>): Doc.Doc =>
         Doc.hardline,
         Doc.text("["),
         Doc.indent(
-          Doc.concat(Doc.hardline, Doc.join(Arr.map(literals, Literal.print), Doc.concat(Doc.text(","), Doc.hardline)))
+          Doc.concat(
+            Doc.hardline,
+            Doc.join(Array.map(literals, Literal.print), Doc.concat(Doc.text(","), Doc.hardline))
+          )
         ),
         Doc.hardline,
         Doc.text("];")
@@ -59,26 +62,26 @@ const stringArray = (literals: ReadonlyArray<Literal.Literal>): Doc.Doc =>
   )
 
 const codeUnits = (value: string): string =>
-  Arr.map(Arr.fromIterable(value), (char) =>
-    Arr.map(Arr.range(0, char.length - 1), (i) => char.charCodeAt(i).toString(16).toUpperCase().padStart(4, "0")).join(
-      " "
-    )
+  Array.map(Array.fromIterable(value), (char) =>
+    Array.map(Array.range(0, char.length - 1), (index) =>
+      char.charCodeAt(index).toString(16).toUpperCase().padStart(4, "0")
+    ).join(" ")
   ).join(" ")
 
-const lines = (values: ReadonlyArray<string>): string => Arr.map(values, (line) => `${line}\n`).join("")
+const lines = (values: ReadonlyArray<string>): string => Array.map(values, (line) => `${line}\n`).join("")
 
 // Tests run concurrently, so each asserts through its own `expect`: a snapshot
 // taken through the global one can land on another test.
 describe("string literals", () => {
   it("writes every edge case in every form", ({ expect }) => {
     expect(
-      Arr.map(forms, (form) => [form, Arr.map(edgeCases, (value) => print(Literal.string(value, { form })))])
+      Array.map(forms, (form) => [form, Array.map(edgeCases, (value) => print(Literal.string(value, { form })))])
     ).toMatchSnapshot()
   })
 
   it("falls back to a regular string when the preferred form can't hold the value", ({ expect }) => {
     expect(
-      Arr.map(
+      Array.map(
         [
           ["verbatim", "tab\tis fine"],
           ["verbatim", "carriage\rreturn"],
@@ -105,7 +108,7 @@ describe("string literals", () => {
   })
 
   it("adds u8 to a UTF-8 string", ({ expect }) => {
-    expect(Arr.map(forms, (form) => print(Literal.string("bytes", { form, utf8: true })))).toEqual([
+    expect(Array.map(forms, (form) => print(Literal.string("bytes", { form, utf8: true })))).toEqual([
       '"bytes"u8',
       '@"bytes"u8',
       '"""bytes"""u8'
@@ -119,9 +122,11 @@ describe("string literals", () => {
 
 describe("character literals", () => {
   it("escapes quotes, backslashes and invisible characters", ({ expect }) => {
-    expect(Arr.map(["a", "'", '"', "\\", "\n", "\t", "\0", "\u001B", "é", "￿"], (c) => print(Literal.char(c)))).toEqual(
-      ["'a'", "'\\''", "'\"'", "'\\\\'", "'\\n'", "'\\t'", "'\\0'", "'\\u001B'", "'é'", "'\\uFFFF'"]
-    )
+    expect(
+      Array.map(["a", "'", '"', "\\", "\n", "\t", "\0", "\u001B", "é", "￿"], (character) =>
+        print(Literal.char(character))
+      )
+    ).toEqual(["'a'", "'\\''", "'\"'", "'\\\\'", "'\\n'", "'\\t'", "'\\0'", "'\\u001B'", "'é'", "'\\uFFFF'"])
   })
 
   it("refuses characters outside the Basic Multilingual Plane", ({ expect }) => {
@@ -157,7 +162,7 @@ const decodeInteger = (value: bigint, radix: Literal.Radix, suffix: Literal.Inte
 
 describe("integer literals", () => {
   it("prints each radix and suffix", ({ expect }) => {
-    expect(Arr.map(integers, print)).toEqual([
+    expect(Array.map(integers, print)).toEqual([
       "0",
       "42",
       "-7",
@@ -205,7 +210,7 @@ const decimals = [
 
 describe("real and decimal literals", () => {
   it("prints doubles, floats and decimals", ({ expect }) => {
-    expect(Arr.map([...reals, ...decimals], print)).toEqual([
+    expect(Array.map([...reals, ...decimals], print)).toEqual([
       "0.0",
       "-0.0",
       "1.5",
@@ -257,7 +262,7 @@ const floatBits = (value: number): string => {
 
 layer(NodeServices.layer)("literals under Roslyn", (roslyn) => {
   roslyn.effect("round-trips every string in every form through the compiler", (ctx) => {
-    const cases = Arr.flatMap(forms, (form) => Arr.map(edgeCases, (value) => Literal.string(value, { form })))
+    const cases = Array.flatMap(forms, (form) => Array.map(edgeCases, (value) => Literal.string(value, { form })))
     const program = Printer.print(
       Doc.concat(
         stringArray(cases),
@@ -267,20 +272,20 @@ layer(NodeServices.layer)("literals under Roslyn", (roslyn) => {
         )
       )
     )
-    return Roslyn.expectOutput(ctx, program, lines(Arr.map(cases, (literal) => codeUnits(literal.value.value))))
+    return Roslyn.expectOutput(ctx, program, lines(Array.map(cases, (literal) => codeUnits(literal.value.value))))
   })
 
   roslyn.effect("round-trips UTF-8 strings as their bytes", (ctx) => {
     const values = ['a"b', "é😀", "line\nbreak"]
-    const statements = Arr.flatMap(forms, (form) =>
-      Arr.map(
+    const statements = Array.flatMap(forms, (form) =>
+      Array.map(
         values,
         (value) =>
           `System.Console.WriteLine(System.Convert.ToHexString(${print(Literal.string(value, { form, utf8: true }))}));`
       )
     )
-    const expected = Arr.flatMap(forms, () =>
-      Arr.map(values, (value) => Buffer.from(value, "utf8").toString("hex").toUpperCase())
+    const expected = Array.flatMap(forms, () =>
+      Array.map(values, (value) => Buffer.from(value, "utf8").toString("hex").toUpperCase())
     )
     return Roslyn.expectOutput(ctx, statements.join("\n"), lines(expected))
   })
@@ -306,15 +311,15 @@ layer(NodeServices.layer)("literals under Roslyn", (roslyn) => {
       "﻿",
       "￿"
     ]
-    const statements = Arr.map(
+    const statements = Array.map(
       chars,
-      (c) => `System.Console.WriteLine(((int)${print(Literal.char(c))}).ToString("X4"));`
+      (char) => `System.Console.WriteLine(((int)${print(Literal.char(char))}).ToString("X4"));`
     )
-    return Roslyn.expectOutput(ctx, statements.join("\n"), lines(Arr.map(chars, codeUnits)))
+    return Roslyn.expectOutput(ctx, statements.join("\n"), lines(Array.map(chars, codeUnits)))
   })
 
   roslyn.effect("gives integers their values and types", (ctx) => {
-    const statements = Arr.map(
+    const statements = Array.map(
       integers,
       (literal) => `{ var v = ${print(literal)}; System.Console.WriteLine($"{v} {v.GetType().Name}"); }`
     )
@@ -341,19 +346,19 @@ layer(NodeServices.layer)("literals under Roslyn", (roslyn) => {
 
   roslyn.effect("gives reals and decimals their exact values", (ctx) => {
     const statements = [
-      ...Arr.map(reals, (literal) =>
+      ...Array.map(reals, (literal) =>
         literal.type === "float"
           ? `System.Console.WriteLine(System.BitConverter.SingleToUInt32Bits(${print(literal)}).ToString("X8"));`
           : `System.Console.WriteLine(System.BitConverter.DoubleToUInt64Bits(${print(literal)}).ToString("X16"));`
       ),
-      ...Arr.map(
+      ...Array.map(
         decimals,
         (literal) =>
           `System.Console.WriteLine((${print(literal)}).ToString(System.Globalization.CultureInfo.InvariantCulture));`
       )
     ]
     const expected = [
-      ...Arr.map(reals, (literal) =>
+      ...Array.map(reals, (literal) =>
         literal.type === "float" ? floatBits(literal.value.value) : doubleBits(literal.value.value)
       ),
       "1.50",

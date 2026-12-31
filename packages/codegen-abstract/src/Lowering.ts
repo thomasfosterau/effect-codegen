@@ -7,7 +7,7 @@
  * @since 0.0.0
  */
 import * as Capability from "@thomasfosterau/effect-codegen/Capability"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Schema from "effect/Schema"
 import type * as Ast from "./Ast.ts"
@@ -46,7 +46,7 @@ export class LoweringError extends Schema.TaggedError<LoweringError, { readonly 
   }
 ) {
   override get message(): string {
-    return Arr.map(this.failures, (failure) => failure.message).join("; ")
+    return Array.map(this.failures, (failure) => failure.message).join("; ")
   }
 }
 
@@ -65,7 +65,7 @@ export interface Options<Expr> {
 const run = <Stmt, Expr, Type, A>(
   lowerer: Lowerer.Lowerer<Stmt, Expr, Type>,
   options: Options<Expr>,
-  f: (driver: Driver<Stmt, Expr, Type, UnboundVariable>) => A
+  transform: (driver: Driver<Stmt, Expr, Type, UnboundVariable>) => A
 ): Effect.Effect<A, LoweringError, Capability.Capabilities> =>
   Effect.gen(function* () {
     const capabilities = yield* Capability.Capabilities
@@ -76,8 +76,8 @@ const run = <Stmt, Expr, Type, A>(
       options?.reserved ?? [],
       (hint) => new UnboundVariable({ hint })
     )
-    const result = f(driver)
-    return yield* Arr.match(driver.failures, {
+    const result = transform(driver)
+    return yield* Array.match(driver.failures, {
       onEmpty: () => Effect.succeed(result),
       onNonEmpty: (failures) => Effect.fail(new LoweringError({ failures }))
     })

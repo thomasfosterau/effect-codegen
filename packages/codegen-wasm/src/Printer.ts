@@ -8,10 +8,10 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import type * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import type * as Id from "./Id.ts"
 import type * as Instruction from "./Instruction.ts"
 import type * as Module from "./Module.ts"
@@ -24,8 +24,8 @@ import type * as Types from "./Types.ts"
 const opening = (head: string, inline: ReadonlyArray<Doc.Doc>, items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
   Doc.concat(
     Doc.text(`(${head}`),
-    ...Arr.map(inline, (part) => Doc.concat(Doc.text(" "), part)),
-    Doc.indent(Doc.concat(...Arr.map(items, (item) => Doc.concat(Doc.line, item))))
+    ...Array.map(inline, (part) => Doc.concat(Doc.text(" "), part)),
+    Doc.indent(Doc.concat(...Array.map(items, (item) => Doc.concat(Doc.line, item))))
   )
 
 const form = (head: string, inline: ReadonlyArray<Doc.Doc>, items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
@@ -34,8 +34,8 @@ const form = (head: string, inline: ReadonlyArray<Doc.Doc>, items: ReadonlyArray
 const sexpr = (head: string, items: ReadonlyArray<Doc.Doc>): Doc.Doc => form(head, [], items)
 
 // Optional fields are `optionalKey`s, which callers lift with `Option.fromUndefinedOr`.
-const optional = <A>(value: Option.Option<A>, f: (a: A) => Doc.Doc): ReadonlyArray<Doc.Doc> =>
-  Option.toArray(Option.map(value, f))
+const optional = <A>(value: Option.Option<A>, transform: (a: A) => Doc.Doc): ReadonlyArray<Doc.Doc> =>
+  Option.toArray(Option.map(value, transform))
 
 const identifier = (id: Identifier.Identifier): Doc.Doc => Doc.text(`$${id.text}`)
 
@@ -64,10 +64,10 @@ const shortRefTypes: Record<Types.AbstractHeapType, string> = {
   noexn: "nullexnref"
 }
 
-const heapTypeText = (heap: Types.HeapType): string => (P.isString(heap) ? heap : indexText(heap))
+const heapTypeText = (heap: Types.HeapType): string => (Predicate.isString(heap) ? heap : indexText(heap))
 
 const refType = (type: Types.RefType): Doc.Doc =>
-  type.nullable && P.isString(type.heap)
+  type.nullable && Predicate.isString(type.heap)
     ? Doc.text(shortRefTypes[type.heap])
     : sexpr("ref", [...(type.nullable ? [Doc.text("null")] : []), Doc.text(heapTypeText(type.heap))])
 
@@ -77,7 +77,7 @@ const refType = (type: Types.RefType): Doc.Doc =>
  * @since 0.0.0
  * @category printing
  */
-export const valueType = (type: Types.ValueType): Doc.Doc => (P.isString(type) ? Doc.text(type) : refType(type))
+export const valueType = (type: Types.ValueType): Doc.Doc => (Predicate.isString(type) ? Doc.text(type) : refType(type))
 
 // Runs of unnamed declarations share one `(param …)` or `(local …)`; named ones stand alone.
 interface Run {
@@ -89,19 +89,19 @@ const declarations = (
   keyword: string,
   decls: ReadonlyArray<{ readonly id?: Identifier.Identifier; readonly type: Types.ValueType }>
 ): ReadonlyArray<Doc.Doc> => {
-  const runs = Arr.reduce(decls, Arr.empty<Run>(), (acc, decl): ReadonlyArray<Run> => {
+  const runs = Array.reduce(decls, Array.empty<Run>(), (acc, decl): ReadonlyArray<Run> => {
     if (decl.id !== undefined)
-      return Arr.append(acc, { named: true, items: [identifier(decl.id), valueType(decl.type)] })
+      return Array.append(acc, { named: true, items: [identifier(decl.id), valueType(decl.type)] })
     return Option.match(
-      Option.filter(Arr.last(acc), (run) => !run.named),
+      Option.filter(Array.last(acc), (run) => !run.named),
       {
-        onNone: () => Arr.append(acc, { named: false, items: [valueType(decl.type)] }),
+        onNone: () => Array.append(acc, { named: false, items: [valueType(decl.type)] }),
         onSome: (run) =>
-          Arr.append(Arr.dropRight(acc, 1), { named: false, items: Arr.append(run.items, valueType(decl.type)) })
+          Array.append(Array.dropRight(acc, 1), { named: false, items: Array.append(run.items, valueType(decl.type)) })
       }
     )
   })
-  return Arr.map(runs, (run) => sexpr(keyword, run.items))
+  return Array.map(runs, (run) => sexpr(keyword, run.items))
 }
 
 const signature = (
@@ -109,7 +109,7 @@ const signature = (
   results: ReadonlyArray<Types.ValueType>
 ): ReadonlyArray<Doc.Doc> => [
   ...declarations("param", params),
-  ...(Arr.isReadonlyArrayNonEmpty(results) ? [sexpr("result", Arr.map(results, valueType))] : [])
+  ...(Array.isReadonlyArrayNonEmpty(results) ? [sexpr("result", Array.map(results, valueType))] : [])
 ]
 
 const funcType = (type: Types.FuncType): Doc.Doc => sexpr("func", signature(type.params, type.results))
@@ -122,9 +122,9 @@ const typeUse = (use: Types.TypeUse): ReadonlyArray<Doc.Doc> => [
 const addressType = (type: { readonly addressType?: Types.AddressType }): ReadonlyArray<Doc.Doc> =>
   type.addressType === "i64" ? [Doc.text("i64")] : []
 
-const limits = (l: Types.Limits): ReadonlyArray<Doc.Doc> => [
-  Doc.text(Literal.integerText(l.min)),
-  ...optional(Option.fromUndefinedOr(l.max), (max) => Doc.text(Literal.integerText(max)))
+const limits = (item: Types.Limits): ReadonlyArray<Doc.Doc> => [
+  Doc.text(Literal.integerText(item.min)),
+  ...optional(Option.fromUndefinedOr(item.max), (max) => Doc.text(Literal.integerText(max)))
 ]
 
 const tableType = (type: Types.TableType): ReadonlyArray<Doc.Doc> => [
@@ -160,59 +160,64 @@ const bodyForm = (head: ReadonlyArray<Doc.Doc>, items: ReadonlyArray<Doc.Doc>): 
   Doc.concat(
     Doc.text("("),
     words(head),
-    Doc.indent(Doc.concat(...Arr.map(items, (item) => Doc.concat(Doc.hardline, item)))),
+    Doc.indent(Doc.concat(...Array.map(items, (item) => Doc.concat(Doc.hardline, item)))),
     Doc.text(")")
   )
 
 type Plain = Exclude<Instruction.Instruction, Instruction.Block | Instruction.Loop | Instruction.If>
 
-const memarg = (i: Instruction.Load | Instruction.Store): ReadonlyArray<Doc.Doc> => [
-  ...optional(Option.fromUndefinedOr(i.memory), index),
-  ...optional(Option.fromUndefinedOr(i.offset), (offset) => Doc.text(`offset=${offset}`)),
-  ...optional(Option.fromUndefinedOr(i.align), (align) => Doc.text(`align=${align}`))
+const memarg = (item: Instruction.Load | Instruction.Store): ReadonlyArray<Doc.Doc> => [
+  ...optional(Option.fromUndefinedOr(item.memory), index),
+  ...optional(Option.fromUndefinedOr(item.offset), (offset) => Doc.text(`offset=${offset}`)),
+  ...optional(Option.fromUndefinedOr(item.align), (align) => Doc.text(`align=${align}`))
 ]
 
 // The keyword and immediates of an instruction without a body.
 const plainParts = (instr: Plain): readonly [string, ...ReadonlyArray<Doc.Doc>] =>
   Match.valueTags(instr, {
-    I32Const: (i) => ["i32.const", Doc.text(Literal.integerText(i.value))] as const,
-    I64Const: (i) => ["i64.const", Doc.text(Literal.integerText(i.value))] as const,
-    F32Const: (i) => ["f32.const", Doc.text(text.float(i.value))] as const,
-    F64Const: (i) => ["f64.const", Doc.text(text.float(i.value))] as const,
-    Numeric: (i) => [i.op] as const,
+    I32Const: (i32Const) => ["i32.const", Doc.text(Literal.integerText(i32Const.value))] as const,
+    I64Const: (i64Const) => ["i64.const", Doc.text(Literal.integerText(i64Const.value))] as const,
+    F32Const: (f32Const) => ["f32.const", Doc.text(text.float(f32Const.value))] as const,
+    F64Const: (f64Const) => ["f64.const", Doc.text(text.float(f64Const.value))] as const,
+    Numeric: (numeric) => [numeric.op] as const,
     Drop: () => ["drop"] as const,
-    Select: (i) =>
-      ["select", ...(i.types === undefined ? [] : [sexpr("result", Arr.map(i.types, valueType))])] as const,
-    LocalGet: (i) => ["local.get", index(i.index)] as const,
-    LocalSet: (i) => ["local.set", index(i.index)] as const,
-    LocalTee: (i) => ["local.tee", index(i.index)] as const,
-    GlobalGet: (i) => ["global.get", index(i.index)] as const,
-    GlobalSet: (i) => ["global.set", index(i.index)] as const,
-    Load: (i) => [i.op, ...memarg(i)] as const,
-    Store: (i) => [i.op, ...memarg(i)] as const,
-    MemorySize: (i) => ["memory.size", ...optional(Option.fromUndefinedOr(i.memory), index)] as const,
-    MemoryGrow: (i) => ["memory.grow", ...optional(Option.fromUndefinedOr(i.memory), index)] as const,
-    MemoryFill: (i) => ["memory.fill", ...optional(Option.fromUndefinedOr(i.memory), index)] as const,
-    MemoryCopy: (i) =>
+    Select: (select) =>
+      ["select", ...(select.types === undefined ? [] : [sexpr("result", Array.map(select.types, valueType))])] as const,
+    LocalGet: (localGet) => ["local.get", index(localGet.index)] as const,
+    LocalSet: (localSet) => ["local.set", index(localSet.index)] as const,
+    LocalTee: (localTee) => ["local.tee", index(localTee.index)] as const,
+    GlobalGet: (globalGet) => ["global.get", index(globalGet.index)] as const,
+    GlobalSet: (globalSet) => ["global.set", index(globalSet.index)] as const,
+    Load: (load) => [load.op, ...memarg(load)] as const,
+    Store: (store) => [store.op, ...memarg(store)] as const,
+    MemorySize: (memorySize) => ["memory.size", ...optional(Option.fromUndefinedOr(memorySize.memory), index)] as const,
+    MemoryGrow: (memoryGrow) => ["memory.grow", ...optional(Option.fromUndefinedOr(memoryGrow.memory), index)] as const,
+    MemoryFill: (memoryFill) => ["memory.fill", ...optional(Option.fromUndefinedOr(memoryFill.memory), index)] as const,
+    MemoryCopy: (memoryCopy) =>
       [
         "memory.copy",
-        ...optional(Option.fromUndefinedOr(i.destination), index),
-        ...optional(Option.fromUndefinedOr(i.source), index)
+        ...optional(Option.fromUndefinedOr(memoryCopy.destination), index),
+        ...optional(Option.fromUndefinedOr(memoryCopy.source), index)
       ] as const,
-    MemoryInit: (i) => ["memory.init", ...optional(Option.fromUndefinedOr(i.memory), index), index(i.data)] as const,
-    DataDrop: (i) => ["data.drop", index(i.data)] as const,
+    MemoryInit: (memoryInit) =>
+      ["memory.init", ...optional(Option.fromUndefinedOr(memoryInit.memory), index), index(memoryInit.data)] as const,
+    DataDrop: (dataDrop) => ["data.drop", index(dataDrop.data)] as const,
     Nop: () => ["nop"] as const,
     Unreachable: () => ["unreachable"] as const,
-    Br: (i) => ["br", index(i.label)] as const,
-    BrIf: (i) => ["br_if", index(i.label)] as const,
-    BrTable: (i) => ["br_table", ...Arr.map(i.labels, index), index(i.default)] as const,
+    Br: (item) => ["br", index(item.label)] as const,
+    BrIf: (brIf) => ["br_if", index(brIf.label)] as const,
+    BrTable: (brTable) => ["br_table", ...Array.map(brTable.labels, index), index(brTable.default)] as const,
     Return: () => ["return"] as const,
-    Call: (i) => ["call", index(i.func)] as const,
-    CallIndirect: (i) =>
-      ["call_indirect", ...optional(Option.fromUndefinedOr(i.table), index), ...typeUse(i.type)] as const,
-    RefNull: (i) => ["ref.null", Doc.text(heapTypeText(i.heap))] as const,
+    Call: (call) => ["call", index(call.func)] as const,
+    CallIndirect: (callIndirect) =>
+      [
+        "call_indirect",
+        ...optional(Option.fromUndefinedOr(callIndirect.table), index),
+        ...typeUse(callIndirect.type)
+      ] as const,
+    RefNull: (refNull) => ["ref.null", Doc.text(heapTypeText(refNull.heap))] as const,
     RefIsNull: () => ["ref.is_null"] as const,
-    RefFunc: (i) => ["ref.func", index(i.index)] as const
+    RefFunc: (refFunc) => ["ref.func", index(refFunc.index)] as const
   })
 
 const operandsOf = (instr: Instruction.Instruction): Instruction.Expr =>
@@ -228,7 +233,7 @@ const blockHead = (
 ]
 
 const flatBody = (body: Instruction.Expr): Doc.Doc =>
-  Doc.indent(Doc.concat(...Arr.map(body, (instr) => Doc.concat(Doc.hardline, flat(instr)))))
+  Doc.indent(Doc.concat(...Array.map(body, (instr) => Doc.concat(Doc.hardline, flat(instr)))))
 
 const flatBlock = (head: ReadonlyArray<Doc.Doc>, body: Instruction.Expr): Doc.Doc =>
   Doc.concat(words(head), flatBody(body), Doc.hardline, Doc.text("end"))
@@ -237,16 +242,16 @@ const flatBlock = (head: ReadonlyArray<Doc.Doc>, body: Instruction.Expr): Doc.Do
 const flat = (instr: Instruction.Instruction): Doc.Doc =>
   Doc.join(
     [
-      ...Arr.map(operandsOf(instr), flat),
+      ...Array.map(operandsOf(instr), flat),
       Match.value(instr).pipe(
-        Match.tag("Block", (b) => flatBlock(blockHead("block", b), b.body)),
-        Match.tag("Loop", (l) => flatBlock(blockHead("loop", l), l.body)),
-        Match.tag("If", (i) =>
+        Match.tag("Block", (block) => flatBlock(blockHead("block", block), block.body)),
+        Match.tag("Loop", (loop) => flatBlock(blockHead("loop", loop), loop.body)),
+        Match.tag("If", (item) =>
           Doc.concat(
-            words(blockHead("if", i)),
-            flatBody(i.consequent),
-            Arr.isReadonlyArrayNonEmpty(i.alternate)
-              ? Doc.concat(Doc.hardline, Doc.text("else"), flatBody(i.alternate))
+            words(blockHead("if", item)),
+            flatBody(item.consequent),
+            Array.isReadonlyArrayNonEmpty(item.alternate)
+              ? Doc.concat(Doc.hardline, Doc.text("else"), flatBody(item.alternate))
               : Doc.empty,
             Doc.hardline,
             Doc.text("end")
@@ -264,20 +269,20 @@ const flat = (instr: Instruction.Instruction): Doc.Doc =>
 // Folded form: `(op immediates operands…)`, with block bodies on their own lines.
 const folded = (instr: Instruction.Instruction): Doc.Doc =>
   Match.value(instr).pipe(
-    Match.tag("Block", (b) => bodyForm(blockHead("block", b), Arr.map(b.body, folded))),
-    Match.tag("Loop", (l) => bodyForm(blockHead("loop", l), Arr.map(l.body, folded))),
-    Match.tag("If", (i) =>
-      bodyForm(blockHead("if", i), [
-        ...Arr.map(operandsOf(i), folded),
-        bodyForm([Doc.text("then")], Arr.map(i.consequent, folded)),
-        ...(Arr.isReadonlyArrayNonEmpty(i.alternate)
-          ? [bodyForm([Doc.text("else")], Arr.map(i.alternate, folded))]
+    Match.tag("Block", (block) => bodyForm(blockHead("block", block), Array.map(block.body, folded))),
+    Match.tag("Loop", (loop) => bodyForm(blockHead("loop", loop), Array.map(loop.body, folded))),
+    Match.tag("If", (item) =>
+      bodyForm(blockHead("if", item), [
+        ...Array.map(operandsOf(item), folded),
+        bodyForm([Doc.text("then")], Array.map(item.consequent, folded)),
+        ...(Array.isReadonlyArrayNonEmpty(item.alternate)
+          ? [bodyForm([Doc.text("else")], Array.map(item.alternate, folded))]
           : [])
       ])
     ),
     Match.orElse((plain) => {
       const [keyword, ...immediates] = plainParts(plain)
-      return form(keyword, immediates, Arr.map(operandsOf(plain), folded))
+      return form(keyword, immediates, Array.map(operandsOf(plain), folded))
     })
   )
 
@@ -291,38 +296,38 @@ const folded = (instr: Instruction.Instruction): Doc.Doc =>
 export const instruction = (instr: Instruction.Instruction, style: Module.Style = "folded"): Doc.Doc =>
   style === "folded" ? folded(instr) : flat(instr)
 
-const expr = (e: Instruction.Expr): ReadonlyArray<Doc.Doc> => Arr.map(e, folded)
+const expr = (entry: Instruction.Expr): ReadonlyArray<Doc.Doc> => Array.map(entry, folded)
 
 // `(offset e)` and `(item e)` abbreviate to `e` when it is one instruction.
-const wrapped = (keyword: string, e: Instruction.Expr): Doc.Doc =>
+const wrapped = (keyword: string, entry: Instruction.Expr): Doc.Doc =>
   Option.match(
-    Option.filter(Arr.head(e), () => e.length === 1),
+    Option.filter(Array.head(entry), () => entry.length === 1),
     {
-      onNone: () => sexpr(keyword, expr(e)),
+      onNone: () => sexpr(keyword, expr(entry)),
       onSome: folded
     }
   )
 
 const inlineExports = (item: { readonly exports?: ReadonlyArray<string> }): ReadonlyArray<Doc.Doc> =>
-  Arr.map(item.exports ?? [], (name) => sexpr("export", [string(name)]))
+  Array.map(item.exports ?? [], (name) => sexpr("export", [string(name)]))
 
 const importDesc = (desc: Module.ImportDesc): Doc.Doc =>
   Match.valueTags(desc, {
-    FuncImport: (d) => form("func", idOf(d), [...typeUse(d.type)]),
-    TableImport: (d) => form("table", idOf(d), [...tableType(d.type)]),
-    MemoryImport: (d) => form("memory", idOf(d), [...memoryType(d.type)]),
-    GlobalImport: (d) => form("global", idOf(d), [globalType(d.type)])
+    FuncImport: (funcImport) => form("func", idOf(funcImport), [...typeUse(funcImport.type)]),
+    TableImport: (tableImport) => form("table", idOf(tableImport), [...tableType(tableImport.type)]),
+    MemoryImport: (memoryImport) => form("memory", idOf(memoryImport), [...memoryType(memoryImport.type)]),
+    GlobalImport: (globalImport) => form("global", idOf(globalImport), [globalType(globalImport.type)])
   })
 
 const dataString = (data: Module.DataString): Doc.Doc =>
-  Doc.text(P.isString(data) ? text.string(data) : text.bytes(data))
+  Doc.text(Predicate.isString(data) ? text.string(data) : text.bytes(data))
 
 const dataMode = (mode: Module.Data["mode"]): ReadonlyArray<Doc.Doc> =>
   Match.valueTags(mode, {
     Passive: () => [],
-    ActiveData: (m) => [
-      ...optional(Option.fromUndefinedOr(m.memory), (idx) => sexpr("memory", [index(idx)])),
-      wrapped("offset", m.offset)
+    ActiveData: (activeData) => [
+      ...optional(Option.fromUndefinedOr(activeData.memory), (idx) => sexpr("memory", [index(idx)])),
+      wrapped("offset", activeData.offset)
     ]
   })
 
@@ -330,39 +335,39 @@ const elemMode = (mode: Module.Elem["mode"]): ReadonlyArray<Doc.Doc> =>
   Match.valueTags(mode, {
     Passive: () => [],
     Declarative: () => [Doc.text("declare")],
-    ActiveElem: (m) => [
-      ...optional(Option.fromUndefinedOr(m.table), (idx) => sexpr("table", [index(idx)])),
-      wrapped("offset", m.offset)
+    ActiveElem: (activeElem) => [
+      ...optional(Option.fromUndefinedOr(activeElem.table), (idx) => sexpr("table", [index(idx)])),
+      wrapped("offset", activeElem.offset)
     ]
   })
 
 const elements = (list: Module.Elem["elements"]): ReadonlyArray<Doc.Doc> =>
   Match.valueTags(list, {
-    ElemFuncs: (l) => [Doc.text("func"), ...Arr.map(l.funcs, index)],
-    ElemExprs: (l) => [refType(l.type), ...Arr.map(l.items, (item) => wrapped("item", item))]
+    ElemFuncs: (elemFuncs) => [Doc.text("func"), ...Array.map(elemFuncs.funcs, index)],
+    ElemExprs: (elemExprs) => [refType(elemExprs.type), ...Array.map(elemExprs.items, (item) => wrapped("item", item))]
   })
 
 // The signature stays a group of its own, so the locals and body below it don't break it.
 const func = (fn: Module.Func, options?: Options): Doc.Doc => {
   const style = fn.style ?? options?.style ?? "flat"
   const header = [...inlineExports(fn), ...typeUse(fn.type)]
-  const rest = [...declarations("local", fn.locals), ...Arr.map(fn.body, (instr) => instruction(instr, style))]
-  return Arr.isReadonlyArrayNonEmpty(rest)
+  const rest = [...declarations("local", fn.locals), ...Array.map(fn.body, (instr) => instruction(instr, style))]
+  return Array.isReadonlyArrayNonEmpty(rest)
     ? Doc.concat(
         Doc.group(opening("func", idOf(fn), header)),
-        Doc.indent(Doc.concat(...Arr.map(rest, (doc) => Doc.concat(Doc.hardline, doc)))),
+        Doc.indent(Doc.concat(...Array.map(rest, (doc) => Doc.concat(Doc.hardline, doc)))),
         Doc.text(")")
       )
     : form("func", idOf(fn), header)
 }
 
 const withTrivia = (node: { readonly trivia?: Trivia.Trivia }, doc: Doc.Doc): Doc.Doc => {
-  const leading = Arr.flatMap(node.trivia?.leading ?? [], text.comment)
-  const trailing = Arr.flatMap(node.trivia?.trailing ?? [], text.comment)
+  const leading = Array.flatMap(node.trivia?.leading ?? [], text.comment)
+  const trailing = Array.flatMap(node.trivia?.trailing ?? [], text.comment)
   return Doc.concat(
-    ...Arr.map(leading, (line) => Doc.concat(Doc.text(line), Doc.hardline)),
+    ...Array.map(leading, (line) => Doc.concat(Doc.text(line), Doc.hardline)),
     doc,
-    Arr.isReadonlyArrayNonEmpty(trailing) ? Doc.lineSuffix(Doc.text(` ${trailing.join(" ")}`)) : Doc.empty
+    Array.isReadonlyArrayNonEmpty(trailing) ? Doc.lineSuffix(Doc.text(` ${trailing.join(" ")}`)) : Doc.empty
   )
 }
 
@@ -372,20 +377,21 @@ const withTrivia = (node: { readonly trivia?: Trivia.Trivia }, doc: Doc.Doc): Do
  * @since 0.0.0
  * @category printing
  */
-export const field = (f: Module.ModuleField, options?: Options): Doc.Doc =>
+export const field = (value: Module.ModuleField, options?: Options): Doc.Doc =>
   withTrivia(
-    f,
-    Match.valueTags(f, {
-      Type: (t) => form("type", idOf(t), [funcType(t.type)]),
-      Import: (i) => form("import", [string(i.module), string(i.name)], [importDesc(i.desc)]),
-      Export: (e) => form("export", [string(e.name)], [sexpr(e.kind, [index(e.index)])]),
+    value,
+    Match.valueTags(value, {
+      Type: (target) => form("type", idOf(target), [funcType(target.type)]),
+      Import: (item) => form("import", [string(item.module), string(item.name)], [importDesc(item.desc)]),
+      Export: (entry) => form("export", [string(entry.name)], [sexpr(entry.kind, [index(entry.index)])]),
       Func: (fn) => func(fn, options),
-      Table: (t) => form("table", idOf(t), [...inlineExports(t), ...tableType(t.type)]),
-      Memory: (m) => form("memory", idOf(m), [...inlineExports(m), ...memoryType(m.type)]),
-      Global: (g) => form("global", idOf(g), [...inlineExports(g), globalType(g.type), ...expr(g.init)]),
-      Data: (d) => form("data", idOf(d), [...dataMode(d.mode), ...Arr.map(d.data, dataString)]),
-      Elem: (e) => form("elem", idOf(e), [...elemMode(e.mode), ...elements(e.elements)]),
-      Start: (s) => sexpr("start", [index(s.func)])
+      Table: (table) => form("table", idOf(table), [...inlineExports(table), ...tableType(table.type)]),
+      Memory: (memory) => form("memory", idOf(memory), [...inlineExports(memory), ...memoryType(memory.type)]),
+      Global: (global) =>
+        form("global", idOf(global), [...inlineExports(global), globalType(global.type), ...expr(global.init)]),
+      Data: (data) => form("data", idOf(data), [...dataMode(data.mode), ...Array.map(data.data, dataString)]),
+      Elem: (elem) => form("elem", idOf(elem), [...elemMode(elem.mode), ...elements(elem.elements)]),
+      Start: (start) => sexpr("start", [index(start.func)])
     })
   )
 
@@ -408,11 +414,13 @@ export const field = (f: Module.ModuleField, options?: Options): Doc.Doc =>
 export const print = (module: Module.Module, options?: Options): Doc.Doc =>
   withTrivia(
     module,
-    Arr.isReadonlyArrayNonEmpty(module.fields)
+    Array.isReadonlyArrayNonEmpty(module.fields)
       ? Doc.concat(
           Doc.text("(module"),
-          ...Arr.map(idOf(module), (id) => Doc.concat(Doc.text(" "), id)),
-          Doc.indent(Doc.concat(...Arr.map(module.fields, (f) => Doc.concat(Doc.hardline, field(f, options))))),
+          ...Array.map(idOf(module), (id) => Doc.concat(Doc.text(" "), id)),
+          Doc.indent(
+            Doc.concat(...Array.map(module.fields, (value) => Doc.concat(Doc.hardline, field(value, options))))
+          ),
           Doc.text(")")
         )
       : form("module", idOf(module), [])

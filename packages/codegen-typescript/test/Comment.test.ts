@@ -3,7 +3,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Comment from "@thomasfosterau/effect-codegen-typescript/Comment"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as TypeScriptSyntax from "./utils/TypeScriptSyntax.ts"
 
 const print = (comment: Trivia.Comment): string => Printer.print(Comment.print(comment))
@@ -21,11 +21,11 @@ describe("Comment", () => {
   ]
 
   it("prints each kind of comment", ({ expect }) => {
-    expect(Arr.map(comments, print)).toMatchSnapshot()
+    expect(Array.map(comments, print)).toMatchSnapshot()
   })
 
   it("prints comments that the parser reads as comments only", ({ expect }) => {
-    const source = Arr.map(
+    const source = Array.map(
       comments,
       (comment) => `${print(comment)}\nexport const a${comments.indexOf(comment)} = 1`
     ).join("\n")

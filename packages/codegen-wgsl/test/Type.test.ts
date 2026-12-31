@@ -6,47 +6,53 @@ import { hasValidator, invalid } from "./validate.ts"
 // Each type with a declaration it is valid in, since some types (handles,
 // pointers, runtime-sized arrays) are only allowed in some places.
 const cases: ReadonlyArray<readonly [Ast.Type, (type: string) => string]> = [
-  [scalar("bool"), (t) => `var<private> x: ${t};`],
-  [scalar("i32"), (t) => `var<private> x: ${t};`],
-  [scalar("u32"), (t) => `var<private> x: ${t};`],
-  [scalar("f32"), (t) => `var<private> x: ${t};`],
-  [scalar("f16"), (t) => `enable f16;\nvar<private> x: ${t};`],
-  [vec(3, "f32"), (t) => `var<private> x: ${t};`],
-  [vec(2, "bool"), (t) => `var<private> x: ${t};`],
-  [new Ast.Matrix({ columns: 4, rows: 3, component: "f32" }), (t) => `var<private> x: ${t};`],
-  [new Ast.Matrix({ columns: 2, rows: 2, component: "f16" }), (t) => `enable f16;\nvar<private> x: ${t};`],
-  [new Ast.Atomic({ component: "u32" }), (t) => `var<workgroup> x: ${t};`],
-  [new Ast.ArrayType({ element: vec(4, "f32"), count: int(8n) }), (t) => `var<private> x: ${t};`],
-  [new Ast.ArrayType({ element: scalar("u32") }), (t) => `@group(0) @binding(0) var<storage, read_write> x: ${t};`],
+  [scalar("bool"), (text) => `var<private> x: ${text};`],
+  [scalar("i32"), (text) => `var<private> x: ${text};`],
+  [scalar("u32"), (text) => `var<private> x: ${text};`],
+  [scalar("f32"), (text) => `var<private> x: ${text};`],
+  [scalar("f16"), (text) => `enable f16;\nvar<private> x: ${text};`],
+  [vec(3, "f32"), (text) => `var<private> x: ${text};`],
+  [vec(2, "bool"), (text) => `var<private> x: ${text};`],
+  [new Ast.Matrix({ columns: 4, rows: 3, component: "f32" }), (text) => `var<private> x: ${text};`],
+  [new Ast.Matrix({ columns: 2, rows: 2, component: "f16" }), (text) => `enable f16;\nvar<private> x: ${text};`],
+  [new Ast.Atomic({ component: "u32" }), (text) => `var<workgroup> x: ${text};`],
+  [new Ast.ArrayType({ element: vec(4, "f32"), count: int(8n) }), (text) => `var<private> x: ${text};`],
+  [
+    new Ast.ArrayType({ element: scalar("u32") }),
+    (text) => `@group(0) @binding(0) var<storage, read_write> x: ${text};`
+  ],
   [
     new Ast.ArrayType({ element: scalar("f32"), count: bin(">>", ident("N"), int(1n)) }),
-    (t) => `const N = 8u;\nvar<private> x: ${t};`
+    (text) => `const N = 8u;\nvar<private> x: ${text};`
   ],
   [
     new Ast.ArrayType({ element: new Ast.ArrayType({ element: scalar("i32"), count: int(2n) }), count: int(3n) }),
-    (t) => `var<private> x: ${t};`
+    (text) => `var<private> x: ${text};`
   ],
-  [new Ast.Pointer({ addressSpace: "function", store: scalar("i32") }), (t) => `fn f(p: ${t}) {}`],
+  [new Ast.Pointer({ addressSpace: "function", store: scalar("i32") }), (text) => `fn f(p: ${text}) {}`],
   [
     new Ast.Pointer({
       addressSpace: "storage",
       store: new Ast.ArrayType({ element: scalar("u32") }),
       access: "read_write"
     }),
-    (t) => `@group(0) @binding(0) var<storage, read_write> x: array<u32>;\nfn f() { let p: ${t} = &x; }`
+    (text) => `@group(0) @binding(0) var<storage, read_write> x: array<u32>;\nfn f() { let p: ${text} = &x; }`
   ],
-  [new Ast.Sampler({ comparison: false }), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.Sampler({ comparison: true }), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.SampledTexture({ dimension: "2d_array", sampled: "f32" }), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.SampledTexture({ dimension: "cube", sampled: "u32" }), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.MultisampledTexture({ sampled: "i32" }), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.DepthTexture({ dimension: "multisampled_2d" }), (t) => `@group(0) @binding(0) var x: ${t};`],
+  [new Ast.Sampler({ comparison: false }), (text) => `@group(0) @binding(0) var x: ${text};`],
+  [new Ast.Sampler({ comparison: true }), (text) => `@group(0) @binding(0) var x: ${text};`],
+  [
+    new Ast.SampledTexture({ dimension: "2d_array", sampled: "f32" }),
+    (text) => `@group(0) @binding(0) var x: ${text};`
+  ],
+  [new Ast.SampledTexture({ dimension: "cube", sampled: "u32" }), (text) => `@group(0) @binding(0) var x: ${text};`],
+  [new Ast.MultisampledTexture({ sampled: "i32" }), (text) => `@group(0) @binding(0) var x: ${text};`],
+  [new Ast.DepthTexture({ dimension: "multisampled_2d" }), (text) => `@group(0) @binding(0) var x: ${text};`],
   [
     new Ast.StorageTexture({ dimension: "2d", format: "rgba8unorm", access: "write" }),
-    (t) => `@group(0) @binding(0) var x: ${t};`
+    (text) => `@group(0) @binding(0) var x: ${text};`
   ],
-  [new Ast.ExternalTexture({}), (t) => `@group(0) @binding(0) var x: ${t};`],
-  [new Ast.TypeName({ name: id("vec3f") }), (t) => `var<private> x: ${t};`]
+  [new Ast.ExternalTexture({}), (text) => `@group(0) @binding(0) var x: ${text};`],
+  [new Ast.TypeName({ name: id("vec3f") }), (text) => `var<private> x: ${text};`]
 ]
 
 describe("types", () => {

@@ -5,14 +5,14 @@ import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-swift/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-swift/Identifier"
 import * as Printer from "@thomasfosterau/effect-codegen-swift/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Result from "effect/Result"
 import { expectParses } from "./utils/swiftc.ts"
 
 const id = (name: string) =>
   Result.match(Identifier.make(name), { onSuccess: (made) => made, onFailure: (error) => assert.fail(error.message) })
 const named = (name: string, ...args: ReadonlyArray<Ast.Type>) =>
-  Arr.isReadonlyArrayNonEmpty(args) ? Ast.typeNamed(id(name), args) : Ast.typeNamed(id(name))
+  Array.isReadonlyArrayNonEmpty(args) ? Ast.typeNamed(id(name), args) : Ast.typeNamed(id(name))
 const print = (node: Ast.Type, width?: number) =>
   CorePrinter.print(Printer.type(node), width === undefined ? {} : { width })
 
@@ -20,8 +20,8 @@ const Int = named("Int")
 const String = named("String")
 const Bool = named("Bool")
 const Void = named("Void")
-const P = named("P")
-const Q = named("Q")
+const firstIdentifierType = named("P")
+const secondIdentifierType = named("Q")
 
 const element = (type: Ast.Type, options?: Omit<ConstructorParameters<typeof Ast.TupleTypeElement>[0], "type">) =>
   new Ast.TupleTypeElement({ ...options, type })
@@ -31,7 +31,9 @@ const fn = (
   effectSpecifiers = new Ast.EffectSpecifiers({})
 ) =>
   new Ast.FunctionType({
-    parameters: Arr.map(parameters, (p) => (p instanceof Ast.TupleTypeElement ? p : element(p))),
+    parameters: Array.map(parameters, (parameter) =>
+      parameter instanceof Ast.TupleTypeElement ? parameter : element(parameter)
+    ),
     returnType,
     effectSpecifiers
   })
@@ -72,17 +74,17 @@ const cases: ReadonlyArray<Ast.Type> = [
   fn([fn([Int], Void)], Void),
   optional(fn([], Void)),
   metatype(fn([], Void)),
-  composition(P, Q),
-  optional(composition(P, Q)),
-  fn([], composition(P, Q)),
+  composition(firstIdentifierType, secondIdentifierType),
+  optional(composition(firstIdentifierType, secondIdentifierType)),
+  fn([], composition(firstIdentifierType, secondIdentifierType)),
   some(named("View")),
   any(named("Error")),
-  optional(any(P)),
-  metatype(any(P)),
-  any(metatype(P)),
-  any(composition(P, Q)),
+  optional(any(firstIdentifierType)),
+  metatype(any(firstIdentifierType)),
+  any(metatype(firstIdentifierType)),
+  any(composition(firstIdentifierType, secondIdentifierType)),
   metatype(Int),
-  new Ast.MetatypeType({ baseType: P, metatypeSpecifier: "Protocol" }),
+  new Ast.MetatypeType({ baseType: firstIdentifierType, metatypeSpecifier: "Protocol" }),
   metatype(optional(Int)),
   new Ast.AttributedType({ specifiers: ["inout"], baseType: Int }),
   new Ast.AttributedType({ attributes: [attr("escaping"), attr("Sendable")], baseType: fn([], Void) }),
@@ -108,7 +110,10 @@ const generics = new Ast.GenericParameterClause({
 })
 const requirements = new Ast.GenericWhereClause({
   requirements: [
-    new Ast.ConformanceRequirement({ leftType: named("T"), rightType: composition(P, Q) }),
+    new Ast.ConformanceRequirement({
+      leftType: named("T"),
+      rightType: composition(firstIdentifierType, secondIdentifierType)
+    }),
     new Ast.SameTypeRequirement({
       leftType: new Ast.MemberType({ baseType: named("T"), name: id("Element") }),
       rightType: named("U")
@@ -126,7 +131,7 @@ const genericFunction = (width?: number) =>
 
 describe("Swift types", () => {
   it("prints every type, parenthesising where the grammar needs it", () => {
-    expect(Arr.map(cases, (node) => print(node))).toMatchInlineSnapshot(`
+    expect(Array.map(cases, (node) => print(node))).toMatchInlineSnapshot(`
       [
         "Int",
         "Dictionary<String, Array<Int>>",
@@ -206,7 +211,7 @@ describe("Swift types", () => {
 
 layer(NodeServices.layer)("Swift types under swiftc", (swiftc) => {
   swiftc.effect("parses every type as a parameter type", () =>
-    expectParses(Arr.map(cases, (node, i) => `func f${i}(_ x: ${print(node)}) {}`).join("\n"))
+    expectParses(Array.map(cases, (node, index) => `func f${index}(_ x: ${print(node)}) {}`).join("\n"))
   )
 
   swiftc.effect("parses generic clauses, broken or not", () =>

@@ -4,7 +4,7 @@ import * as Ast from "@thomasfosterau/effect-codegen-wgsl/Ast"
 import { bin, bool, call, id, ident, int, printStatement, scalar } from "./build.ts"
 import { hasValidator, invalid } from "./validate.ts"
 
-const [i, n, total] = [ident("i"), ident("n"), ident("total")]
+const [firstIdent, secondIdent, total] = [ident("i"), ident("n"), ident("total")]
 const comments = (leading: ReadonlyArray<Trivia.Comment>, trailing: ReadonlyArray<Trivia.Comment> = []) =>
   new Trivia.Trivia({ leading, trailing })
 
@@ -19,15 +19,15 @@ const body: ReadonlyArray<Ast.Statement> = [
   new Ast.Var({ name: id("scratch"), type: new Ast.ArrayType({ element: scalar("f32"), count: int(4n) }) }),
   new Ast.For({
     init: new Ast.Var({ name: id("i"), value: int(0n, "u") }),
-    condition: bin("<", i, n),
-    update: new Ast.Increment({ target: i }),
+    condition: bin("<", firstIdent, secondIdent),
+    update: new Ast.Increment({ target: firstIdent }),
     body: [
       new Ast.If({
-        condition: bin("==", bin("%", i, int(2n, "u")), int(0n, "u")),
+        condition: bin("==", bin("%", firstIdent, int(2n, "u")), int(0n, "u")),
         body: [new Ast.Continue({})],
         else: new Ast.If({
-          condition: bin("&&", bin(">", i, int(5n, "u")), bin("<", total, int(100n, "u"))),
-          body: [new Ast.Assign({ target: total, op: "+=", value: i })],
+          condition: bin("&&", bin(">", firstIdent, int(5n, "u")), bin("<", total, int(100n, "u"))),
+          body: [new Ast.Assign({ target: total, op: "+=", value: firstIdent })],
           else: new Ast.Block({ body: [new Ast.Break({})] })
         })
       })
@@ -146,8 +146,10 @@ describe("statements", () => {
   })
 
   it("can't build a switch without exactly one default, or a var with neither type nor value", () => {
-    expect(() => new Ast.Switch({ selector: n, clauses: [clause(int(1n))] })).toThrow("Schema validation failed")
-    expect(() => new Ast.Switch({ selector: n, clauses: [clause("default"), clause("default")] })).toThrow(
+    expect(() => new Ast.Switch({ selector: secondIdent, clauses: [clause(int(1n))] })).toThrow(
+      "Schema validation failed"
+    )
+    expect(() => new Ast.Switch({ selector: secondIdent, clauses: [clause("default"), clause("default")] })).toThrow(
       "Schema validation failed"
     )
     expect(() => new Ast.Var({ name: id("x") })).toThrow("Schema validation failed")

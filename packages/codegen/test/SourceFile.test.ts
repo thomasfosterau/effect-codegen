@@ -1,11 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Doc, SourceFile } from "@thomasfosterau/effect-codegen"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import { pipe } from "effect/Function"
 import * as Option from "effect/Option"
 
 const file = (path: string, ...lines: ReadonlyArray<string>) =>
-  SourceFile.make({ path, content: Doc.join(Arr.map(lines, Doc.text), Doc.hardline) })
+  SourceFile.make({ path, content: Doc.join(Array.map(lines, Doc.text), Doc.hardline) })
 
 describe("SourceFile", () => {
   it("ends the printed file with a newline", () => {

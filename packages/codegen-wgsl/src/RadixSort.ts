@@ -56,9 +56,9 @@ export const Params = W.struct("RadixParams", { count: W.u32, shift: W.u32, grou
  * @since 0.0.1
  */
 export const groups = (count: number): readonly [number, number, number] => {
-  const n = Math.ceil(count / blockSize)
-  const x = Math.min(n, 65535)
-  return n === 0 ? [0, 0, 0] : [x, Math.ceil(n / x), 1]
+  const ceiling = Math.ceil(count / blockSize)
+  const smallest = Math.min(ceiling, 65535)
+  return ceiling === 0 ? [0, 0, 0] : [smallest, Math.ceil(ceiling / smallest), 1]
 }
 
 /**
@@ -94,14 +94,14 @@ export const count = W.compute(
   { workgroupSize: blockSize, builtins: blockBuiltins },
   function* ({ lid, wid, numGroups }) {
     const { params, keys, counts } = countIo.$
-    const g = yield* W.let("g", wid.y.mul(numGroups.x).add(wid.x))
-    const i = yield* W.let("i", g.mul(blockSize).add(lid))
-    yield* W.if(i.lt(params.$.count), function* () {
-      yield* W.exec(W.atomicAdd(digitCounts.at(keys.at(i).shr(params.$.shift).and(MASK)), 1))
+    const firstExpr = yield* W.let("g", wid.y.mul(numGroups.x).add(wid.x))
+    const secondExpr = yield* W.let("i", firstExpr.mul(blockSize).add(lid))
+    yield* W.if(secondExpr.lt(params.$.count), function* () {
+      yield* W.exec(W.atomicAdd(digitCounts.at(keys.at(secondExpr).shr(params.$.shift).and(MASK)), 1))
     })
     yield* W.workgroupBarrier
     yield* W.if(lid.lt(RADIX), function* () {
-      yield* W.assign(counts.at(lid.mul(params.$.groups).add(g)), W.atomicLoad(digitCounts.at(lid)))
+      yield* W.assign(counts.at(lid.mul(params.$.groups).add(firstExpr)), W.atomicLoad(digitCounts.at(lid)))
     })
   }
 )
@@ -131,8 +131,8 @@ export const scan = W.compute(
     const start = yield* W.let("start", W.min(lid.mul(chunk), total))
     const end = yield* W.let("end", W.min(start.add(chunk), total))
     const sum = yield* W.var("sum", W.u32(0))
-    yield* W.for("j", start, end, function* (j) {
-      yield* W.compound(sum, "+=", counts.at(j))
+    yield* W.for("j", start, end, function* (expr) {
+      yield* W.compound(sum, "+=", counts.at(expr))
     })
     yield* W.assign(partials.at(lid), sum)
     yield* W.workgroupBarrier
@@ -148,10 +148,10 @@ export const scan = W.compute(
       yield* W.compound(offset, "<<=", 1)
     })
     const running = yield* W.var("running", partials.at(lid).sub(sum))
-    yield* W.for("j", start, end, function* (j) {
-      const c = yield* W.let("c", counts.at(j))
-      yield* W.assign(counts.at(j), running)
-      yield* W.compound(running, "+=", c)
+    yield* W.for("j", start, end, function* (expr) {
+      const letResult = yield* W.let("c", counts.at(expr))
+      yield* W.assign(counts.at(expr), running)
+      yield* W.compound(running, "+=", letResult)
     })
   }
 )
@@ -180,27 +180,27 @@ export const scatter = W.compute(
   { workgroupSize: blockSize, builtins: blockBuiltins },
   function* ({ lid, wid, numGroups }) {
     const { params, keys, values, offsets, keysOut, valuesOut } = scatterIo.$
-    const g = yield* W.let("g", wid.y.mul(numGroups.x).add(wid.x))
-    const i = yield* W.let("i", g.mul(blockSize).add(lid))
-    const valid = yield* W.let("valid", i.lt(params.$.count))
+    const firstExpr = yield* W.let("g", wid.y.mul(numGroups.x).add(wid.x))
+    const secondExpr = yield* W.let("i", firstExpr.mul(blockSize).add(lid))
+    const valid = yield* W.let("valid", secondExpr.lt(params.$.count))
     const key = yield* W.var("key", W.u32(0))
     const digit = yield* W.var("digit", W.u32(RADIX))
     yield* W.if(valid, function* () {
-      yield* W.assign(key, keys.at(i))
+      yield* W.assign(key, keys.at(secondExpr))
       yield* W.assign(digit, key.shr(params.$.shift).and(MASK))
     })
     yield* W.assign(digits.at(lid), digit)
     yield* W.workgroupBarrier
     const rank = yield* W.var("rank", W.u32(0))
-    yield* W.for("j", 0, lid, function* (j) {
-      yield* W.if(digits.at(j).eq(digit), function* () {
+    yield* W.for("j", 0, lid, function* (expr) {
+      yield* W.if(digits.at(expr).eq(digit), function* () {
         yield* W.increment(rank)
       })
     })
     yield* W.if(valid, function* () {
-      const slot = yield* W.let("slot", offsets.at(digit.mul(params.$.groups).add(g)).add(rank))
+      const slot = yield* W.let("slot", offsets.at(digit.mul(params.$.groups).add(firstExpr)).add(rank))
       yield* W.assign(keysOut.at(slot), key)
-      yield* W.assign(valuesOut.at(slot), values.at(i))
+      yield* W.assign(valuesOut.at(slot), values.at(secondExpr))
     })
   }
 )

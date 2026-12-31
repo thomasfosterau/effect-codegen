@@ -2,16 +2,16 @@
 // and for what the TypeScript parser reads back from printed source, so a
 // test can check the printer's parentheses keep the tree it was given.
 import type * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import ts from "typescript"
 
 const form = (...parts: ReadonlyArray<string>): string => `(${parts.join(" ")})`
 
 const argumentTree = (node: Ast.Expression | Ast.SpreadElement): string =>
-  P.isTagged(node, "SpreadElement") ? form("...", tree(node.expression)) : tree(node)
+  Predicate.isTagged(node, "SpreadElement") ? form("...", tree(node.expression)) : tree(node)
 
 /** The tree of one of our expressions, for the kinds the tree tests build. */
 export const tree = (node: Ast.Expression): string =>
@@ -26,18 +26,18 @@ export const tree = (node: Ast.Expression): string =>
       ConditionalExpression: (conditional) =>
         form("?", tree(conditional.condition), tree(conditional.whenTrue), tree(conditional.whenFalse)),
       CallExpression: (call) =>
-        form(call.isOptional ? "?.call" : "call", tree(call.expression), ...Arr.map(call.arguments, argumentTree)),
+        form(call.isOptional ? "?.call" : "call", tree(call.expression), ...Array.map(call.arguments, argumentTree)),
       NewExpression: (construct) =>
-        form("new", tree(construct.expression), ...Arr.map(construct.arguments, argumentTree)),
+        form("new", tree(construct.expression), ...Array.map(construct.arguments, argumentTree)),
       PropertyAccessExpression: (access) =>
         form(
           access.isOptional ? "?." : ".",
           tree(access.expression),
-          P.isTagged(access.name, "PrivateIdentifier") ? `#${access.name.name.text}` : access.name.text
+          Predicate.isTagged(access.name, "PrivateIdentifier") ? `#${access.name.name.text}` : access.name.text
         ),
       ElementAccessExpression: (access) =>
         form(access.isOptional ? "?.[]" : "[]", tree(access.expression), tree(access.argumentExpression)),
-      ArrowFunction: (arrow) => form("=>", P.isTagged(arrow.body, "Block") ? "{}" : tree(arrow.body)),
+      ArrowFunction: (arrow) => form("=>", Predicate.isTagged(arrow.body, "Block") ? "{}" : tree(arrow.body)),
       AwaitExpression: (operation) => form("await", tree(operation.expression)),
       TypeOfExpression: (operation) => form("typeof", tree(operation.expression)),
       VoidExpression: (operation) => form("void", tree(operation.expression)),
@@ -73,11 +73,11 @@ const tsTree = (node: ts.Expression): string => {
     return form(
       node.questionDotToken === undefined ? "call" : "?.call",
       tsTree(node.expression),
-      ...Arr.map(node.arguments, tsArgument)
+      ...Array.map(node.arguments, tsArgument)
     )
   }
   if (ts.isNewExpression(node))
-    return form("new", tsTree(node.expression), ...Arr.map(node.arguments ?? [], tsArgument))
+    return form("new", tsTree(node.expression), ...Array.map(node.arguments ?? [], tsArgument))
   if (ts.isPropertyAccessExpression(node)) {
     return form(node.questionDotToken === undefined ? "." : "?.", tsTree(node.expression), node.name.text)
   }
@@ -113,7 +113,7 @@ export const parsedTree = (source: string): Option.Option<string> => {
   const fn = file.statements[0]
   const statements = fn !== undefined && ts.isFunctionDeclaration(fn) ? (fn.body?.statements ?? []) : []
   const [statement, ...rest] = statements
-  return statement !== undefined && Arr.isReadonlyArrayEmpty(rest) && ts.isExpressionStatement(statement)
+  return statement !== undefined && Array.isReadonlyArrayEmpty(rest) && ts.isExpressionStatement(statement)
     ? Option.some(tsTree(statement.expression))
     : Option.none()
 }

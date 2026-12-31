@@ -5,14 +5,14 @@
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import type * as Effect from "effect/Effect"
-import * as Eq from "effect/Equal"
+import * as Equal from "effect/Equal"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as Ast from "../../Ast.ts"
@@ -125,24 +125,25 @@ export type NumericT = ScalarT<"f32" | "i32" | "u32"> | VecT<"f32" | "i32" | "u3
 const typeText = (ast: Ast.Type): string => CorePrinter.print(Printer.type(ast), { width: 1000 })
 
 /** The scalar kind of a scalar, vector or matrix. */
-export const scalarOf = (t: WType): Option.Option<ScalarKind> =>
-  t.kind === "scalar" || t.kind === "vec"
-    ? Option.some(t.scalar)
-    : t.kind === "mat"
+export const scalarOf = (wType: WType): Option.Option<ScalarKind> =>
+  wType.kind === "scalar" || wType.kind === "vec"
+    ? Option.some(wType.scalar)
+    : wType.kind === "mat"
       ? Option.some("f32")
       : Option.none()
 
 /** Whether `t` is a scalar or vector of one of `kinds`. */
-export const isOf = (t: WType, kinds: ReadonlyArray<ScalarKind>): boolean =>
-  (t.kind === "scalar" || t.kind === "vec") && kinds.includes(t.scalar)
+export const isOf = (wType: WType, kinds: ReadonlyArray<ScalarKind>): boolean =>
+  (wType.kind === "scalar" || wType.kind === "vec") && kinds.includes(wType.scalar)
 
-const componentsOf = (t: WType): number => (t.kind === "vec" ? t.n : t.kind === "scalar" ? 1 : Number.NaN)
+const componentsOf = (wType: WType): number =>
+  wType.kind === "vec" ? wType.n : wType.kind === "scalar" ? 1 : Number.NaN
 
-export const sameType = (a: WType, b: WType): boolean => a.wgsl === b.wgsl
+export const sameType = (left: WType, right: WType): boolean => left.wgsl === right.wgsl
 
 /** Declarations a type needs: the structures inside it. */
-export const declsOf = (t: WType): ReadonlyArray<Decl> =>
-  t.kind === "struct" ? [t.decl] : t.kind === "array" ? declsOf(t.element) : []
+export const declsOf = (wType: WType): ReadonlyArray<Decl> =>
+  wType.kind === "struct" ? [wType.decl] : wType.kind === "array" ? declsOf(wType.element) : []
 
 // ---------------------------------------------------------------------------
 // Declarations
@@ -196,7 +197,9 @@ export interface ExprInfo {
 
 /** The declarations several expressions refer to. */
 export const mergeRefs = (xs: ReadonlyArray<{ readonly refs: ReadonlyArray<Decl> }>): ReadonlyArray<Decl> =>
-  Arr.reduce(xs, Arr.empty<Decl>(), (out, x) => (Arr.isReadonlyArrayEmpty(x.refs) ? out : Arr.union(out, x.refs)))
+  Array.reduce(xs, Array.empty<Decl>(), (out, item) =>
+    Array.isReadonlyArrayEmpty(item.refs) ? out : Array.union(out, item.refs)
+  )
 
 export type AnyExpr = Expr<any>
 
@@ -369,46 +372,46 @@ export type Expr<T extends WType> = ExprInfo & { readonly type: Plain<T> } & Ops
 // Literals
 // ---------------------------------------------------------------------------
 
-const integerLiteral = (n: number, suffix: Option.Option<"i" | "u">) => {
-  const value = new Literal.IntegerLiteral({ value: BigInt(n) })
+const integerLiteral = (count: number, suffix: Option.Option<"i" | "u">) => {
+  const value = new Literal.IntegerLiteral({ value: BigInt(count) })
   return Option.match(suffix, {
     onNone: () => new Ast.IntLiteral({ value }),
-    onSome: (s) => new Ast.IntLiteral({ value, suffix: s })
+    onSome: (text) => new Ast.IntLiteral({ value, suffix: text })
   })
 }
 
 /** An integer literal without a suffix, for counts and attributes. */
-export const abstractInt = (n: number): Ast.IntLiteral => integerLiteral(n, Option.none())
+export const abstractInt = (count: number): Ast.IntLiteral => integerLiteral(count, Option.none())
 
-const numberLiteral = (n: number, s: ScalarKind, where: string): Ast.Expression => {
-  if (s === "bool" || !Number.isFinite(n)) {
-    return fail(where, `${n} is not a ${s}`)
+const numberLiteral = (count: number, scalarKind: ScalarKind, where: string): Ast.Expression => {
+  if (scalarKind === "bool" || !Number.isFinite(count)) {
+    return fail(where, `${count} is not a ${scalarKind}`)
   }
-  if (s === "f32") {
-    return new Ast.FloatLiteral({ value: new Literal.FloatLiteral({ value: n }) })
+  if (scalarKind === "f32") {
+    return new Ast.FloatLiteral({ value: new Literal.FloatLiteral({ value: count }) })
   }
-  return Number.isInteger(n) && (s === "i32" || n >= 0)
-    ? integerLiteral(n, Option.some(s === "u32" ? "u" : "i"))
-    : fail(where, `${n} is not a ${s}`)
+  return Number.isInteger(count) && (scalarKind === "i32" || count >= 0)
+    ? integerLiteral(count, Option.some(scalarKind === "u32" ? "u" : "i"))
+    : fail(where, `${count} is not a ${scalarKind}`)
 }
 
-const scalarLiteral = (x: number | boolean, s: ScalarKind, where: string): Ast.Expression =>
-  P.isBoolean(x)
-    ? s === "bool"
-      ? new Ast.BoolLiteral({ value: new Literal.BooleanLiteral({ value: x }) })
-      : fail(where, `${x} is not a ${s}`)
-    : numberLiteral(x, s, where)
+const scalarLiteral = (item: number | boolean, scalarKind: ScalarKind, where: string): Ast.Expression =>
+  Predicate.isBoolean(item)
+    ? scalarKind === "bool"
+      ? new Ast.BoolLiteral({ value: new Literal.BooleanLiteral({ value: item }) })
+      : fail(where, `${item} is not a ${scalarKind}`)
+    : numberLiteral(item, scalarKind, where)
 
 /** `x` as an expression of type `t`: a number or boolean becomes a literal, splatted for a vector. */
-export const lift = (x: ExprInfo | number | boolean, t: WType, where = "literal"): ExprInfo => {
-  if (P.isNumber(x) || P.isBoolean(x)) {
-    return t.kind === "scalar"
-      ? make(scalarLiteral(x, t.scalar, where), t)
-      : t.kind === "vec"
-        ? make(new Ast.Construct({ type: t.ast, args: [scalarLiteral(x, t.scalar, where)] }), t)
-        : fail(where, `${String(x)} can't be a ${t.wgsl}`)
+export const lift = (item: ExprInfo | number | boolean, wType: WType, where = "literal"): ExprInfo => {
+  if (Predicate.isNumber(item) || Predicate.isBoolean(item)) {
+    return wType.kind === "scalar"
+      ? make(scalarLiteral(item, wType.scalar, where), wType)
+      : wType.kind === "vec"
+        ? make(new Ast.Construct({ type: wType.ast, args: [scalarLiteral(item, wType.scalar, where)] }), wType)
+        : fail(where, `${String(item)} can't be a ${wType.wgsl}`)
   }
-  return x
+  return item
 }
 
 // ---------------------------------------------------------------------------
@@ -420,149 +423,177 @@ export type BitwiseOp = "&" | "|" | "^"
 export type ShiftOp = "<<" | ">>"
 type ComparisonOp = "<" | "<=" | ">" | ">=" | "==" | "!="
 
-const binary = (op: Ast.BinaryOperator, a: ExprInfo, b: ExprInfo, t: WType): AnyExpr =>
-  make(new Ast.Binary({ op, left: a.node, right: b.node }), t, mergeRefs([a, b]))
+const binary = (op: Ast.BinaryOperator, firstExprInfo: ExprInfo, secondExprInfo: ExprInfo, wType: WType): AnyExpr =>
+  make(
+    new Ast.Binary({ op, left: firstExprInfo.node, right: secondExprInfo.node }),
+    wType,
+    mergeRefs([firstExprInfo, secondExprInfo])
+  )
 
-const unary = (op: Ast.UnaryOperator, a: ExprInfo, t: WType): AnyExpr =>
-  make(new Ast.Unary({ op, operand: a.node }), t, a.refs)
+const unary = (op: Ast.UnaryOperator, exprInfo: ExprInfo, wType: WType): AnyExpr =>
+  make(new Ast.Unary({ op, operand: exprInfo.node }), wType, exprInfo.refs)
 
 // Matrices add and subtract matrices of their size, and multiply by
 // matrices, vectors of their size and scalars.
-const matrixWith = (op: ArithmeticOp, m: MatT, other: WType): Option.Option<WType> =>
+const matrixWith = (op: ArithmeticOp, matT: MatT, other: WType): Option.Option<WType> =>
   other.kind === "mat"
-    ? Option.liftPredicate(m, () => other.n === m.n && op !== "/" && op !== "%")
+    ? Option.liftPredicate(matT, () => other.n === matT.n && op !== "/" && op !== "%")
     : op !== "*"
       ? Option.none()
       : other.kind === "scalar"
-        ? Option.some(m)
-        : Option.liftPredicate(other, (v) => v.kind === "vec" && v.n === m.n)
+        ? Option.some(matT)
+        : Option.liftPredicate(other, (value) => value.kind === "vec" && value.n === matT.n)
 
-const matrixProduct = (op: ArithmeticOp, a: WType, b: WType): Option.Option<WType> =>
-  a.kind === "mat" ? matrixWith(op, a, b) : b.kind === "mat" ? matrixWith(op, b, a) : Option.none()
+const matrixProduct = (op: ArithmeticOp, firstWType: WType, secondWType: WType): Option.Option<WType> =>
+  firstWType.kind === "mat"
+    ? matrixWith(op, firstWType, secondWType)
+    : secondWType.kind === "mat"
+      ? matrixWith(op, secondWType, firstWType)
+      : Option.none()
 
-const arithmeticType = (op: ArithmeticOp, a: WType, b: WType): Option.Option<WType> => {
-  if (!Eq.equals(scalarOf(a), scalarOf(b))) {
+const arithmeticType = (op: ArithmeticOp, firstWType: WType, secondWType: WType): Option.Option<WType> => {
+  if (!Equal.equals(scalarOf(firstWType), scalarOf(secondWType))) {
     return Option.none()
   }
-  if (a.kind === "mat" || b.kind === "mat") {
-    return matrixProduct(op, a, b)
+  if (firstWType.kind === "mat" || secondWType.kind === "mat") {
+    return matrixProduct(op, firstWType, secondWType)
   }
-  if (sameType(a, b)) {
-    return Option.some(a)
+  if (sameType(firstWType, secondWType)) {
+    return Option.some(firstWType)
   }
-  return a.kind === "vec" && b.kind === "scalar"
-    ? Option.some(a)
-    : a.kind === "scalar" && b.kind === "vec"
-      ? Option.some(b)
+  return firstWType.kind === "vec" && secondWType.kind === "scalar"
+    ? Option.some(firstWType)
+    : firstWType.kind === "scalar" && secondWType.kind === "vec"
+      ? Option.some(secondWType)
       : Option.none()
 }
 
 /** `a op b` for `+ - * / %`. A number meets a vector or matrix as a scalar: WGSL scales by one. */
-export const arithmetic = (op: ArithmeticOp, a: ExprInfo, other: ExprInfo | number): AnyExpr => {
-  const where = `${a.type.wgsl} ${op}`
-  if (!isOf(a.type, ["f32", "i32", "u32"]) && a.type.kind !== "mat") {
-    return fail(where, `no ${op} on ${a.type.wgsl}`)
+export const arithmetic = (op: ArithmeticOp, exprInfo: ExprInfo, other: ExprInfo | number): AnyExpr => {
+  const where = `${exprInfo.type.wgsl} ${op}`
+  if (!isOf(exprInfo.type, ["f32", "i32", "u32"]) && exprInfo.type.kind !== "mat") {
+    return fail(where, `no ${op} on ${exprInfo.type.wgsl}`)
   }
-  const element = a.type.kind === "scalar" ? a.type : scalar(Option.getOrElse(scalarOf(a.type), () => "f32" as const))
-  const b = lift(other, element, where)
-  return Option.match(arithmeticType(op, a.type, b.type), {
-    onNone: () => fail(where, `can't ${op} a ${a.type.wgsl} and a ${b.type.wgsl}`),
-    onSome: (t) => binary(op, a, b, t)
+  const element =
+    exprInfo.type.kind === "scalar"
+      ? exprInfo.type
+      : scalar(Option.getOrElse(scalarOf(exprInfo.type), () => "f32" as const))
+  const liftResult = lift(other, element, where)
+  return Option.match(arithmeticType(op, exprInfo.type, liftResult.type), {
+    onNone: () => fail(where, `can't ${op} a ${exprInfo.type.wgsl} and a ${liftResult.type.wgsl}`),
+    onSome: (wType) => binary(op, exprInfo, liftResult, wType)
   })
 }
 
 // The right operand lifted to the left's type, which it must then have.
-const sameTypeOperand = (op: string, a: ExprInfo, other: ExprInfo | number | boolean, verb: string) => {
-  const t = a.type
-  const where = `${t.wgsl} ${op}`
-  const b = lift(other, t, where)
-  return sameType(t, b.type) ? { t, where, b } : fail(where, `can't ${verb} a ${t.wgsl} and a ${b.type.wgsl}`)
+const sameTypeOperand = (op: string, exprInfo: ExprInfo, other: ExprInfo | number | boolean, verb: string) => {
+  const type = exprInfo.type
+  const where = `${type.wgsl} ${op}`
+  const liftResult = lift(other, type, where)
+  return sameType(type, liftResult.type)
+    ? { t: type, where, b: liftResult }
+    : fail(where, `can't ${verb} a ${type.wgsl} and a ${liftResult.type.wgsl}`)
 }
 
-const comparison = (op: ComparisonOp, a: ExprInfo, other: ExprInfo | number | boolean): AnyExpr => {
-  const { t, where, b } = sameTypeOperand(op, a, other, "compare")
-  if (t.kind !== "scalar" && t.kind !== "vec") {
-    return fail(where, `can't compare a ${t.wgsl} and a ${b.type.wgsl}`)
+const comparison = (op: ComparisonOp, exprInfo: ExprInfo, other: ExprInfo | number | boolean): AnyExpr => {
+  const { t: wType, where, b: value } = sameTypeOperand(op, exprInfo, other, "compare")
+  if (wType.kind !== "scalar" && wType.kind !== "vec") {
+    return fail(where, `can't compare a ${wType.wgsl} and a ${value.type.wgsl}`)
   }
-  if (t.scalar === "bool" && op !== "==" && op !== "!=") {
-    return fail(where, `no ${op} on ${t.wgsl}`)
+  if (wType.scalar === "bool" && op !== "==" && op !== "!=") {
+    return fail(where, `no ${op} on ${wType.wgsl}`)
   }
-  return binary(op, a, b, t.kind === "vec" ? vecOf("bool", t.n) : bool)
+  return binary(op, exprInfo, value, wType.kind === "vec" ? vecOf("bool", wType.n) : bool)
 }
 
 /** `a op b` for `& | ^`; on scalar bools, `&` and `|` are `&&` and `||`. */
-export const bitwise = (op: BitwiseOp, a: ExprInfo, other: ExprInfo | number | boolean): AnyExpr => {
-  const { t, where, b } = sameTypeOperand(op, a, other, op)
-  if (t.kind === "scalar" && t.scalar === "bool" && op !== "^") {
-    return binary(op === "&" ? "&&" : "||", a, b, t)
+export const bitwise = (op: BitwiseOp, exprInfo: ExprInfo, other: ExprInfo | number | boolean): AnyExpr => {
+  const { t: wType, where, b: value } = sameTypeOperand(op, exprInfo, other, op)
+  if (wType.kind === "scalar" && wType.scalar === "bool" && op !== "^") {
+    return binary(op === "&" ? "&&" : "||", exprInfo, value, wType)
   }
-  const allowed = isOf(t, ["i32", "u32"]) || (isOf(t, ["bool"]) && op !== "^")
-  return allowed ? binary(op, a, b, t) : fail(where, `no ${op} on ${t.wgsl}`)
+  const allowed = isOf(wType, ["i32", "u32"]) || (isOf(wType, ["bool"]) && op !== "^")
+  return allowed ? binary(op, exprInfo, value, wType) : fail(where, `no ${op} on ${wType.wgsl}`)
 }
 
 /** `a << b` or `a >> b`, shifting by a `u32` (or a `u32` vector for a vector). */
-export const shift = (op: ShiftOp, a: ExprInfo, other: ExprInfo | number): AnyExpr => {
-  const t = a.type
-  const where = `${t.wgsl} ${op}`
-  if (!isOf(t, ["i32", "u32"])) {
-    return fail(where, `no ${op} on ${t.wgsl}`)
+export const shift = (op: ShiftOp, exprInfo: ExprInfo, other: ExprInfo | number): AnyExpr => {
+  const type = exprInfo.type
+  const where = `${type.wgsl} ${op}`
+  if (!isOf(type, ["i32", "u32"])) {
+    return fail(where, `no ${op} on ${type.wgsl}`)
   }
-  const by = t.kind === "vec" ? vecOf("u32", t.n) : u32
-  const b = lift(other, by, where)
-  return sameType(b.type, by) ? binary(op, a, b, t) : fail(where, `shifts by a ${by.wgsl}, not a ${b.type.wgsl}`)
+  const by = type.kind === "vec" ? vecOf("u32", type.n) : u32
+  const liftResult = lift(other, by, where)
+  return sameType(liftResult.type, by)
+    ? binary(op, exprInfo, liftResult, type)
+    : fail(where, `shifts by a ${by.wgsl}, not a ${liftResult.type.wgsl}`)
 }
 
 const swizzleSets = ["xyzw", "rgba"] as const
 
-const isSwizzle = (pattern: string, n: number): boolean =>
-  Arr.some(swizzleSets, (set) => new RegExp(`^[${set.slice(0, n)}]{1,4}$`).test(pattern))
+const isSwizzle = (pattern: string, count: number): boolean =>
+  Array.some(swizzleSets, (set) => new RegExp(`^[${set.slice(0, count)}]{1,4}$`).test(pattern))
 
-const elementType = (t: WType, where: string): WType =>
-  Match.value(t).pipe(
+const elementType = (wType: WType, where: string): WType =>
+  Match.value(wType).pipe(
     Match.discriminators("kind")({
-      array: (a): WType => a.element,
-      mat: (m): WType => vecOf("f32", m.n),
-      vec: (v): WType => scalar(v.scalar)
+      array: (arrayT): WType => arrayT.element,
+      mat: (matT): WType => vecOf("f32", matT.n),
+      vec: (vecT): WType => scalar(vecT.scalar)
     }),
     Match.orElse((other) => fail(where, `can't index a ${other.wgsl}`))
   )
 
-const index = (a: ExprInfo, i: ExprInfo | number): AnyExpr => {
-  const t = a.type
-  const where = `${t.wgsl}.at`
-  const at = lift(i, u32, where)
+const index = (exprInfo: ExprInfo, item: ExprInfo | number): AnyExpr => {
+  const type = exprInfo.type
+  const where = `${type.wgsl}.at`
+  const at = lift(item, u32, where)
   if (!(at.type.kind === "scalar" && isOf(at.type, ["u32", "i32"]))) {
     return fail(where, `indexes with a u32 or i32, not a ${at.type.wgsl}`)
   }
-  const outOfBounds = P.isNumber(i) && t.kind === "array" && Option.exists(t.length, (length) => i < 0 || i >= length)
+  const outOfBounds =
+    Predicate.isNumber(item) &&
+    type.kind === "array" &&
+    Option.exists(type.length, (length) => item < 0 || item >= length)
   return outOfBounds
-    ? fail(where, `index ${String(i)} is out of bounds`)
-    : make(new Ast.Index({ base: a.node, index: at.node }), elementType(t, where), mergeRefs([a, at]), a.lvalue)
+    ? fail(where, `index ${String(item)} is out of bounds`)
+    : make(
+        new Ast.Index({ base: exprInfo.node, index: at.node }),
+        elementType(type, where),
+        mergeRefs([exprInfo, at]),
+        exprInfo.lvalue
+      )
 }
 
-const swizzle = (a: ExprInfo, pattern: string): AnyExpr => {
-  const t = a.type
-  const where = `${t.wgsl}.${pattern}`
-  if (t.kind !== "vec" || !isSwizzle(pattern, t.n)) {
-    return fail(where, `no swizzle .${pattern} on ${t.wgsl}`)
+const swizzle = (exprInfo: ExprInfo, pattern: string): AnyExpr => {
+  const wType = exprInfo.type
+  const where = `${wType.wgsl}.${pattern}`
+  if (wType.kind !== "vec" || !isSwizzle(pattern, wType.n)) {
+    return fail(where, `no swizzle .${pattern} on ${wType.wgsl}`)
   }
-  const type = pattern.length === 1 ? scalar(t.scalar) : vecOf(t.scalar, pattern.length as Width)
+  const type = pattern.length === 1 ? scalar(wType.scalar) : vecOf(wType.scalar, pattern.length as Width)
   // Only a single component can be assigned to: WGSL has no swizzle assignment.
   return make(
-    new Ast.Member({ base: a.node, member: identifier(pattern, where) }),
+    new Ast.Member({ base: exprInfo.node, member: identifier(pattern, where) }),
     type,
-    a.refs,
-    a.lvalue && pattern.length === 1
+    exprInfo.refs,
+    exprInfo.lvalue && pattern.length === 1
   )
 }
 
-const members = (a: ExprInfo): Record<string, AnyExpr> => {
-  const t = a.type
-  return t.kind === "struct"
-    ? R.map(t.fields, (type, key) =>
-        make(new Ast.Member({ base: a.node, member: identifier(key, `${t.name}.${key}`) }), type, a.refs, a.lvalue)
+const members = (exprInfo: ExprInfo): Record<string, AnyExpr> => {
+  const wType = exprInfo.type
+  return wType.kind === "struct"
+    ? Record.map(wType.fields, (type, key) =>
+        make(
+          new Ast.Member({ base: exprInfo.node, member: identifier(key, `${wType.name}.${key}`) }),
+          type,
+          exprInfo.refs,
+          exprInfo.lvalue
+        )
       )
-    : fail(`${t.wgsl}.$`, `${t.wgsl} has no members`)
+    : fail(`${wType.wgsl}.$`, `${wType.wgsl} has no members`)
 }
 
 // ---------------------------------------------------------------------------
@@ -584,52 +615,52 @@ class ExprImpl implements ExprInfo {
     this.lvalue = lvalue
   }
 
-  add(b: ExprInfo | number) {
-    return arithmetic("+", this, b)
+  add(other: ExprInfo | number) {
+    return arithmetic("+", this, other)
   }
-  sub(b: ExprInfo | number) {
-    return arithmetic("-", this, b)
+  sub(other: ExprInfo | number) {
+    return arithmetic("-", this, other)
   }
-  mul(b: ExprInfo | number) {
-    return arithmetic("*", this, b)
+  mul(other: ExprInfo | number) {
+    return arithmetic("*", this, other)
   }
-  div(b: ExprInfo | number) {
-    return arithmetic("/", this, b)
+  div(other: ExprInfo | number) {
+    return arithmetic("/", this, other)
   }
-  rem(b: ExprInfo | number) {
-    return arithmetic("%", this, b)
+  rem(other: ExprInfo | number) {
+    return arithmetic("%", this, other)
   }
   neg() {
     return isOf(this.type, ["f32", "i32"])
       ? unary("-", this, this.type)
       : fail(`${this.type.wgsl}.neg`, `no negation on ${this.type.wgsl}`)
   }
-  lt(b: ExprInfo | number) {
-    return comparison("<", this, b)
+  lt(other: ExprInfo | number) {
+    return comparison("<", this, other)
   }
-  le(b: ExprInfo | number) {
-    return comparison("<=", this, b)
+  le(other: ExprInfo | number) {
+    return comparison("<=", this, other)
   }
-  gt(b: ExprInfo | number) {
-    return comparison(">", this, b)
+  gt(other: ExprInfo | number) {
+    return comparison(">", this, other)
   }
-  ge(b: ExprInfo | number) {
-    return comparison(">=", this, b)
+  ge(other: ExprInfo | number) {
+    return comparison(">=", this, other)
   }
-  eq(b: ExprInfo | number | boolean) {
-    return comparison("==", this, b)
+  eq(other: ExprInfo | number | boolean) {
+    return comparison("==", this, other)
   }
-  ne(b: ExprInfo | number | boolean) {
-    return comparison("!=", this, b)
+  ne(other: ExprInfo | number | boolean) {
+    return comparison("!=", this, other)
   }
-  and(b: ExprInfo | number | boolean) {
-    return bitwise("&", this, b)
+  and(other: ExprInfo | number | boolean) {
+    return bitwise("&", this, other)
   }
-  or(b: ExprInfo | number | boolean) {
-    return bitwise("|", this, b)
+  or(other: ExprInfo | number | boolean) {
+    return bitwise("|", this, other)
   }
-  xor(b: ExprInfo | number) {
-    return bitwise("^", this, b)
+  xor(other: ExprInfo | number) {
+    return bitwise("^", this, other)
   }
   not() {
     return isOf(this.type, ["bool"])
@@ -641,15 +672,15 @@ class ExprImpl implements ExprInfo {
       ? unary("~", this, this.type)
       : fail(`${this.type.wgsl}.complement`, `no ~ on ${this.type.wgsl}`)
   }
-  shl(b: ExprInfo | number) {
-    return shift("<<", this, b)
+  shl(other: ExprInfo | number) {
+    return shift("<<", this, other)
   }
-  shr(b: ExprInfo | number) {
-    return shift(">>", this, b)
+  shr(other: ExprInfo | number) {
+    return shift(">>", this, other)
   }
   /** An element of an array, a column of a matrix or a component of a vector. */
-  at(i: ExprInfo | number) {
-    return index(this, i)
+  at(item: ExprInfo | number) {
+    return index(this, item)
   }
   swizzle(pattern: string) {
     return swizzle(this, pattern)
@@ -705,33 +736,33 @@ class ExprImpl implements ExprInfo {
 }
 
 /** An expression of type `t`, as the given node. */
-export const make = (node: Ast.Expression, t: WType, refs: ReadonlyArray<Decl> = [], lvalue = false): AnyExpr =>
-  new ExprImpl(node, t, refs, lvalue)
+export const make = (node: Ast.Expression, wType: WType, refs: ReadonlyArray<Decl> = [], lvalue = false): AnyExpr =>
+  new ExprImpl(node, wType, refs, lvalue)
 
 /** A name in expression position. */
-export const named = (name: string, t: WType, refs: ReadonlyArray<Decl> = [], lvalue = false): AnyExpr =>
-  make(new Ast.Ident({ name: identifier(name, name) }), t, refs, lvalue)
+export const named = (name: string, wType: WType, refs: ReadonlyArray<Decl> = [], lvalue = false): AnyExpr =>
+  make(new Ast.Ident({ name: identifier(name, name) }), wType, refs, lvalue)
 
 /** Whether `x` is an expression built here. */
-export const isExpr = (x: unknown): x is AnyExpr => x instanceof ExprImpl
+export const isExpr = (item: unknown): item is AnyExpr => item instanceof ExprImpl
 
-/** A call to a built-in or function returning `t`. */
+/** A call to a built-in or function returning `wType`. */
 export const call = (
   callee: string,
   args: ReadonlyArray<ExprInfo>,
-  t: WType,
+  wType: WType,
   extra: { readonly refs?: ReadonlyArray<Decl>; readonly templateArgs?: Ast.Call["templateArgs"] } = {}
 ): AnyExpr => {
-  const fields = { callee: identifier(callee, callee), args: Arr.map(args, (a) => a.node) }
+  const fields = { callee: identifier(callee, callee), args: Array.map(args, (arg) => arg.node) }
   const node =
     extra.templateArgs === undefined
       ? new Ast.Call(fields)
       : new Ast.Call({ ...fields, templateArgs: extra.templateArgs })
-  return make(node, t, mergeRefs([...args, { refs: extra.refs ?? [] }]))
+  return make(node, wType, mergeRefs([...args, { refs: extra.refs ?? [] }]))
 }
 
 /** `&x`, for the built-ins that take a pointer. */
-export const addressOf = (x: ExprInfo): Ast.Expression => new Ast.Unary({ op: "&", operand: x.node })
+export const addressOf = (exprInfo: ExprInfo): Ast.Expression => new Ast.Unary({ op: "&", operand: exprInfo.node })
 
 // ---------------------------------------------------------------------------
 // Scalar, vector and matrix types, which are also their constructors
@@ -775,87 +806,102 @@ const memo = <K, V>(cache: MutableHashMap.MutableHashMap<K, V>, key: K, create: 
     return value
   })
 
-const makeScalar = <S extends ScalarKind>(s: S): ScalarType<S> => {
-  const ast = new Ast.Scalar({ kind: s })
-  const self = ((x: ExprInfo | number | boolean) => {
-    if (P.isNumber(x) || P.isBoolean(x)) {
-      return lift(x, self, s)
+const makeScalar = <S extends ScalarKind>(value: S): ScalarType<S> => {
+  const ast = new Ast.Scalar({ kind: value })
+  const self = ((item: ExprInfo | number | boolean) => {
+    if (Predicate.isNumber(item) || Predicate.isBoolean(item)) {
+      return lift(item, self, value)
     }
-    if (x.type.kind !== "scalar") {
-      return fail(s, `can't convert a ${x.type.wgsl}`)
+    if (item.type.kind !== "scalar") {
+      return fail(value, `can't convert a ${item.type.wgsl}`)
     }
-    return x.type.scalar === s ? x : make(new Ast.Construct({ type: ast, args: [x.node] }), self, x.refs)
+    return item.type.scalar === value
+      ? item
+      : make(new Ast.Construct({ type: ast, args: [item.node] }), self, item.refs)
   }) as ScalarType<S>
-  return Object.assign(self, { kind: "scalar" as const, scalar: s, ast, wgsl: s })
+  return Object.assign(self, { kind: "scalar" as const, scalar: value, ast, wgsl: value })
 }
 
-export const scalar = <S extends ScalarKind>(s: S): ScalarType<S> =>
-  memo(scalars, s, () => makeScalar(s) as unknown as ScalarType<ScalarKind>) as unknown as ScalarType<S>
+export const scalar = <S extends ScalarKind>(value: S): ScalarType<S> =>
+  memo(scalars, value, () => makeScalar(value) as unknown as ScalarType<ScalarKind>) as unknown as ScalarType<S>
 
-const checkParts = (wgsl: string, s: ScalarKind, n: Width, parts: ReadonlyArray<ExprInfo>): void => {
-  const count = Arr.reduce(parts, 0, (sum, p) => sum + componentsOf(p.type))
-  if (count !== n) {
+const checkParts = (wgsl: string, scalarKind: ScalarKind, width: Width, parts: ReadonlyArray<ExprInfo>): void => {
+  const count = Array.reduce(parts, 0, (sum, part) => sum + componentsOf(part.type))
+  if (count !== width) {
     fail(wgsl, `given ${count} components`)
   }
   Option.map(
-    Arr.findFirst(parts, (p) => !isOf(p.type, [s])),
+    Array.findFirst(parts, (part) => !isOf(part.type, [scalarKind])),
     (wrong) => fail(wgsl, `given a ${wrong.type.wgsl}`)
   )
 }
 
-const makeVec = <S extends ScalarKind, N extends Width>(s: S, n: N, ast: Ast.Vector, wgsl: string): VecType<S, N> => {
+const makeVec = <S extends ScalarKind, N extends Width>(
+  firstValue: S,
+  secondValue: N,
+  ast: Ast.Vector,
+  wgsl: string
+): VecType<S, N> => {
   const self = ((...parts: ReadonlyArray<ExprInfo | number | boolean>) => {
-    const lifted = Arr.map(parts, (p) => lift(p, scalar(s), wgsl))
+    const lifted = Array.map(parts, (part) => lift(part, scalar(firstValue), wgsl))
     const only = lifted.length === 1 ? Option.fromUndefinedOr(lifted[0]) : Option.none()
     if (Option.isSome(only) && only.value.type.kind === "vec") {
-      const t = only.value.type
-      if (t.n !== n) {
-        return fail(wgsl, `can't convert a ${t.wgsl}`)
+      const type = only.value.type
+      if (type.n !== secondValue) {
+        return fail(wgsl, `can't convert a ${type.wgsl}`)
       }
-      if (t.scalar === s) {
+      if (type.scalar === firstValue) {
         return only.value
       }
     } else if (Option.isSome(only)) {
-      if (!isOf(only.value.type, [s])) {
+      if (!isOf(only.value.type, [firstValue])) {
         return fail(wgsl, `can't splat a ${only.value.type.wgsl}`)
       }
-    } else if (Arr.isReadonlyArrayNonEmpty(lifted)) {
-      checkParts(wgsl, s, n, lifted)
+    } else if (Array.isReadonlyArrayNonEmpty(lifted)) {
+      checkParts(wgsl, firstValue, secondValue, lifted)
     }
-    return make(new Ast.Construct({ type: ast, args: Arr.map(lifted, (p) => p.node) }), self, mergeRefs(lifted))
+    return make(
+      new Ast.Construct({ type: ast, args: Array.map(lifted, (exprInfo) => exprInfo.node) }),
+      self,
+      mergeRefs(lifted)
+    )
   }) as VecType<S, N>
-  return Object.assign(self, { kind: "vec" as const, scalar: s, n, ast, wgsl })
+  return Object.assign(self, { kind: "vec" as const, scalar: firstValue, n: secondValue, ast, wgsl })
 }
 
-export const vecOf = <S extends ScalarKind, N extends Width>(s: S, n: N): VecType<S, N> => {
-  const ast = new Ast.Vector({ size: n, component: s })
+export const vecOf = <S extends ScalarKind, N extends Width>(firstValue: S, secondValue: N): VecType<S, N> => {
+  const ast = new Ast.Vector({ size: secondValue, component: firstValue })
   const wgsl = typeText(ast)
   return memo(
     vectors,
     wgsl,
-    () => makeVec(s, n, ast, wgsl) as unknown as VecType<ScalarKind, Width>
+    () => makeVec(firstValue, secondValue, ast, wgsl) as unknown as VecType<ScalarKind, Width>
   ) as unknown as VecType<S, N>
 }
 
-const makeMat = <N extends Width>(n: N): MatType<N> => {
-  const ast = new Ast.Matrix({ columns: n, rows: n, component: "f32" })
+const makeMat = <N extends Width>(value: N): MatType<N> => {
+  const ast = new Ast.Matrix({ columns: value, rows: value, component: "f32" })
   const wgsl = typeText(ast)
   const self = ((...columns: ReadonlyArray<ExprInfo>) => {
-    if (Arr.isReadonlyArrayNonEmpty(columns) && columns.length !== n) {
-      return fail(wgsl, `needs ${n} columns`)
+    if (Array.isReadonlyArrayNonEmpty(columns) && columns.length !== value) {
+      return fail(wgsl, `needs ${value} columns`)
     }
-    const column = vecOf("f32", n)
+    const column = vecOf("f32", value)
     Option.map(
-      Arr.findFirst(columns, (c) => !sameType(c.type, column)),
+      Array.findFirst(columns, (exprInfo) => !sameType(exprInfo.type, column)),
       (wrong) => fail(wgsl, `given a ${wrong.type.wgsl} column`)
     )
-    return make(new Ast.Construct({ type: ast, args: Arr.map(columns, (c) => c.node) }), self, mergeRefs(columns))
+    return make(
+      new Ast.Construct({ type: ast, args: Array.map(columns, (exprInfo) => exprInfo.node) }),
+      self,
+      mergeRefs(columns)
+    )
   }) as unknown as MatType<N>
-  return Object.assign(self, { kind: "mat" as const, n, ast, wgsl })
+  return Object.assign(self, { kind: "mat" as const, n: value, ast, wgsl })
 }
 
-export const matOf = <N extends Width>(n: N): MatType<N> =>
-  memo(matrices, n, () => makeMat(n) as unknown as MatType<Width>) as unknown as MatType<N>
+export const matOf = <N extends Width>(value: N): MatType<N> =>
+  memo(matrices, value, () => makeMat(value) as unknown as MatType<Width>) as unknown as MatType<N>
 
 export const f32 = scalar("f32")
 export const i32 = scalar("i32")
@@ -872,12 +918,12 @@ export const bool = scalar("bool")
  */
 export const array = <E extends WType>(element: E, length?: number): ArrayT<E> => {
   const count = Option.fromUndefinedOr(length)
-  if (Option.exists(count, (n) => !Number.isInteger(n) || n < 1)) {
+  if (Option.exists(count, (total) => !Number.isInteger(total) || total < 1)) {
     return fail("array", `length ${String(length)} is not a positive integer`)
   }
   const ast = Option.match(count, {
     onNone: () => new Ast.ArrayType({ element: element.ast }),
-    onSome: (n) => new Ast.ArrayType({ element: element.ast, count: abstractInt(n) })
+    onSome: (total) => new Ast.ArrayType({ element: element.ast, count: abstractInt(total) })
   })
   return { kind: "array", element, length: count, ast, wgsl: typeText(ast) }
 }
@@ -891,13 +937,13 @@ export const atomic = <S extends "i32" | "u32">(component: ScalarT<S>): AtomicT<
 /** An array value from its elements: `array<vec2<f32>, 3>(…)`. */
 export const arrayOf = <E extends WType>(element: E, values: ReadonlyArray<Arg<E>>): Expr<ArrayT<E>> => {
   const type = array(element, values.length)
-  const lifted = Arr.map(values, (v) => lift(v, element, type.wgsl))
+  const lifted = Array.map(values, (value) => lift(value, element, type.wgsl))
   Option.map(
-    Arr.findFirst(lifted, (v) => !sameType(v.type, element)),
+    Array.findFirst(lifted, (exprInfo) => !sameType(exprInfo.type, element)),
     (wrong) => fail(type.wgsl, `given a ${wrong.type.wgsl}`)
   )
   return make(
-    new Ast.Construct({ type: type.ast, args: Arr.map(lifted, (v) => v.node) }),
+    new Ast.Construct({ type: type.ast, args: Array.map(lifted, (exprInfo) => exprInfo.node) }),
     type,
     mergeRefs([...lifted, { refs: declsOf(element) }])
   ) as Expr<ArrayT<E>>

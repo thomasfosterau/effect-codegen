@@ -23,7 +23,7 @@ const self = variable("self")
 const block = (...stmts: ReadonlyArray<Ast.Stmt>) => new Ast.Block({ stmts })
 const tail = (expr: Ast.Expr) => new Ast.StmtExpr({ expr, semi: false })
 const bind = (name: string) => new Ast.PatIdent({ ident: id(name) })
-const param = (name: string, t: Ast.Type) => new Ast.PatType({ pat: bind(name), ty: t })
+const param = (name: string, target: Ast.Type) => new Ast.PatType({ pat: bind(name), ty: target })
 const sig = (
   name: string,
   inputs: ReadonlyArray<Ast.FnArg>,

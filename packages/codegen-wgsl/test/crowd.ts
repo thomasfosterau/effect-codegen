@@ -77,7 +77,7 @@ const fmod = W.fn(
     ["b", W.f32]
   ],
   W.f32,
-  (a, b) => a.sub(b.mul(W.floor(a.div(b))))
+  (left, right) => left.sub(right.mul(W.floor(left.div(right))))
 )
 
 const rotX = W.fn(
@@ -87,55 +87,64 @@ const rotX = W.fn(
     ["a", W.f32]
   ],
   W.vec3f,
-  function* (v, a) {
-    const c = yield* W.let("c", W.cos(a))
-    const s = yield* W.let("s", W.sin(a))
-    return W.vec3f(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c)))
+  function* (firstExpr, secondExpr) {
+    const expr = yield* W.let("c", W.cos(secondExpr))
+    const letResult = yield* W.let("s", W.sin(secondExpr))
+
+    return W.vec3f(
+      firstExpr.x,
+      firstExpr.y.mul(expr).sub(firstExpr.z.mul(letResult)),
+      firstExpr.y.mul(letResult).add(firstExpr.z.mul(expr))
+    )
   }
 )
 
-const cosSin = (a: F) => W.vec2f(W.cos(a), W.sin(a))
+const cosSin = (value: F) => W.vec2f(W.cos(value), W.sin(value))
 
-const stateOf = W.fn("stateOf", [["p", Person]], State, function* (p) {
-  const f = animation.$.frame.$
-  const side = yield* W.let("side", p.$.about.y)
-  const phase = yield* W.let("phase", p.$.about.z)
-  const keen = yield* W.let("keen", p.$.about.w)
-  const t = yield* W.let("t", f.time)
-  const settle = yield* W.let("settle", one.sub(f.hush.mul(0.85)))
+const stateOf = W.fn("stateOf", [["p", Person]], State, function* (expr) {
+  const frame = animation.$.frame.$
+  const side = yield* W.let("side", expr.$.about.y)
+  const phase = yield* W.let("phase", expr.$.about.z)
+  const keen = yield* W.let("keen", expr.$.about.w)
+  const firstExpr = yield* W.let("t", frame.time)
+  const settle = yield* W.let("settle", one.sub(frame.hush.mul(0.85)))
   const sway = yield* W.let(
     "sway",
-    W.sin(t.mul(0.6).add(phase.mul(40)))
+    W.sin(firstExpr.mul(0.6).add(phase.mul(40)))
       .mul(0.018)
       .mul(settle)
   )
   // The Mexican wave: a crest about nine metres wide running round the ground.
-  const r = yield* W.let("r", W.length(W.vec2f(p.$.place.x, p.$.place.z.sub(CENTRE_Z))))
-  const d = yield* W.let("d", fmod(p.$.about.x.sub(f.wave.x).add(540), 360).sub(180))
-  const metres = yield* W.let("metres", d.mul(Math.PI / 180).mul(r))
-  const wave = yield* W.let("wave", f.wave.y.mul(W.exp(metres.mul(metres).div(-50))).mul(W.step(0.12, keen)))
-  const near = yield* W.let("near", one.sub(W.smoothstep(1.2, 9, W.length(p.$.place.xyz.sub(f.catchAt.xyz)))))
-  const joy = yield* W.let("joy", f.catchAt.w.mul(near))
-  const sad = yield* W.let("sad", f.catchSad.mul(near))
-  const s = yield* W.let("s", W.mix(f.stand.x, f.stand.y, side))
-  const c = yield* W.let("c", W.mix(f.cheer.x, f.cheer.y, side))
+  const secondExpr = yield* W.let("r", W.length(W.vec2f(expr.$.place.x, expr.$.place.z.sub(CENTRE_Z))))
+  const thirdExpr = yield* W.let("d", fmod(expr.$.about.x.sub(frame.wave.x).add(540), 360).sub(180))
+  const metres = yield* W.let("metres", thirdExpr.mul(Math.PI / 180).mul(secondExpr))
+  const wave = yield* W.let("wave", frame.wave.y.mul(W.exp(metres.mul(metres).div(-50))).mul(W.step(0.12, keen)))
+  const near = yield* W.let("near", one.sub(W.smoothstep(1.2, 9, W.length(expr.$.place.xyz.sub(frame.catchAt.xyz)))))
+  const joy = yield* W.let("joy", frame.catchAt.w.mul(near))
+  const sad = yield* W.let("sad", frame.catchSad.mul(near))
+  const fourthExpr = yield* W.let("s", W.mix(frame.stand.x, frame.stand.y, side))
+  const fifthExpr = yield* W.let("c", W.mix(frame.cheer.x, frame.cheer.y, side))
   const stand = yield* W.let(
     "stand",
-    W.max(W.max(W.smoothstep(one.sub(s), W.f32(1.15).sub(s), keen), wave), W.max(joy, sad.mul(0.7)))
+    W.max(W.max(W.smoothstep(one.sub(fourthExpr), W.f32(1.15).sub(fourthExpr), keen), wave), W.max(joy, sad.mul(0.7)))
   )
   const raise = yield* W.let(
     "raise",
-    W.max(W.max(W.smoothstep(one.sub(c), W.f32(1.2).sub(c), keen.mul(0.85).add(phase.mul(0.15))), wave), joy)
+    W.max(
+      W.max(W.smoothstep(one.sub(fifthExpr), W.f32(1.2).sub(fifthExpr), keen.mul(0.85).add(phase.mul(0.15))), wave),
+      joy
+    )
   )
-  const clap = yield* W.let("clap", W.mix(f.clap.x, f.clap.y, side).mul(W.step(0.2, keen)).mul(one.sub(raise)))
+  const clap = yield* W.let("clap", W.mix(frame.clap.x, frame.clap.y, side).mul(W.step(0.2, keen)).mul(one.sub(raise)))
   const groan = yield* W.let(
     "groan",
-    W.max(W.mix(f.groan.x, f.groan.y, side).mul(W.smoothstep(0.15, 0.45, keen)), sad).mul(one.sub(raise))
+    W.max(W.mix(frame.groan.x, frame.groan.y, side).mul(W.smoothstep(0.15, 0.45, keen)), sad).mul(one.sub(raise))
   )
-  const bounce = yield* W.let("bounce", W.sin(t.mul(9).add(phase.mul(40))))
-  const jump = yield* W.let("jump", stand.mul(W.max(c, joy)).mul(bounce).mul(bounce).mul(0.11))
+  const bounce = yield* W.let("bounce", W.sin(firstExpr.mul(9).add(phase.mul(40))))
+  const jump = yield* W.let("jump", stand.mul(W.max(fifthExpr, joy)).mul(bounce).mul(bounce).mul(0.11))
   // People drawn on their own as full figures are folded away (seat.w carries 2).
-  const hide = yield* W.let("hide", W.step(1.5, p.$.seat.w))
+  const hide = yield* W.let("hide", W.step(1.5, expr.$.seat.w))
+
   return State.make({ stand: stand.mul(one.sub(hide)), raise, clap, groan, jump: jump.sub(hide.mul(50)), sway })
 })
 
@@ -143,13 +152,14 @@ const Build = W.struct("Build", { h: W.f32, w: W.f32, turn: W.f32 })
 
 const buildOf = W.fn("buildOf", [["phase", W.f32]], Build, function* (phase) {
   const child = yield* W.let("child", W.fract(phase.mul(17.93)).lt(0.07))
-  const h = yield* W.let("h", W.select(W.f32(0.93).add(W.fract(phase.mul(13.7)).mul(0.14)), 0.72, child))
-  const w = yield* W.let("w", W.select(W.f32(0.9).add(W.fract(phase.mul(5.31)).mul(0.26)), 0.75, child))
-  return Build.make({ h, w, turn: W.fract(phase.mul(3.17)).sub(0.5).mul(0.4) })
+  const firstExpr = yield* W.let("h", W.select(W.f32(0.93).add(W.fract(phase.mul(13.7)).mul(0.14)), 0.72, child))
+  const secondExpr = yield* W.let("w", W.select(W.f32(0.9).add(W.fract(phase.mul(5.31)).mul(0.26)), 0.75, child))
+
+  return Build.make({ h: firstExpr, w: secondExpr, turn: W.fract(phase.mul(3.17)).sub(0.5).mul(0.4) })
 })
 
-const hatColourOf = W.fn("hatColourOf", [["p", Person]], W.vec3f, function* (p) {
-  const k = yield* W.let("k", W.fract(p.$.about.z.mul(7.31)))
+const hatColourOf = W.fn("hatColourOf", [["p", Person]], W.vec3f, function* (expr) {
+  const letResult = yield* W.let("k", W.fract(expr.$.about.z.mul(7.31)))
   yield* Effect.forEach(
     [
       [0.3, W.vec3f(0.86, 0.85, 0.8)],
@@ -157,12 +167,13 @@ const hatColourOf = W.fn("hatColourOf", [["p", Person]], W.vec3f, function* (p) 
       [0.65, W.vec3f(0.04, 0.06, 0.13)]
     ] as const,
     ([below, colour]) =>
-      W.if(k.lt(below), function* () {
+      W.if(letResult.lt(below), function* () {
         yield* W.return(colour)
       }),
     { concurrency: 1 }
   )
-  return p.$.shirt.xyz.mul(0.85)
+
+  return expr.$.shirt.xyz.mul(0.85)
 })
 
 const hairOf = (shade: F) =>
@@ -188,11 +199,12 @@ function* armAngles(st: StateFields, phase: F, time: F) {
       .add(st.groan.mul(0.6))
   )
   const elbowX = yield* W.let("elbowX", st.raise.mul(1.15).add(st.clap.mul(0.25)).sub(st.groan.mul(1.25)))
+
   return { shoulderX, shoulderZ, elbowX }
 }
 
-const hipsOf = (a: F, sway: F) =>
-  KNEE.add(rotX(HIP.sub(KNEE), a))
+const hipsOf = (value: F, sway: F) =>
+  KNEE.add(rotX(HIP.sub(KNEE), value))
     .sub(HIP)
     .add(W.vec3f(sway, 0, 0))
 
@@ -203,23 +215,24 @@ const poseOf = W.fn(
     ["st", State]
   ],
   Pose,
-  function* (p, state) {
+  function* (expr, state) {
     const st = state.$
-    const arms = yield* armAngles(st, p.$.about.z, animation.$.frame.$.time)
-    const a = yield* W.let("a", st.stand.mul(HALF_PI))
-    const build = (yield* W.let("build", buildOf(p.$.about.z))).$
-    const yaw = yield* W.let("yaw", p.$.place.w.add(build.turn.mul(one.sub(st.stand))))
+    const arms = yield* armAngles(st, expr.$.about.z, animation.$.frame.$.time)
+    const letResult = yield* W.let("a", st.stand.mul(HALF_PI))
+    const build = (yield* W.let("build", buildOf(expr.$.about.z))).$
+    const yaw = yield* W.let("yaw", expr.$.place.w.add(build.turn.mul(one.sub(st.stand))))
+
     return Pose.make({
-      hips: hipsOf(a, st.sway),
+      hips: hipsOf(letResult, st.sway),
       jump: st.jump,
-      thigh: cosSin(a),
+      thigh: cosSin(letResult),
       shoulderX: cosSin(arms.shoulderX),
       shoulderZ: cosSin(arms.shoulderZ),
       elbow: cosSin(arms.elbowX),
       yaw: cosSin(yaw),
       size: W.vec2f(build.w, build.h),
-      hat: hatColourOf(p),
-      hair: hairOf(p.$.pants.w)
+      hat: hatColourOf(expr),
+      hair: hairOf(expr.$.pants.w)
     })
   }
 )

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
-import * as R from "effect/Record"
+import * as Record from "effect/Record"
 import * as Ast from "@thomasfosterau/effect-codegen-wgsl/Ast"
 import { bin, bool, call, float, id, ident, int, printExpression, scalar, un, vec } from "./build.ts"
 import { hasValidator, invalid } from "./validate.ts"
 
-const [a, b, c, d] = [ident("a"), ident("b"), ident("c"), ident("d")]
-const [p, q, r] = [ident("p"), ident("q"), ident("r")]
-const [x, y, s] = [ident("x"), ident("y"), ident("s")]
+const [first, second, third, fourth] = [ident("a"), ident("b"), ident("c"), ident("d")]
+const [part, query, result] = [ident("p"), ident("q"), ident("r")]
+const [item, other, state] = [ident("x"), ident("y"), ident("s")]
 const member = (base: Ast.Expression, name: string) => new Ast.Member({ base, member: id(name) })
 const index = (base: Ast.Expression, at: Ast.Expression) => new Ast.Index({ base, index: at })
 
@@ -25,39 +25,39 @@ fn f() {
 `
 
 const cases = {
-  "left-associative chain": bin("-", bin("-", a, b), c),
-  "right operand of the same operator": bin("-", a, bin("-", b, c)),
-  "looser operand": bin("*", bin("+", a, b), c),
-  "multiplicative right operand": bin("*", a, bin("/", b, c)),
-  "additive under shift": bin("<<", bin("+", x, y), s),
-  "shift under shift": bin("<<", x, bin(">>", y, s)),
-  "shift under comparison": bin("<", bin("<<", x, s), y),
-  "bitwise chain": bin("&", bin("&", a, b), c),
-  "bitwise right chain": bin("&", a, bin("&", b, c)),
-  "mixed bitwise": bin("|", bin("&", a, b), c),
-  "arithmetic under bitwise": bin("^", bin("+", a, b), un("-", c)),
-  "bitwise under arithmetic": bin("+", bin("&", a, b), c),
-  "bitwise under comparison": bin("==", bin("&", a, b), c),
-  "logical chain": bin("&&", bin("&&", p, q), r),
-  "mixed logical": bin("||", bin("&&", p, q), r),
-  "mixed logical on the right": bin("||", p, bin("&&", q, r)),
-  "comparisons under logical": bin("&&", bin("<", a, b), bin(">=", c, d)),
-  "chained comparison": bin("==", bin("<", a, b), p),
-  "logical under comparison": bin("!=", bin("||", p, q), r),
-  "negated sum": un("-", bin("+", a, b)),
-  "negated negation": un("-", un("-", a)),
+  "left-associative chain": bin("-", bin("-", first, second), third),
+  "right operand of the same operator": bin("-", first, bin("-", second, third)),
+  "looser operand": bin("*", bin("+", first, second), third),
+  "multiplicative right operand": bin("*", first, bin("/", second, third)),
+  "additive under shift": bin("<<", bin("+", item, other), state),
+  "shift under shift": bin("<<", item, bin(">>", other, state)),
+  "shift under comparison": bin("<", bin("<<", item, state), other),
+  "bitwise chain": bin("&", bin("&", first, second), third),
+  "bitwise right chain": bin("&", first, bin("&", second, third)),
+  "mixed bitwise": bin("|", bin("&", first, second), third),
+  "arithmetic under bitwise": bin("^", bin("+", first, second), un("-", third)),
+  "bitwise under arithmetic": bin("+", bin("&", first, second), third),
+  "bitwise under comparison": bin("==", bin("&", first, second), third),
+  "logical chain": bin("&&", bin("&&", part, query), result),
+  "mixed logical": bin("||", bin("&&", part, query), result),
+  "mixed logical on the right": bin("||", part, bin("&&", query, result)),
+  "comparisons under logical": bin("&&", bin("<", first, second), bin(">=", third, fourth)),
+  "chained comparison": bin("==", bin("<", first, second), part),
+  "logical under comparison": bin("!=", bin("||", part, query), result),
+  "negated sum": un("-", bin("+", first, second)),
+  "negated negation": un("-", un("-", first)),
   "negated negative literal": un("-", int(-1n)),
-  "not comparison": un("!", bin("<", a, b)),
+  "not comparison": un("!", bin("<", first, second)),
   dereference: un("*", un("&", ident("m"))),
   "member of a dereference": member(un("*", ident("pv")), "x"),
   "member of a negation": member(un("-", ident("v")), "xy"),
-  "index by a sum": index(ident("arr"), bin("+", a, int(1n))),
-  "negative literal operand": bin("-", a, int(-1n, "i")),
-  "comparison as an argument": call("select", a, b, bin("<", a, b)),
-  "comparisons inside logical arguments": call("select", a, b, bin("&&", p, bin(">", c, d))),
-  "comparison inside a nested argument": call("g", call("select", a, b, bin("<=", a, b))),
-  "comparison of calls": bin("<", call("g", a), call("g", b)),
-  bitcast: new Ast.Call({ callee: id("bitcast"), templateArgs: [scalar("u32")], args: [a] }),
+  "index by a sum": index(ident("arr"), bin("+", first, int(1n))),
+  "negative literal operand": bin("-", first, int(-1n, "i")),
+  "comparison as an argument": call("select", first, second, bin("<", first, second)),
+  "comparisons inside logical arguments": call("select", first, second, bin("&&", part, bin(">", third, fourth))),
+  "comparison inside a nested argument": call("g", call("select", first, second, bin("<=", first, second))),
+  "comparison of calls": bin("<", call("g", first), call("g", second)),
+  bitcast: new Ast.Call({ callee: id("bitcast"), templateArgs: [scalar("u32")], args: [first] }),
   construct: new Ast.Construct({ type: vec(3, "f32"), args: [float(1), float(2.5, "f"), float(-0)] })
 }
 
@@ -78,7 +78,7 @@ const literals: ReadonlyArray<Ast.Expression> = [
 
 describe("expressions", () => {
   it("parenthesise where WGSL's grammar requires it, and only there", () => {
-    expect(R.map(cases, (expr: Ast.Expression) => printExpression(expr))).toMatchInlineSnapshot(`
+    expect(Record.map(cases, (expr: Ast.Expression) => printExpression(expr))).toMatchInlineSnapshot(`
       {
         "additive under shift": "(x + y) << s",
         "arithmetic under bitwise": "(a + b) ^ -c",
@@ -138,7 +138,7 @@ describe("expressions", () => {
   })
 
   it.skipIf(!hasValidator)("print as valid WGSL", () => {
-    expect(invalid([...R.values(cases), ...literals].map((expr) => module(printExpression(expr))))).toEqual([])
+    expect(invalid([...Record.values(cases), ...literals].map((expr) => module(printExpression(expr))))).toEqual([])
   })
 
   it("break long argument lists one per line", () => {
@@ -146,7 +146,7 @@ describe("expressions", () => {
       "g",
       bin("+", bin("*", ident("aVeryLongName"), ident("anotherLongName")), ident("yetAnotherName"))
     )
-    expect(printExpression(call("select", long, long, bin("<", a, b)), 40)).toMatchInlineSnapshot(`
+    expect(printExpression(call("select", long, long, bin("<", first, second)), 40)).toMatchInlineSnapshot(`
       "select(
         g(
           aVeryLongName * anotherLongName +

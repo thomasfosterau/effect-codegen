@@ -4,7 +4,7 @@ import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { id } from "./support/build.ts"
@@ -12,8 +12,8 @@ import { describeRust, parseErrors } from "./support/rustfmt.ts"
 
 const isPathKeyword = Schema.is(Ast.PathKeyword)
 const segment = (name: string) => new Ast.PathSegment({ ident: isPathKeyword(name) ? name : id(name) })
-const path = (names: Arr.NonEmptyReadonlyArray<string>, leadingColon = false) =>
-  new Ast.Path({ leadingColon, segments: Arr.map(names, segment) })
+const path = (names: Array.NonEmptyReadonlyArray<string>, leadingColon = false) =>
+  new Ast.Path({ leadingColon, segments: Array.map(names, segment) })
 
 const commented = (doc: Doc.Doc, leading: ReadonlyArray<Trivia.Comment>, trailing: ReadonlyArray<Trivia.Comment>) =>
   Printer.print(RustPrinter.withTrivia(doc, { trivia: new Trivia.Trivia({ leading, trailing }) }))
@@ -31,7 +31,7 @@ describe("Printer names", () => {
       path(["super", "super", "Foo"]),
       path(["Self", "new"])
     ]
-    expect(Arr.map(paths, (p) => Printer.print(RustPrinter.path(p)))).toEqual([
+    expect(Array.map(paths, (part) => Printer.print(RustPrinter.path(part)))).toEqual([
       "std::collections::HashMap",
       "::core::mem",
       "crate::r#type::r#match",
@@ -42,7 +42,7 @@ describe("Printer names", () => {
 
   it("prints lifetimes", () => {
     const lifetimes = [id("a"), id("fn"), "static", "_"] as const
-    expect(Arr.map(lifetimes, (ident) => Printer.print(RustPrinter.lifetime(new Ast.Lifetime({ ident }))))).toEqual([
+    expect(Array.map(lifetimes, (ident) => Printer.print(RustPrinter.lifetime(new Ast.Lifetime({ ident }))))).toEqual([
       "'a",
       "'r#fn",
       "'static",
@@ -104,15 +104,15 @@ describe("Printer.withTrivia", () => {
 describeRust("comment syntax", () => {
   it("prints comments rustc parses", async () => {
     const texts = ["", "plain", "*/", "/*", "/* balanced */", "/", "!", "*", "**", "/// not doc", "a\nb"]
-    const comments = Arr.flatMap(texts, (text) => [
+    const comments = Array.flatMap(texts, (text) => [
       ...(text.includes("\n") ? [] : [line(text)]),
       block(text),
       docComment(text)
     ])
-    const items = Arr.map(comments, (c, i) =>
+    const items = Array.map(comments, (comment, index) =>
       Printer.print(
-        RustPrinter.withTrivia(Doc.text(`struct S${i};`), {
-          trivia: new Trivia.Trivia({ leading: [c], trailing: [c] })
+        RustPrinter.withTrivia(Doc.text(`struct S${index};`), {
+          trivia: new Trivia.Trivia({ leading: [comment], trailing: [comment] })
         })
       )
     )

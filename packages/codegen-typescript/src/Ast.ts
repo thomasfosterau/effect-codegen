@@ -8,9 +8,9 @@
  */
 import * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Identifier from "./Identifier.ts"
 import * as Literal from "./Literal.ts"
@@ -439,7 +439,7 @@ export class TupleType extends Schema.TaggedClass<TupleType, { readonly TupleTyp
     .check(
       Schema.makeFilter(
         (elements) => {
-          const named = Arr.filter(elements, (element) => P.isTagged(element, "NamedTupleMember")).length
+          const named = Array.filter(elements, (element) => Predicate.isTagged(element, "NamedTupleMember")).length
           return named === 0 || named === elements.length || "tuple elements are all labelled or none are"
         },
         {
@@ -1104,9 +1104,9 @@ export class ObjectLiteralExpression extends Schema.TaggedClass<
   properties: list(ObjectLiteralElement).check(
     Schema.makeFilter(
       (properties) =>
-        Arr.every(
+        Array.every(
           properties,
-          (property) => !("decorators" in property) || Arr.isReadonlyArrayEmpty(property.decorators)
+          (property) => !("decorators" in property) || Array.isReadonlyArrayEmpty(property.decorators)
         ) || "only class members can be decorated",
       {
         identifier: "TypeScriptObjectLiteralMembers",
@@ -2537,7 +2537,7 @@ export class ExportDeclaration extends Schema.TaggedClass<
     Schema.makeFilter(
       (self) =>
         self.moduleSpecifier !== undefined ||
-        (P.isTagged(self.exportClause, "NamedExports") && Arr.isReadonlyArrayEmpty(self.attributes)) ||
+        (Predicate.isTagged(self.exportClause, "NamedExports") && Array.isReadonlyArrayEmpty(self.attributes)) ||
         "only a re-export can export a namespace or have attributes",
       {
         identifier: "TypeScriptExportDeclaration",

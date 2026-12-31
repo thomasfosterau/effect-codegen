@@ -5,8 +5,8 @@ import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
 import * as Printer from "@thomasfosterau/effect-codegen-kotlin/Printer"
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import {
   binary,
   block,
@@ -32,63 +32,134 @@ const print = (node: Ast.Expression, width?: number): string =>
 const printStatement = (node: Ast.Statement, width?: number): string =>
   CorePrinter.print(Printer.statement(node), width === undefined ? {} : { width })
 
-const [a, b, c, x] = [name("a"), name("b"), name("c"), name("x")]
+const [firstNameReference, secondNameReference, thirdNameReference, fourthNameReference] = [
+  name("a"),
+  name("b"),
+  name("c"),
+  name("x")
+]
 
 // One operator from each precedence level, tightest first.
 const levels = ["*", "+", "..", "shl", "?:", "in", "<", "==", "&&", "||"]
 
 // Each pair of levels, nested both ways: `(a inner b) outer c` and
 // `a outer (b inner c)`, parenthesised only where Kotlin needs it.
-const pairs = Arr.flatMap(levels, (outer) =>
-  Arr.flatMap(levels, (inner) => [binary(binary(a, inner, b), outer, c), binary(a, outer, binary(b, inner, c))])
+const pairs = Array.flatMap(levels, (outer) =>
+  Array.flatMap(levels, (inner) => [
+    binary(binary(firstNameReference, inner, secondNameReference), outer, thirdNameReference),
+    binary(firstNameReference, outer, binary(secondNameReference, inner, thirdNameReference))
+  ])
 )
 
 const expressions: ReadonlyArray<readonly [Ast.Expression, string]> = [
   // Associativity
-  [binary(binary(a, "-", b), "-", c), "a - b - c"],
-  [binary(a, "-", binary(b, "-", c)), "a - (b - c)"],
-  [binary(binary(a, "<", b), "<", c), "(a < b) < c"],
-  [binary(a, "<", binary(b, "<", c)), "a < (b < c)"],
-  [binary(binary(a, "..", b), "..", c), "a..b..c"],
-  [binary(a, "..<", binary(b, "+", c)), "a..<b + c"],
+  [binary(binary(firstNameReference, "-", secondNameReference), "-", thirdNameReference), "a - b - c"],
+  [binary(firstNameReference, "-", binary(secondNameReference, "-", thirdNameReference)), "a - (b - c)"],
+  [binary(binary(firstNameReference, "<", secondNameReference), "<", thirdNameReference), "(a < b) < c"],
+  [binary(firstNameReference, "<", binary(secondNameReference, "<", thirdNameReference)), "a < (b < c)"],
+  [binary(binary(firstNameReference, "..", secondNameReference), "..", thirdNameReference), "a..b..c"],
+  [binary(firstNameReference, "..<", binary(secondNameReference, "+", thirdNameReference)), "a..<b + c"],
   // Prefix and postfix
-  [prefix("-", prefix("-", x)), "-(-x)"],
-  [prefix("!", prefix("!", x)), "!(!x)"],
+  [prefix("-", prefix("-", fourthNameReference)), "-(-x)"],
+  [prefix("!", prefix("!", fourthNameReference)), "!(!x)"],
   [prefix("-", int(-1)), "-(-1)"],
-  [prefix("-", binary(a, "+", b)), "-(a + b)"],
-  [prefix("!", postfix("!!", x)), "!x!!"],
-  [postfix("!!", prefix("-", x)), "(-x)!!"],
-  [postfix("++", dot(x, "count")), "x.count++"],
-  [binary(a, "-", int(-1)), "a - -1"],
+  [prefix("-", binary(firstNameReference, "+", secondNameReference)), "-(a + b)"],
+  [prefix("!", postfix("!!", fourthNameReference)), "!x!!"],
+  [postfix("!!", prefix("-", fourthNameReference)), "(-x)!!"],
+  [postfix("++", dot(fourthNameReference, "count")), "x.count++"],
+  [binary(firstNameReference, "-", int(-1)), "a - -1"],
   [dot(int(-1), call("toString")), "(-1).toString()"],
-  [dot(prefix("-", x), "absoluteValue"), "(-x).absoluteValue"],
-  [dot(binary(a, "+", b), call("plus", [c])), "(a + b).plus(c)"],
-  [new Ast.ArrayAccessExpression({ array: binary(a, "?:", b), indices: [int(0), x] }), "(a ?: b)[0, x]"],
-  // Type checks and casts
-  [new Ast.AsExpression({ left: binary(a, "+", b), isSafe: false, type: type("Int") }), "(a + b) as Int"],
-  [new Ast.AsExpression({ left: prefix("-", x), isSafe: true, type: nullable(type("Int")) }), "-x as? Int?"],
-  [binary(new Ast.AsExpression({ left: a, isSafe: false, type: type("Int") }), "*", b), "a as Int * b"],
-  [binary(new Ast.AsExpression({ left: a, isSafe: false, type: type("Int") }), "<", b), "(a as Int) < b"],
-  [binary(new Ast.IsExpression({ left: a, isNegated: true, type: type("String") }), "&&", b), "a !is String && b"],
-  [new Ast.IsExpression({ left: binary(a, "?:", b), isNegated: false, type: type("String") }), "a ?: b is String"],
-  [binary(new Ast.IsExpression({ left: a, isNegated: false, type: type("String") }), "?:", b), "(a is String) ?: b"],
-  // Expressions that run on to the right
-  [binary(ifElse(a, b, c), "+", int(1)), "(if (a) b else c) + 1"],
-  [binary(int(1), "+", ifElse(a, b, c)), "1 + if (a) b else c"],
-  [binary(a, "?:", returns()), "a ?: return"],
-  [binary(binary(a, "?:", returns()), "?:", b), "a ?: (return) ?: b"],
+  [dot(prefix("-", fourthNameReference), "absoluteValue"), "(-x).absoluteValue"],
+  [dot(binary(firstNameReference, "+", secondNameReference), call("plus", [thirdNameReference])), "(a + b).plus(c)"],
   [
-    binary(a, "?:", new Ast.ThrowExpression({ expression: call("IllegalStateException") })),
+    new Ast.ArrayAccessExpression({
+      array: binary(firstNameReference, "?:", secondNameReference),
+      indices: [int(0), fourthNameReference]
+    }),
+    "(a ?: b)[0, x]"
+  ],
+  // Type checks and casts
+  [
+    new Ast.AsExpression({
+      left: binary(firstNameReference, "+", secondNameReference),
+      isSafe: false,
+      type: type("Int")
+    }),
+    "(a + b) as Int"
+  ],
+  [
+    new Ast.AsExpression({ left: prefix("-", fourthNameReference), isSafe: true, type: nullable(type("Int")) }),
+    "-x as? Int?"
+  ],
+  [
+    binary(
+      new Ast.AsExpression({ left: firstNameReference, isSafe: false, type: type("Int") }),
+      "*",
+      secondNameReference
+    ),
+    "a as Int * b"
+  ],
+  [
+    binary(
+      new Ast.AsExpression({ left: firstNameReference, isSafe: false, type: type("Int") }),
+      "<",
+      secondNameReference
+    ),
+    "(a as Int) < b"
+  ],
+  [
+    binary(
+      new Ast.IsExpression({ left: firstNameReference, isNegated: true, type: type("String") }),
+      "&&",
+      secondNameReference
+    ),
+    "a !is String && b"
+  ],
+  [
+    new Ast.IsExpression({
+      left: binary(firstNameReference, "?:", secondNameReference),
+      isNegated: false,
+      type: type("String")
+    }),
+    "a ?: b is String"
+  ],
+  [
+    binary(
+      new Ast.IsExpression({ left: firstNameReference, isNegated: false, type: type("String") }),
+      "?:",
+      secondNameReference
+    ),
+    "(a is String) ?: b"
+  ],
+  // Expressions that run on to the right
+  [binary(ifElse(firstNameReference, secondNameReference, thirdNameReference), "+", int(1)), "(if (a) b else c) + 1"],
+  [binary(int(1), "+", ifElse(firstNameReference, secondNameReference, thirdNameReference)), "1 + if (a) b else c"],
+  [binary(firstNameReference, "?:", returns()), "a ?: return"],
+  [binary(binary(firstNameReference, "?:", returns()), "?:", secondNameReference), "a ?: (return) ?: b"],
+  [
+    binary(firstNameReference, "?:", new Ast.ThrowExpression({ expression: call("IllegalStateException") })),
     "a ?: throw IllegalStateException()"
   ],
-  [ifElse(a, ifElse(b, c), x), "if (a) (if (b) c) else x"],
-  [ifElse(a, ifElse(b, c, x), int(1)), "if (a) if (b) c else x else 1"],
-  [ifElse(a, b, ifElse(c, x, int(1))), "if (a) b else if (c) x else 1"],
-  [ifElse(a, returns(binary(b, "+", c)), x), "if (a) return b + c else x"],
-  [dot(ifElse(a, b, c), "size"), "(if (a) b else c).size"],
+  [
+    ifElse(firstNameReference, ifElse(secondNameReference, thirdNameReference), fourthNameReference),
+    "if (a) (if (b) c) else x"
+  ],
+  [
+    ifElse(firstNameReference, ifElse(secondNameReference, thirdNameReference, fourthNameReference), int(1)),
+    "if (a) if (b) c else x else 1"
+  ],
+  [
+    ifElse(firstNameReference, secondNameReference, ifElse(thirdNameReference, fourthNameReference, int(1))),
+    "if (a) b else if (c) x else 1"
+  ],
+  [
+    ifElse(firstNameReference, returns(binary(secondNameReference, "+", thirdNameReference)), fourthNameReference),
+    "if (a) return b + c else x"
+  ],
+  [dot(ifElse(firstNameReference, secondNameReference, thirdNameReference), "size"), "(if (a) b else c).size"],
   // Calls and lambdas
   [call("f"), "f()"],
-  [call("f", [a, ["name", b]]), "f(a, name = b)"],
+  [call("f", [firstNameReference, ["name", secondNameReference]]), "f(a, name = b)"],
   [call("run", [], lambda([])), "run {}"],
   [call("map", [], lambda([], binary(name("it"), "*", int(2)))), "map { it * 2 }"],
   [call("fold", [int(0)], lambda(["acc", "n"], binary(name("acc"), "+", name("n")))), "fold(0) { acc, n -> acc + n }"],
@@ -108,13 +179,13 @@ const expressions: ReadonlyArray<readonly [Ast.Expression, string]> = [
     new Ast.CallExpression({
       callee: name("listOf"),
       typeArguments: [new Ast.TypeProjection({ variance: "invariant", type: type("Int") })],
-      arguments: [new Ast.ValueArgument({ isSpread: true, expression: x })]
+      arguments: [new Ast.ValueArgument({ isSpread: true, expression: fourthNameReference })]
     }),
     "listOf<Int>(*x)"
   ],
-  [call(lambda([], x)), "{ x }()"],
-  [call(binary(a, "?:", b)), "(a ?: b)()"],
-  [dot(a, call("let", [], lambda(["it"], x)), "?."), "a?.let { it -> x }"],
+  [call(lambda([], fourthNameReference)), "{ x }()"],
+  [call(binary(firstNameReference, "?:", secondNameReference)), "(a ?: b)()"],
+  [dot(firstNameReference, call("let", [], lambda(["it"], fourthNameReference)), "?."), "a?.let { it -> x }"],
   [dot(dot(new Ast.ThisExpression({ label: id("Outer") }), "a"), "b"), "this@Outer.a.b"],
   [dot(new Ast.SuperExpression({}), call("toString")), "super.toString()"],
   // Constants
@@ -126,10 +197,10 @@ const expressions: ReadonlyArray<readonly [Ast.Expression, string]> = [
 const template = (raw: boolean, ...entries: ReadonlyArray<string | Ast.Expression>): Ast.StringTemplate =>
   new Ast.StringTemplate({
     raw,
-    entries: Arr.map(entries, (entry) =>
-      P.isString(entry)
+    entries: Array.map(entries, (entry) =>
+      Predicate.isString(entry)
         ? new CoreLiteral.StringLiteral({ value: entry })
-        : P.isTagged(entry, "NameReference")
+        : Predicate.isTagged(entry, "NameReference")
           ? new Ast.SimpleNameStringTemplateEntry({ name: entry.name })
           : new Ast.BlockStringTemplateEntry({ expression: entry })
     )
@@ -141,7 +212,7 @@ const templates: ReadonlyArray<readonly [Ast.StringTemplate, string]> = [
   [template(false, name("count"), " items"), '"$count items"'],
   [template(false, name("object"), "."), '"${`object`}."'],
   [template(false, "a", "b", name("c")), '"ab$c"'],
-  [template(false, "sum: ", binary(a, "+", b)), '"sum: ${a + b}"'],
+  [template(false, "sum: ", binary(firstNameReference, "+", secondNameReference)), '"sum: ${a + b}"'],
   [template(false, "$", name("x"), '"'), '"\\$$x\\""'],
   [template(true, name("x"), '"', '""', ""), '"""$x""${\'"\'}"""'],
   [template(true, 'a"', name("x")), '"""a"$x"""'],
@@ -150,19 +221,19 @@ const templates: ReadonlyArray<readonly [Ast.StringTemplate, string]> = [
 
 describe("expressions", () => {
   it("prints each expression with the parentheses it needs", ({ expect }) => {
-    expect(Arr.map(expressions, ([node]) => print(node))).toEqual(Arr.map(expressions, ([, printed]) => printed))
+    expect(Array.map(expressions, ([node]) => print(node))).toEqual(Array.map(expressions, ([, printed]) => printed))
   })
 
   it("parenthesises each pair of operator levels", ({ expect }) => {
-    expect(Arr.map(pairs, (node) => print(node))).toMatchSnapshot()
+    expect(Array.map(pairs, (node) => print(node))).toMatchSnapshot()
   })
 
   it("prints string templates", ({ expect }) => {
-    expect(Arr.map(templates, ([node]) => print(node))).toEqual(Arr.map(templates, ([, printed]) => printed))
+    expect(Array.map(templates, ([node]) => print(node))).toEqual(Array.map(templates, ([, printed]) => printed))
   })
 
   it("breaks long expressions after operators and before calls in a chain", ({ expect }) => {
-    const sum = Arr.reduce(
+    const sum = Array.reduce(
       ["first", "second", "third", "fourth", "fifth"],
       name("zeroth"),
       (left: Ast.Expression, next) => binary(left, "+", name(`${next}Value`))
@@ -188,7 +259,7 @@ describe("expressions", () => {
 
   it("prints when and try", ({ expect }) => {
     const whenNode = new Ast.WhenExpression({
-      subject: x,
+      subject: fourthNameReference,
       entries: [
         new Ast.WhenEntry({
           conditions: [
@@ -199,7 +270,7 @@ describe("expressions", () => {
         }),
         new Ast.WhenEntry({
           conditions: [new Ast.WhenConditionInRange({ isNegated: false, expression: binary(int(2), "..", int(9)) })],
-          body: block(call("println", [x]), Ast.string("digit"))
+          body: block(call("println", [fourthNameReference]), Ast.string("digit"))
         }),
         new Ast.WhenEntry({
           conditions: [new Ast.WhenConditionIsPattern({ isNegated: true, type: type("Int") })],
@@ -209,7 +280,7 @@ describe("expressions", () => {
       else: Ast.string("large")
     })
     const tryNode = new Ast.TryExpression({
-      block: block(call("parse", [x])),
+      block: block(call("parse", [fourthNameReference])),
       catches: [
         new Ast.CatchClause({ name: id("e"), type: type("NumberFormatException"), block: block(Literal.nullConstant) })
       ],
@@ -220,14 +291,16 @@ describe("expressions", () => {
 
   it("refuses a try with neither catch nor finally, and a qualified call of a non-name", ({ expect }) => {
     expect(() => new Ast.TryExpression({ block: block(), catches: [] })).toThrow("Schema validation failed")
-    expect(() => dot(a, call(binary(b, "+", c)))).toThrow("Schema validation failed")
+    expect(() => dot(firstNameReference, call(binary(secondNameReference, "+", thirdNameReference)))).toThrow(
+      "Schema validation failed"
+    )
   })
 })
 
 const statements: ReadonlyArray<readonly [Ast.Statement, string]> = [
-  [val("total", binary(a, "+", b)), "val total = a + b"],
+  [val("total", binary(firstNameReference, "+", secondNameReference)), "val total = a + b"],
   [new Ast.Property({ isVar: true, name: id("count"), type: type("Int") }), "var count: Int"],
-  [new Ast.Assignment({ target: dot(x, "y"), operator: "+=", value: int(1) }), "x.y += 1"],
+  [new Ast.Assignment({ target: dot(fourthNameReference, "y"), operator: "+=", value: int(1) }), "x.y += 1"],
   [
     new Ast.ForStatement({ variables: [id("item")], range: name("items"), body: call("println", [name("item")]) }),
     "for (item in items) println(item)"
@@ -241,31 +314,33 @@ const statements: ReadonlyArray<readonly [Ast.Statement, string]> = [
     }),
     "outer@ for ((key, _) in map) {\n  break@outer\n}"
   ],
-  [new Ast.WhileStatement({ condition: binary(x, ">", int(0)), body: block() }), "while (x > 0) {}"],
+  [new Ast.WhileStatement({ condition: binary(fourthNameReference, ">", int(0)), body: block() }), "while (x > 0) {}"],
   [
     new Ast.DoWhileStatement({
-      body: block(postfix("--", x), new Ast.ContinueExpression({})),
-      condition: binary(x, ">", int(0))
+      body: block(postfix("--", fourthNameReference), new Ast.ContinueExpression({})),
+      condition: binary(fourthNameReference, ">", int(0))
     }),
     "do {\n  x--\n  continue\n} while (x > 0)"
   ],
-  [ifElse(a, block(call("f")), block(call("g"))), "if (a) {\n  f()\n} else {\n  g()\n}"],
-  [ifElse(a, call("f")), "if (a) f()"],
+  [ifElse(firstNameReference, block(call("f")), block(call("g"))), "if (a) {\n  f()\n} else {\n  g()\n}"],
+  [ifElse(firstNameReference, call("f")), "if (a) f()"],
   // A statement that starts with a lambda would attach to the line before.
-  [call(lambda([], x)), "({ x }())"],
-  [dot(lambda([], x), call("invoke")), "({ x }.invoke())"]
+  [call(lambda([], fourthNameReference)), "({ x }())"],
+  [dot(lambda([], fourthNameReference), call("invoke")), "({ x }.invoke())"]
 ]
 
 describe("statements", () => {
   it("prints each statement", ({ expect }) => {
-    expect(Arr.map(statements, ([node]) => printStatement(node))).toEqual(Arr.map(statements, ([, printed]) => printed))
+    expect(Array.map(statements, ([node]) => printStatement(node))).toEqual(
+      Array.map(statements, ([, printed]) => printed)
+    )
   })
 
   it("breaks a single-statement body onto its own line when it doesn't fit", ({ expect }) => {
     const longCall = call("println", [Ast.string("a message long enough to wrap")])
     expect([
-      printStatement(ifElse(a, longCall, longCall), 40),
-      printStatement(new Ast.WhileStatement({ condition: a, body: longCall }), 40)
+      printStatement(ifElse(firstNameReference, longCall, longCall), 40),
+      printStatement(new Ast.WhileStatement({ condition: firstNameReference, body: longCall }), 40)
     ]).toMatchSnapshot()
   })
 })
@@ -275,10 +350,10 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
     "parses every expression and statement the printer writes",
     (ctx) => {
       const lines = [
-        ...Arr.map(expressions, ([node], i) => `val e${i} = ${print(node)}`),
-        ...Arr.map(pairs, (node, i) => `val p${i} = ${print(node)}`),
-        ...Arr.map(templates, ([node], i) => `val t${i} = ${print(node)}`),
-        ...Arr.map(statements, ([node]) => printStatement(node))
+        ...Array.map(expressions, ([node], index) => `val e${index} = ${print(node)}`),
+        ...Array.map(pairs, (node, index) => `val p${index} = ${print(node)}`),
+        ...Array.map(templates, ([node], index) => `val t${index} = ${print(node)}`),
+        ...Array.map(statements, ([node]) => printStatement(node))
       ]
       const source = `fun f() {\n${lines.join("\n")}\n}\n`
       return KotlinSyntax.check(ctx, { "expressions.kt": source })

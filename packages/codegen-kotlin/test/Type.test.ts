@@ -3,7 +3,7 @@ import { describe, it, layer } from "@effect/vitest"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Printer from "@thomasfosterau/effect-codegen-kotlin/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import { annotated, annotation, fn, id, nullable, projection, star, type } from "./utils/Build.ts"
 import * as KotlinSyntax from "./utils/KotlinSyntax.ts"
 
@@ -13,7 +13,7 @@ const print = (node: Ast.Type, width?: number): string =>
 const string = type("String")
 const int = type("Int")
 const unit = type("Unit")
-const t = type("T")
+const userType = type("T")
 
 // Every type shape, including each case where the grammar needs parentheses.
 const types: ReadonlyArray<readonly [Ast.Type, string]> = [
@@ -33,7 +33,7 @@ const types: ReadonlyArray<readonly [Ast.Type, string]> = [
   [fn([fn([int], unit)], unit), "((Int) -> Unit) -> Unit"],
   [fn([], unit, { receiver: string }), "String.() -> Unit"],
   [fn([], unit, { receiver: nullable(string) }), "String?.() -> Unit"],
-  [fn([], unit, { receiver: type("List", t) }), "List<T>.() -> Unit"],
+  [fn([], unit, { receiver: type("List", userType) }), "List<T>.() -> Unit"],
   [fn([], unit, { receiver: fn([], unit) }), "(() -> Unit).() -> Unit"],
   [fn([], unit, { receiver: annotated(["A"], string) }), "(@A String).() -> Unit"],
   [fn([], unit, { isSuspend: true }), "suspend () -> Unit"],
@@ -46,14 +46,14 @@ const types: ReadonlyArray<readonly [Ast.Type, string]> = [
   [annotated(["A", "kotlin.B"], fn([], unit, { isSuspend: true })), "@A @kotlin.B suspend () -> Unit"],
   [type("List", annotated(["Composable"], fn([], unit))), "List<@Composable () -> Unit>"],
   [type("Map", projection("out", fn([], unit)), star), "Map<out () -> Unit, *>"],
-  [new Ast.DefinitelyNonNullableType({ type: t }), "T & Any"],
-  [nullable(new Ast.DefinitelyNonNullableType({ type: t })), "(T & Any)?"],
-  [type("List", new Ast.DefinitelyNonNullableType({ type: t })), "List<T & Any>"]
+  [new Ast.DefinitelyNonNullableType({ type: userType }), "T & Any"],
+  [nullable(new Ast.DefinitelyNonNullableType({ type: userType })), "(T & Any)?"],
+  [type("List", new Ast.DefinitelyNonNullableType({ type: userType })), "List<T & Any>"]
 ]
 
 describe("Printer.type", () => {
   it("prints each type, parenthesising where the grammar needs it", ({ expect }) => {
-    expect(Arr.map(types, ([node]) => print(node))).toEqual(Arr.map(types, ([, text]) => text))
+    expect(Array.map(types, ([node]) => print(node))).toEqual(Array.map(types, ([, text]) => text))
   })
 
   it("breaks long argument lists one per line with a trailing comma", ({ expect }) => {
@@ -87,7 +87,7 @@ const typeParameters = [
 
 const constraints = [
   new Ast.TypeConstraint({ annotations: [], name: id("T"), bound: type("CharSequence") }),
-  new Ast.TypeConstraint({ annotations: [], name: id("T"), bound: type("Comparable", t) })
+  new Ast.TypeConstraint({ annotations: [], name: id("T"), bound: type("Comparable", userType) })
 ]
 
 describe("type parameters", () => {
@@ -111,7 +111,7 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
   syntax.effect(
     "parses every type and type parameter list",
     (ctx) => {
-      const declarations = Arr.map(types, ([node], i) => `val v${i}: ${print(node)} = TODO()`)
+      const declarations = Array.map(types, ([node], index) => `val v${index}: ${print(node)} = TODO()`)
       const generic = `fun ${CorePrinter.print(Printer.typeParameters(typeParameters))} f()${CorePrinter.print(Printer.typeConstraints(constraints))} {}`
       const broken = `val long: ${print(type("Map", type("VeryLongKeyTypeName"), fn([["first", type("FirstArgument")]], unit)), 20)} = TODO()`
       return KotlinSyntax.check(ctx, { "types.kt": [...declarations, generic, broken, ""].join("\n") })

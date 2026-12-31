@@ -22,6 +22,7 @@ const exec = (command: string, args: ReadonlyArray<string>) =>
       const handle = yield* ChildProcess.make(command, args)
       const output = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString)
       const exitCode = yield* handle.exitCode
+
       return { exitCode, output }
     })
   )
@@ -39,11 +40,12 @@ const available = Effect.fn("available")(function* () {
   if (!found && Option.isSome(yield* required)) {
     return yield* Effect.die(`SWIFT_SYNTAX_CHECK=required, but ${compiler} can't be run`)
   }
+
   return found
 })
 
 // Writes `source` as `main.swift` in a fresh directory, which `f` gets.
-const withMain = <A, E, R>(source: string, f: (dir: string, file: string) => Effect.Effect<A, E, R>) =>
+const withMain = <A, E, R>(source: string, transform: (dir: string, file: string) => Effect.Effect<A, E, R>) =>
   Effect.scoped(
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem
@@ -51,7 +53,7 @@ const withMain = <A, E, R>(source: string, f: (dir: string, file: string) => Eff
       const dir = yield* fs.makeTempDirectoryScoped({ prefix: "codegen-swift-" })
       const file = path.join(dir, "main.swift")
       yield* fs.writeFileString(file, source)
-      return yield* f(dir, file)
+      return yield* transform(dir, file)
     })
   )
 

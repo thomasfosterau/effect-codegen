@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 
 const offset = (type: W.WType, name: string) =>
-  (W.layout(type).members ?? []).find((m) => m.name === name)?.offset ?? -1
+  (W.layout(type).members ?? []).find((memberLayout) => memberLayout.name === name)?.offset ?? -1
 const stride = (type: W.WType) => Option.getOrElse(W.layout(type).size, () => 0)
 
 // Two bodies: a dynamic capsule and a static one, joined by a hinge, with a
@@ -65,8 +65,8 @@ describe("Xpbd", () => {
   it.effect("gives static bodies zero inverse mass and inertia", (ctx) =>
     Effect.sync(() => {
       const colliders = new DataView(Xpbd.pack([world(0)]).colliders)
-      const at = (b: number, name: string, k = 0) =>
-        colliders.getFloat32(b * stride(Xpbd.Collider) + offset(Xpbd.Collider, name) + 4 * k, true)
+      const at = (bound: number, name: string, position = 0) =>
+        colliders.getFloat32(bound * stride(Xpbd.Collider) + offset(Xpbd.Collider, name) + 4 * position, true)
       ctx.expect([at(0, "inverseMass"), at(0, "inverseInertia", 2)]).toEqual([0.25, 0.125])
       ctx.expect([at(1, "inverseMass"), at(1, "inverseInertia", 0)]).toEqual([0, 0])
     })
@@ -86,7 +86,7 @@ describe("Xpbd", () => {
     Effect.sync(() => {
       const source = [world(0.1), world(10)]
       const target = [world(0), world(0)]
-      target.forEach((w) => w.position.fill(0))
+      target.forEach((worldLike) => worldLike.position.fill(0))
       Xpbd.unpack(Xpbd.pack(source).bodies, target)
       ctx.expect(Array.from(target[0].position)).toEqual(Array.from(source[0].position, Math.fround))
       ctx.expect(Array.from(target[1].orientation)).toEqual(Array.from(source[1].orientation, Math.fround))

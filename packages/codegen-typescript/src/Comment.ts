@@ -5,9 +5,9 @@
  */
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import type * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 
 // JavaScript also ends a line at the line and paragraph separators.
 const lineTerminator = /\r\n|[\r\n\u2028\u2029]/
@@ -19,7 +19,7 @@ const isSafeBlock = (text: string): boolean => !text.includes("*/")
 
 const lineComments = (text: string): Doc.Doc =>
   Doc.join(
-    Arr.map(lines(text), (line) => Doc.text(line === "" ? "//" : `// ${line}`)),
+    Array.map(lines(text), (line) => Doc.text(line === "" ? "//" : `// ${line}`)),
     Doc.hardline
   )
 
@@ -34,7 +34,7 @@ const jsdoc = (text: string): Doc.Doc => {
         Doc.text("/**"),
         Doc.hardline,
         Doc.join(
-          Arr.map(docLines, (line) => Doc.text(line === "" ? " *" : ` * ${jsdocText(line)}`)),
+          Array.map(docLines, (line) => Doc.text(line === "" ? " *" : ` * ${jsdocText(line)}`)),
           Doc.hardline
         ),
         Doc.hardline,
@@ -59,7 +59,7 @@ export const print = (self: Trivia.Comment): Doc.Doc =>
   })
 
 const isInline = (comment: Trivia.Comment): boolean =>
-  P.isTagged(comment, "BlockComment") && isSafeBlock(comment.text) && !lineTerminator.test(comment.text)
+  Predicate.isTagged(comment, "BlockComment") && isSafeBlock(comment.text) && !lineTerminator.test(comment.text)
 
 /**
  * Wraps the document printed for `node` in the node's comments: leading ones
@@ -76,8 +76,8 @@ export const withTrivia = (doc: Doc.Doc, node: { readonly trivia?: Trivia.Trivia
   if (trivia === undefined) {
     return doc
   }
-  const leading = Arr.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
-  const trailing = Arr.map(trivia.trailing, (comment) =>
+  const leading = Array.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
+  const trailing = Array.map(trivia.trailing, (comment) =>
     isInline(comment)
       ? Doc.concat(Doc.text(" "), print(comment))
       : Doc.concat(Doc.lineSuffix(Doc.concat(Doc.text(" "), print(comment))), Doc.breakParent)

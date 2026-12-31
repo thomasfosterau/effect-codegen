@@ -11,10 +11,10 @@ import type * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import * as Abstract from "@thomasfosterau/effect-codegen-abstract/Ast"
 import type * as Lowerer from "@thomasfosterau/effect-codegen-abstract/Lowerer"
 import type * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Ast from "./Ast.ts"
 import * as Identifier from "./Identifier.ts"
 import * as Literal from "./Literal.ts"
@@ -40,17 +40,17 @@ const argument = (expression: Ast.Expression): Ast.Argument => new Ast.Argument(
 const method = (receiver: Ast.Expression, name: string, args: ReadonlyArray<Ast.Expression>): Ast.Invocation =>
   new Ast.Invocation({
     expression: new Ast.MemberAccess({ expression: receiver, operator: ".", name: reference(known(name)) }),
-    arguments: Arr.map(args, argument)
+    arguments: Array.map(args, argument)
   })
 
-const generic = (name: string, args: Arr.NonEmptyReadonlyArray<Ast.Type>): Ast.QualifiedName =>
+const generic = (name: string, args: Array.NonEmptyReadonlyArray<Ast.Type>): Ast.QualifiedName =>
   new Ast.QualifiedName({
     left: qualified("System", "Collections", "Generic"),
     right: new Ast.GenericName({ identifier: known(name), typeArguments: args })
   })
 
 const qualified = (first: string, ...rest: ReadonlyArray<string>): Ast.Name =>
-  Arr.reduce(
+  Array.reduce(
     rest,
     reference(known(first)),
     (left: Ast.Name, part): Ast.Name => new Ast.QualifiedName({ left, right: reference(known(part)) })
@@ -58,10 +58,10 @@ const qualified = (first: string, ...rest: ReadonlyArray<string>): Ast.Name =>
 
 // Expressions C# accepts as statements; anything else is discarded with `_ =`.
 const isStatementExpression = (expression: Ast.Expression): boolean =>
-  P.isTagged(expression, "Invocation") ||
-  P.isTagged(expression, "Assignment") ||
-  P.isTagged(expression, "ObjectCreation") ||
-  P.isTagged(expression, "Await")
+  Predicate.isTagged(expression, "Invocation") ||
+  Predicate.isTagged(expression, "Assignment") ||
+  Predicate.isTagged(expression, "ObjectCreation") ||
+  Predicate.isTagged(expression, "Await")
 
 const discard = (expression: Ast.Expression): Ast.Statement =>
   new Ast.ExpressionStatement({
@@ -72,7 +72,7 @@ const discard = (expression: Ast.Expression): Ast.Statement =>
 
 // A lambda body: its value alone, or a block returning it after its statements.
 const lambdaBody = (body: Lowerer.Lowered<Ast.Statement, Ast.Expression>): Ast.Block | Ast.Expression =>
-  Arr.match(body.statements, {
+  Array.match(body.statements, {
     onEmpty: () => body.value,
     onNonEmpty: (statements) =>
       new Ast.Block({ statements: [...statements, new Ast.Return({ expression: body.value })] })
@@ -81,7 +81,7 @@ const lambdaBody = (body: Lowerer.Lowered<Ast.Statement, Ast.Expression>): Ast.B
 // A lambda whose parameter types C# infers from the LINQ method it's passed to.
 const untypedLambda = (fn: Lowerer.LoweredLambda<Ast.Statement, Ast.Expression, Ast.Type>): Ast.Lambda =>
   new Ast.Lambda({
-    parameters: Arr.map(fn.parameters, (parameter) => new Ast.Parameter({ identifier: parameter.name })),
+    parameters: Array.map(fn.parameters, (parameter) => new Ast.Parameter({ identifier: parameter.name })),
     body: lambdaBody(fn.body)
   })
 
@@ -107,26 +107,26 @@ const lowerType = (type: Type.Type, lower: (type: Type.Type) => Ast.Type): Ast.T
       // C# has no `T??`: an optional optional is one optional.
       Optional: (node): Ast.Type => {
         const element = lower(node.element)
-        return P.isTagged(element, "NullableType") ? element : new Ast.NullableType({ elementType: element })
+        return Predicate.isTagged(element, "NullableType") ? element : new Ast.NullableType({ elementType: element })
       },
       Function: (node): Ast.Type =>
         new Ast.QualifiedName({
           left: reference(known("System")),
           right: new Ast.GenericName({
             identifier: known("Func"),
-            typeArguments: Arr.append(Arr.map(node.parameters, lower), lower(node.result))
+            typeArguments: Array.append(Array.map(node.parameters, lower), lower(node.result))
           })
         })
     })
   )
 
 const integerSuffix = (type: Type.Type): Literal.IntegerSuffix =>
-  P.isTagged(type, "UInt32") ? "U" : P.isTagged(type, "Int64") ? "L" : "none"
+  Predicate.isTagged(type, "UInt32") ? "U" : Predicate.isTagged(type, "Int64") ? "L" : "none"
 
 const real = (value: number, type: Type.Type): Ast.Expression =>
-  Literal.real(value, { type: P.isTagged(type, "Float32") ? "float" : "double" })
+  Literal.real(value, { type: Predicate.isTagged(type, "Float32") ? "float" : "double" })
 
-const isFloat = (type: Type.Type): boolean => P.isTagged(type, "Float32") || P.isTagged(type, "Float64")
+const isFloat = (type: Type.Type): boolean => Predicate.isTagged(type, "Float32") || Predicate.isTagged(type, "Float64")
 
 const literal = (value: CoreLiteral.Literal, type: Type.Type): Ast.Expression =>
   Match.value(value).pipe(
@@ -143,7 +143,7 @@ const literal = (value: CoreLiteral.Literal, type: Type.Type): Ast.Expression =>
 // `new T[n]` fills an array with C#'s defaults, which are the abstract zeros
 // for everything but strings, lists and functions.
 const defaultIsZero = (type: Type.Type): boolean =>
-  !(P.isTagged(type, "String") || P.isTagged(type, "List") || P.isTagged(type, "Function"))
+  !(Predicate.isTagged(type, "String") || Predicate.isTagged(type, "List") || Predicate.isTagged(type, "Function"))
 
 const zero = (
   type: Type.Type,
@@ -193,13 +193,13 @@ const zero = (
 
 type Context = Lowerer.OperationContext<Ast.Statement, Ast.Expression, Ast.Type>
 
-const hasParameters = (fn: Abstract.Lambda, count: number) => Arr.length(fn.parameters) === count
+const hasParameters = (fn: Abstract.Lambda, count: number) => Array.length(fn.parameters) === count
 
 // LINQ yields a sequence; the abstract result is an array or a list.
 const collect = (sequence: Ast.Expression, asArray: boolean): Ast.Expression =>
   method(sequence, asArray ? "ToArray" : "ToList", [])
 
-const isArray = (expression: Abstract.Expr): boolean => P.isTagged(Abstract.typeOf(expression), "Array")
+const isArray = (expression: Abstract.Expr): boolean => Predicate.isTagged(Abstract.typeOf(expression), "Array")
 
 const map = (node: Abstract.Map, context: Context): Option.Option<Ast.Expression> =>
   hasParameters(node.fn, 1)
@@ -224,7 +224,7 @@ const fold = (node: Abstract.Fold, context: Context): Option.Option<Ast.Expressi
   }
   const operands = context.lowerAll([node.source, node.initial])
   const fn = context.lambda(node.fn)
-  return Option.map(Option.all([Arr.get(operands, 0), Arr.get(operands, 1)]), ([source, initial]) =>
+  return Option.map(Option.all([Array.get(operands, 0), Array.get(operands, 1)]), ([source, initial]) =>
     method(source, "Aggregate", [initial, untypedLambda(fn)])
   )
 }
@@ -235,7 +235,7 @@ const iterate = (node: Abstract.Iterate, context: Context): Option.Option<Readon
   }
   const source = context.lower(node.source)
   const fn = context.lambda(node.fn)
-  return Option.map(Arr.head(fn.parameters), (parameter) => [
+  return Option.map(Array.head(fn.parameters), (parameter) => [
     new Ast.ForEach({
       isAwait: false,
       type: "var",
@@ -275,13 +275,13 @@ export const lowerer: Lowerer.Lowerer<Ast.Statement, Ast.Expression, Ast.Type> =
   lambda: (fn) =>
     new Ast.Lambda({
       returnType: fn.result,
-      parameters: Arr.map(
+      parameters: Array.map(
         fn.parameters,
         (parameter) => new Ast.Parameter({ type: parameter.lowered, identifier: parameter.name })
       ),
       body: lambdaBody(fn.body)
     }),
-  call: (callee, args) => new Ast.Invocation({ expression: callee, arguments: Arr.map(args, argument) }),
+  call: (callee, args) => new Ast.Invocation({ expression: callee, arguments: Array.map(args, argument) }),
   // A list's indexer takes an `int`.
   index: (sequence, index) =>
     new Ast.ElementAccess({
@@ -320,7 +320,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Statement, Ast.Expression, Ast.Type> =
       statement: block(body)
     }),
   if: (condition, whenTrue, whenFalse) =>
-    Arr.match(whenFalse, {
+    Array.match(whenFalse, {
       onEmpty: () => new Ast.If({ condition, statement: block(whenTrue) }),
       onNonEmpty: (statements) => new Ast.If({ condition, statement: block(whenTrue), else: block(statements) })
     }),

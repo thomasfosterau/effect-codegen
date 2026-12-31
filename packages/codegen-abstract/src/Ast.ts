@@ -9,9 +9,9 @@
  * @since 0.0.0
  */
 import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Type from "./Type.ts"
 
@@ -375,9 +375,11 @@ export type Operation = Map | Filter | Fold | Iterate
 // ---------------------------------------------------------------------------
 
 const elementOf = (type: Type.Type): Type.Type =>
-  P.isTagged(type, "Array") || P.isTagged(type, "List") || P.isTagged(type, "Optional") ? type.element : type
+  Predicate.isTagged(type, "Array") || Predicate.isTagged(type, "List") || Predicate.isTagged(type, "Optional")
+    ? type.element
+    : type
 
-const resultOf = (type: Type.Type): Type.Type => (P.isTagged(type, "Function") ? type.result : type)
+const resultOf = (type: Type.Type): Type.Type => (Predicate.isTagged(type, "Function") ? type.result : type)
 
 const comparisons: ReadonlyArray<BinaryOperator> = ["==", "!=", "<", "<=", ">", ">=", "&&", "||"]
 
@@ -399,13 +401,13 @@ export const typeOf: (expr: Expr) => Type.Type = Match.type<Expr>().pipe(
     Call: (node) => resultOf(typeOf(node.callee)),
     Index: (node) => elementOf(typeOf(node.sequence)),
     Unary: (node) => typeOf(node.operand),
-    Binary: (node) => (Arr.contains(comparisons, node.operator) ? Type.bool : typeOf(node.left)),
+    Binary: (node) => (Array.contains(comparisons, node.operator) ? Type.bool : typeOf(node.left)),
     Conditional: (node) => typeOf(node.whenTrue),
     Zero: (node) => node.type,
     Map: (node): Type.Type => {
       const source = typeOf(node.source)
       const element = typeOf(node.fn.body)
-      return P.isTagged(source, "Array") ? Type.array(element, source.length) : Type.list(element)
+      return Predicate.isTagged(source, "Array") ? Type.array(element, source.length) : Type.list(element)
     },
     Filter: (node) => Type.list(elementOf(typeOf(node.source))),
     Fold: (node) => typeOf(node.initial)

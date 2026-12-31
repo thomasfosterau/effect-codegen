@@ -51,7 +51,7 @@ class WebGpuResident<N extends DType.Name> implements ComputeBackend.Resident<N>
 
 const usage = GpuBuffer.BufferUsage.STORAGE | GpuBuffer.BufferUsage.COPY_SRC | GpuBuffer.BufferUsage.COPY_DST
 
-const elements = (shape: ReadonlyArray<number>) => shape.reduce((n, d) => n * d, 1)
+const elements = (shape: ReadonlyArray<number>) => shape.reduce((total, delta) => total * delta, 1)
 
 // A binding can't be empty, and copies move whole words.
 const bufferSize = (byteLength: number) => Math.max(4, Math.ceil(byteLength / 4) * 4)
@@ -204,6 +204,7 @@ export const make: () => Effect.Effect<ComputeBackend.Backend, never, Gpu.GpuDev
               layout: yield* GpuResource.pipelineLayout({ label: planned.entry, bindGroupLayouts: [layout] }),
               compute: { module, entryPoint: planned.entry }
             })
+
             const entry = { compiled, layout }
             MutableHashMap.set(pipelines, planned.source, entry)
             return entry
@@ -293,6 +294,7 @@ export const make: () => Effect.Effect<ComputeBackend.Backend, never, Gpu.GpuDev
                 bytesOf(out.data).set(bytes)
               }
             }
+
             return out
           })
         })

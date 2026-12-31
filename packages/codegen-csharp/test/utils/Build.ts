@@ -3,17 +3,17 @@ import { assert } from "@effect/vitest"
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-csharp/Identifier"
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
+import * as String from "effect/String"
 
 /** A C# identifier the test knows is valid. */
 export const id = (name: string): CoreIdentifier.Identifier =>
   Result.match(Identifier.make(name), { onSuccess: (ident) => ident, onFailure: (error) => assert.fail(error.message) })
 
 const simple = (part: string, args: ReadonlyArray<Ast.TypeArgument>): Ast.SimpleName =>
-  Arr.isReadonlyArrayNonEmpty(args)
+  Array.isReadonlyArrayNonEmpty(args)
     ? new Ast.GenericName({ identifier: id(part), typeArguments: args })
     : new Ast.IdentifierName({ identifier: id(part) })
 
@@ -23,14 +23,14 @@ const simple = (part: string, args: ReadonlyArray<Ast.TypeArgument>): Ast.Simple
  * last part.
  */
 export const named = (dotted: string, ...args: ReadonlyArray<Ast.TypeArgument>): Ast.Name => {
-  const parts = Str.split(dotted, ".")
+  const parts = String.split(dotted, ".")
   const last = parts.length - 1
   const first: Ast.Name = simple(parts[0] ?? "", last === 0 ? args : [])
-  return Arr.reduce(
-    Arr.drop(parts, 1),
+  return Array.reduce(
+    Array.drop(parts, 1),
     first,
-    (left: Ast.Name, part, i): Ast.Name =>
-      new Ast.QualifiedName({ left, right: simple(part, i + 1 === last ? args : []) })
+    (left: Ast.Name, part, index): Ast.Name =>
+      new Ast.QualifiedName({ left, right: simple(part, index + 1 === last ? args : []) })
   )
 }
 
@@ -39,7 +39,7 @@ export const predefined = (keyword: Ast.PredefinedKeyword): Ast.PredefinedType =
 export const int = predefined("int")
 export const string = predefined("string")
 
-export const array = (elementType: Ast.Type, ...ranks: Arr.NonEmptyReadonlyArray<number>): Ast.ArrayType =>
+export const array = (elementType: Ast.Type, ...ranks: Array.NonEmptyReadonlyArray<number>): Ast.ArrayType =>
   new Ast.ArrayType({ elementType, ranks })
 
 export const nullable = (elementType: Ast.Type): Ast.NullableType => new Ast.NullableType({ elementType })
@@ -72,15 +72,15 @@ export const member = (receiver: Ast.Expression, text: string, operator: "." | "
 export type Arg = Ast.Expression | readonly [string, Ast.Expression]
 
 const argument = (value: Arg): Ast.Argument =>
-  P.hasProperty(value, "_tag")
+  Predicate.hasProperty(value, "_tag")
     ? new Ast.Argument({ refKind: "none", expression: value })
     : new Ast.Argument({ name: id(value[0]), refKind: "none", expression: value[1] })
 
-export const args = (values: ReadonlyArray<Arg>): ReadonlyArray<Ast.Argument> => Arr.map(values, argument)
+export const args = (values: ReadonlyArray<Arg>): ReadonlyArray<Ast.Argument> => Array.map(values, argument)
 
 /** A call of a name, or of an expression. */
 export const call = (callee: string | Ast.Expression, ...values: ReadonlyArray<Arg>): Ast.Invocation =>
-  new Ast.Invocation({ expression: P.isString(callee) ? ref(callee) : callee, arguments: args(values) })
+  new Ast.Invocation({ expression: Predicate.isString(callee) ? ref(callee) : callee, arguments: args(values) })
 
 export const parameter = (name: string, of?: Ast.Type): Ast.Parameter =>
   of === undefined ? new Ast.Parameter({ identifier: id(name) }) : new Ast.Parameter({ type: of, identifier: id(name) })

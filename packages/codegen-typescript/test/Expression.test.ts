@@ -4,7 +4,7 @@ import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-typescript/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen-typescript/Literal"
 import * as TypeScriptPrinter from "@thomasfosterau/effect-codegen-typescript/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -45,9 +45,9 @@ const printStatement = (node: Ast.Expression, width = 80): string =>
 const parses = (sources: ReadonlyArray<string>): ReadonlyArray<string> =>
   TypeScriptSyntax.errors({ "expressions.ts": ["export async function f() {", ...sources, "}"].join("\n") })
 
-const a = ident("a")
-const b = ident("b")
-const c = ident("c")
+const firstIdentifierReference = ident("a")
+const secondIdentifierReference = ident("b")
+const thirdIdentifierReference = ident("c")
 
 // One of every expression node, each with its options.
 const everyExpression: ReadonlyArray<Ast.Expression> = [
@@ -57,13 +57,16 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
   Literal.boolean(true),
   Literal.nullLiteral,
   Literal.regularExpression("a+", "g"),
-  a,
+  firstIdentifierReference,
   new Ast.ThisExpression({}),
   new Ast.TemplateExpression({ head: "plain" }),
   new Ast.TemplateExpression({
     head: "a `${",
     spans: [
-      new Ast.TemplateSpan({ expression: binary(a, "+", b), text: " and " }),
+      new Ast.TemplateSpan({
+        expression: binary(firstIdentifierReference, "+", secondIdentifierReference),
+        text: " and "
+      }),
       new Ast.TemplateSpan({ expression: call("f"), text: "" })
     ]
   }),
@@ -72,13 +75,18 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
     typeArguments: [string],
     template: new Ast.TemplateExpression({
       head: "<p>",
-      spans: [new Ast.TemplateSpan({ expression: a, text: "</p>" })]
+      spans: [new Ast.TemplateSpan({ expression: firstIdentifierReference, text: "</p>" })]
     })
   }),
   new Ast.ArrayLiteralExpression({
-    elements: [a, new Ast.SpreadElement({ expression: b }), new Ast.OmittedExpression({}), c]
+    elements: [
+      firstIdentifierReference,
+      new Ast.SpreadElement({ expression: secondIdentifierReference }),
+      new Ast.OmittedExpression({}),
+      thirdIdentifierReference
+    ]
   }),
-  new Ast.ArrayLiteralExpression({ elements: [a, new Ast.OmittedExpression({})] }),
+  new Ast.ArrayLiteralExpression({ elements: [firstIdentifierReference, new Ast.OmittedExpression({})] }),
   new Ast.ArrayLiteralExpression({ elements: [] }),
   objectLiteral(
     property("a", num(1)),
@@ -89,7 +97,7 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
       initializer: num(4)
     }),
     new Ast.ShorthandPropertyAssignment({ name: id("b") }),
-    new Ast.SpreadAssignment({ expression: c }),
+    new Ast.SpreadAssignment({ expression: thirdIdentifierReference }),
     new Ast.MethodDeclaration({
       name: name("method"),
       parameters: [param("x", number)],
@@ -101,8 +109,8 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
     new Ast.SetAccessorDeclaration({ name: name("size"), parameter: param("value", number), body: block() })
   ),
   objectLiteral(),
-  dot(a, "default"),
-  dot(a, "b", true),
+  dot(firstIdentifierReference, "default"),
+  dot(firstIdentifierReference, "b", true),
   new Ast.PropertyAccessExpression({
     expression: new Ast.ThisExpression({}),
     name: Result.match(Identifier.makePrivate("count"), {
@@ -110,12 +118,16 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
       onFailure: (error) => assert.fail(error.message)
     })
   }),
-  new Ast.ElementAccessExpression({ expression: a, argumentExpression: num(0) }),
-  new Ast.ElementAccessExpression({ expression: a, isOptional: true, argumentExpression: str("key") }),
+  new Ast.ElementAccessExpression({ expression: firstIdentifierReference, argumentExpression: num(0) }),
+  new Ast.ElementAccessExpression({
+    expression: firstIdentifierReference,
+    isOptional: true,
+    argumentExpression: str("key")
+  }),
   new Ast.CallExpression({
     expression: ident("f"),
     typeArguments: [string],
-    arguments: [a, new Ast.SpreadElement({ expression: b })]
+    arguments: [firstIdentifierReference, new Ast.SpreadElement({ expression: secondIdentifierReference })]
   }),
   new Ast.CallExpression({ expression: ident("f"), isOptional: true, arguments: [] }),
   new Ast.NewExpression({ expression: ident("Map"), typeArguments: [string, number], arguments: [] }),
@@ -125,7 +137,7 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
     options: objectLiteral(property("with", objectLiteral(property("type", str("json")))))
   }),
   new Ast.MetaProperty({ property: "import.meta" }),
-  new Ast.NonNullExpression({ expression: a }),
+  new Ast.NonNullExpression({ expression: firstIdentifierReference }),
   new Ast.ExpressionWithTypeArguments({ expression: ident("make"), typeArguments: [string] }),
   new Ast.FunctionExpression({ parameters: [param("x")], body: block(ret(ident("x"))) }),
   new Ast.FunctionExpression({ isAsync: true, isGenerator: true, name: id("named"), body: block() }),
@@ -139,21 +151,25 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
   }),
   arrow([param("x")], block(ret(ident("x")))),
   arrow([], objectLiteral(property("a", num(1)))),
-  prefix("!", a),
-  prefix("-", a),
-  prefix("++", a),
-  new Ast.PostfixUnaryExpression({ operand: a, operator: "--" }),
-  new Ast.TypeOfExpression({ expression: a }),
+  prefix("!", firstIdentifierReference),
+  prefix("-", firstIdentifierReference),
+  prefix("++", firstIdentifierReference),
+  new Ast.PostfixUnaryExpression({ operand: firstIdentifierReference, operator: "--" }),
+  new Ast.TypeOfExpression({ expression: firstIdentifierReference }),
   new Ast.VoidExpression({ expression: num(0) }),
-  new Ast.DeleteExpression({ expression: dot(a, "b") }),
+  new Ast.DeleteExpression({ expression: dot(firstIdentifierReference, "b") }),
   new Ast.AwaitExpression({ expression: call("f") }),
-  binary(a, "??", b),
-  binary(a, "instanceof", ident("Date")),
-  binary(str("key"), "in", a),
-  binary(a, "??=", b),
-  binary(a, ",", b),
-  new Ast.ConditionalExpression({ condition: a, whenTrue: b, whenFalse: c }),
-  new Ast.AsExpression({ expression: a, type: string }),
+  binary(firstIdentifierReference, "??", secondIdentifierReference),
+  binary(firstIdentifierReference, "instanceof", ident("Date")),
+  binary(str("key"), "in", firstIdentifierReference),
+  binary(firstIdentifierReference, "??=", secondIdentifierReference),
+  binary(firstIdentifierReference, ",", secondIdentifierReference),
+  new Ast.ConditionalExpression({
+    condition: firstIdentifierReference,
+    whenTrue: secondIdentifierReference,
+    whenFalse: thirdIdentifierReference
+  }),
+  new Ast.AsExpression({ expression: firstIdentifierReference, type: string }),
   new Ast.AsExpression({ expression: new Ast.ArrayLiteralExpression({ elements: [num(1)] }), type: "const" }),
   new Ast.SatisfiesExpression({ expression: objectLiteral(), type: ref("Record", string, number) })
 ]
@@ -161,7 +177,7 @@ const everyExpression: ReadonlyArray<Ast.Expression> = [
 // Tests run concurrently, so each asserts through its own `expect`.
 describe("expressions", () => {
   it("prints every expression node", ({ expect }) => {
-    expect(Arr.map(everyExpression, (node) => printStatement(node))).toMatchSnapshot()
+    expect(Array.map(everyExpression, (node) => printStatement(node))).toMatchSnapshot()
   })
 
   it("parses every expression node", ({ expect }) => {
@@ -169,102 +185,201 @@ describe("expressions", () => {
       isGenerator: true,
       body: block(
         expr(new Ast.YieldExpression({})),
-        expr(new Ast.YieldExpression({ expression: a })),
-        expr(new Ast.YieldExpression({ isDelegate: true, expression: b }))
+        expr(new Ast.YieldExpression({ expression: firstIdentifierReference })),
+        expr(new Ast.YieldExpression({ isDelegate: true, expression: secondIdentifierReference }))
       )
     })
-    expect(parses([...Arr.map(everyExpression, (node) => printStatement(node)), printStatement(generator)])).toEqual([])
+    expect(parses([...Array.map(everyExpression, (node) => printStatement(node)), printStatement(generator)])).toEqual(
+      []
+    )
   })
 })
 
 describe("parentheses", () => {
   const cases: ReadonlyArray<readonly [Ast.Expression, string]> = [
-    [binary(binary(a, "+", b), "*", c), "(a + b) * c"],
-    [binary(a, "-", binary(b, "-", c)), "a - (b - c)"],
-    [binary(binary(a, "-", b), "-", c), "a - b - c"],
-    [binary(a, "**", binary(b, "**", c)), "a ** b ** c"],
-    [binary(binary(a, "**", b), "**", c), "(a ** b) ** c"],
-    [binary(prefix("-", a), "**", b), "(-a) ** b"],
-    [binary(num(-2), "**", b), "(-2) ** b"],
-    [binary(a, "**", prefix("-", b)), "a ** -b"],
-    [binary(binary(a, "||", b), "??", c), "(a || b) ?? c"],
-    [binary(a, "??", binary(b, "&&", c)), "a ?? (b && c)"],
-    [binary(binary(a, "??", b), "||", c), "(a ?? b) || c"],
-    [binary(binary(a, "??", b), "??", c), "a ?? b ?? c"],
-    [binary(a, "=", binary(b, "=", c)), "a = b = c"],
-    [binary(a, "=", binary(b, ",", c)), "a = (b, c)"],
-    [prefix("-", prefix("-", a)), "-(-a)"],
+    [
+      binary(binary(firstIdentifierReference, "+", secondIdentifierReference), "*", thirdIdentifierReference),
+      "(a + b) * c"
+    ],
+    [
+      binary(firstIdentifierReference, "-", binary(secondIdentifierReference, "-", thirdIdentifierReference)),
+      "a - (b - c)"
+    ],
+    [
+      binary(binary(firstIdentifierReference, "-", secondIdentifierReference), "-", thirdIdentifierReference),
+      "a - b - c"
+    ],
+    [
+      binary(firstIdentifierReference, "**", binary(secondIdentifierReference, "**", thirdIdentifierReference)),
+      "a ** b ** c"
+    ],
+    [
+      binary(binary(firstIdentifierReference, "**", secondIdentifierReference), "**", thirdIdentifierReference),
+      "(a ** b) ** c"
+    ],
+    [binary(prefix("-", firstIdentifierReference), "**", secondIdentifierReference), "(-a) ** b"],
+    [binary(num(-2), "**", secondIdentifierReference), "(-2) ** b"],
+    [binary(firstIdentifierReference, "**", prefix("-", secondIdentifierReference)), "a ** -b"],
+    [
+      binary(binary(firstIdentifierReference, "||", secondIdentifierReference), "??", thirdIdentifierReference),
+      "(a || b) ?? c"
+    ],
+    [
+      binary(firstIdentifierReference, "??", binary(secondIdentifierReference, "&&", thirdIdentifierReference)),
+      "a ?? (b && c)"
+    ],
+    [
+      binary(binary(firstIdentifierReference, "??", secondIdentifierReference), "||", thirdIdentifierReference),
+      "(a ?? b) || c"
+    ],
+    [
+      binary(binary(firstIdentifierReference, "??", secondIdentifierReference), "??", thirdIdentifierReference),
+      "a ?? b ?? c"
+    ],
+    [
+      binary(firstIdentifierReference, "=", binary(secondIdentifierReference, "=", thirdIdentifierReference)),
+      "a = b = c"
+    ],
+    [
+      binary(firstIdentifierReference, "=", binary(secondIdentifierReference, ",", thirdIdentifierReference)),
+      "a = (b, c)"
+    ],
+    [prefix("-", prefix("-", firstIdentifierReference)), "-(-a)"],
     [prefix("-", num(-1)), "-(-1)"],
-    [prefix("-", prefix("--", a)), "-(--a)"],
-    [prefix("+", prefix("-", a)), "+-a"],
-    [prefix("!", binary(a, "&&", b)), "!(a && b)"],
-    [new Ast.AwaitExpression({ expression: binary(a, "+", b) }), "await (a + b)"],
-    [binary(new Ast.AwaitExpression({ expression: a }), "+", b), "await a + b"],
-    [dot(binary(a, "+", b), "c"), "(a + b).c"],
+    [prefix("-", prefix("--", firstIdentifierReference)), "-(--a)"],
+    [prefix("+", prefix("-", firstIdentifierReference)), "+-a"],
+    [prefix("!", binary(firstIdentifierReference, "&&", secondIdentifierReference)), "!(a && b)"],
+    [
+      new Ast.AwaitExpression({ expression: binary(firstIdentifierReference, "+", secondIdentifierReference) }),
+      "await (a + b)"
+    ],
+    [
+      binary(new Ast.AwaitExpression({ expression: firstIdentifierReference }), "+", secondIdentifierReference),
+      "await a + b"
+    ],
+    [dot(binary(firstIdentifierReference, "+", secondIdentifierReference), "c"), "(a + b).c"],
     [dot(num(1), "toString"), "(1).toString"],
     [dot(num(1.5), "toString"), "1.5.toString"],
-    [dot(new Ast.AwaitExpression({ expression: a }), "b"), "(await a).b"],
-    [call(arrow([], a)), "(() => a)()"],
+    [dot(new Ast.AwaitExpression({ expression: firstIdentifierReference }), "b"), "(await a).b"],
+    [call(arrow([], firstIdentifierReference)), "(() => a)()"],
     [new Ast.NewExpression({ expression: call("factory"), arguments: [] }), "new (factory())()"],
     [new Ast.NewExpression({ expression: dot(call("f"), "Thing"), arguments: [] }), "new (f().Thing)()"],
-    [new Ast.NewExpression({ expression: dot(a, "B"), arguments: [] }), "new a.B()"],
+    [new Ast.NewExpression({ expression: dot(firstIdentifierReference, "B"), arguments: [] }), "new a.B()"],
     [call(new Ast.NewExpression({ expression: ident("A"), arguments: [] })), "new A()()"],
-    [new Ast.NewExpression({ expression: dot(a, "B", true), arguments: [] }), "new (a?.B)()"],
+    [new Ast.NewExpression({ expression: dot(firstIdentifierReference, "B", true), arguments: [] }), "new (a?.B)()"],
     [
       new Ast.ConditionalExpression({
-        condition: new Ast.ConditionalExpression({ condition: a, whenTrue: b, whenFalse: c }),
-        whenTrue: a,
-        whenFalse: b
+        condition: new Ast.ConditionalExpression({
+          condition: firstIdentifierReference,
+          whenTrue: secondIdentifierReference,
+          whenFalse: thirdIdentifierReference
+        }),
+        whenTrue: firstIdentifierReference,
+        whenFalse: secondIdentifierReference
       }),
       "(a ? b : c) ? a : b"
     ],
     [
       new Ast.ConditionalExpression({
-        condition: a,
-        whenTrue: b,
-        whenFalse: new Ast.ConditionalExpression({ condition: a, whenTrue: b, whenFalse: c })
+        condition: firstIdentifierReference,
+        whenTrue: secondIdentifierReference,
+        whenFalse: new Ast.ConditionalExpression({
+          condition: firstIdentifierReference,
+          whenTrue: secondIdentifierReference,
+          whenFalse: thirdIdentifierReference
+        })
       }),
       "a ? b : a ? b : c"
     ],
-    [new Ast.ConditionalExpression({ condition: binary(a, "=", b), whenTrue: a, whenFalse: b }), "(a = b) ? a : b"],
-    [binary(arrow([], a), "||", b), "(() => a) || b"],
-    [arrow([], binary(a, ",", b)), "() => (a, b)"],
-    [arrow([], dot(objectLiteral(), "x")), "() => ({}.x)"],
-    [new Ast.AsExpression({ expression: binary(a, "+", b), type: string }), "a + b as string"],
-    [dot(new Ast.AsExpression({ expression: a, type: string }), "length"), "(a as string).length"],
-    [new Ast.NonNullExpression({ expression: binary(a, "??", b) }), "(a ?? b)!"],
-    [new Ast.PostfixUnaryExpression({ operand: dot(a, "b"), operator: "++" }), "a.b++"],
-    [new Ast.TypeOfExpression({ expression: new Ast.TypeOfExpression({ expression: a }) }), "typeof typeof a"],
-    [call("f", binary(a, ",", b)), "f((a, b))"],
-    [new Ast.ArrayLiteralExpression({ elements: [binary(a, ",", b)] }), "[(a, b)]"],
-    // `T |` would continue the type, and `T ?` would read as an optional type.
-    [binary(new Ast.AsExpression({ expression: a, type: string }), "|", b), "(a as string) | b"],
-    [binary(new Ast.AsExpression({ expression: a, type: string }), "<", b), "(a as string) < b"],
-    [binary(new Ast.AsExpression({ expression: a, type: string }), "&&", b), "a as string && b"],
     [
       new Ast.ConditionalExpression({
-        condition: new Ast.AsExpression({ expression: a, type: string }),
-        whenTrue: b,
-        whenFalse: c
+        condition: binary(firstIdentifierReference, "=", secondIdentifierReference),
+        whenTrue: firstIdentifierReference,
+        whenFalse: secondIdentifierReference
+      }),
+      "(a = b) ? a : b"
+    ],
+    [binary(arrow([], firstIdentifierReference), "||", secondIdentifierReference), "(() => a) || b"],
+    [arrow([], binary(firstIdentifierReference, ",", secondIdentifierReference)), "() => (a, b)"],
+    [arrow([], dot(objectLiteral(), "x")), "() => ({}.x)"],
+    [
+      new Ast.AsExpression({
+        expression: binary(firstIdentifierReference, "+", secondIdentifierReference),
+        type: string
+      }),
+      "a + b as string"
+    ],
+    [
+      dot(new Ast.AsExpression({ expression: firstIdentifierReference, type: string }), "length"),
+      "(a as string).length"
+    ],
+    [
+      new Ast.NonNullExpression({ expression: binary(firstIdentifierReference, "??", secondIdentifierReference) }),
+      "(a ?? b)!"
+    ],
+    [new Ast.PostfixUnaryExpression({ operand: dot(firstIdentifierReference, "b"), operator: "++" }), "a.b++"],
+    [
+      new Ast.TypeOfExpression({ expression: new Ast.TypeOfExpression({ expression: firstIdentifierReference }) }),
+      "typeof typeof a"
+    ],
+    [call("f", binary(firstIdentifierReference, ",", secondIdentifierReference)), "f((a, b))"],
+    [
+      new Ast.ArrayLiteralExpression({ elements: [binary(firstIdentifierReference, ",", secondIdentifierReference)] }),
+      "[(a, b)]"
+    ],
+    // `T |` would continue the type, and `T ?` would read as an optional type.
+    [
+      binary(
+        new Ast.AsExpression({ expression: firstIdentifierReference, type: string }),
+        "|",
+        secondIdentifierReference
+      ),
+      "(a as string) | b"
+    ],
+    [
+      binary(
+        new Ast.AsExpression({ expression: firstIdentifierReference, type: string }),
+        "<",
+        secondIdentifierReference
+      ),
+      "(a as string) < b"
+    ],
+    [
+      binary(
+        new Ast.AsExpression({ expression: firstIdentifierReference, type: string }),
+        "&&",
+        secondIdentifierReference
+      ),
+      "a as string && b"
+    ],
+    [
+      new Ast.ConditionalExpression({
+        condition: new Ast.AsExpression({ expression: firstIdentifierReference, type: string }),
+        whenTrue: secondIdentifierReference,
+        whenFalse: thirdIdentifierReference
       }),
       "(a as string) ? b : c"
     ],
     [
       new Ast.ConditionalExpression({
-        condition: binary(a, "&&", new Ast.AsExpression({ expression: b, type: string })),
-        whenTrue: b,
-        whenFalse: c
+        condition: binary(
+          firstIdentifierReference,
+          "&&",
+          new Ast.AsExpression({ expression: secondIdentifierReference, type: string })
+        ),
+        whenTrue: secondIdentifierReference,
+        whenFalse: thirdIdentifierReference
       }),
       "(a && b as string) ? b : c"
     ]
   ]
 
   it("parenthesises exactly where the grammar needs it", ({ expect }) => {
-    expect(Arr.map(cases, ([node]) => print(node))).toEqual(Arr.map(cases, ([, expected]) => expected))
+    expect(Array.map(cases, ([node]) => print(node))).toEqual(Array.map(cases, ([, expected]) => expected))
   })
 
   it("keeps each case's tree through the parser", ({ expect }) => {
-    Arr.forEach(cases, ([node]) => {
+    Array.forEach(cases, ([node]) => {
       expect(Tree.parsedTree(printStatement(node))).toEqual(Option.some(Tree.tree(node)))
     })
   })
@@ -274,12 +389,12 @@ describe("parentheses", () => {
       printStatement(objectLiteral(property("a", num(1)))),
       printStatement(dot(objectLiteral(), "x")),
       printStatement(call(new Ast.FunctionExpression({ body: block() }))),
-      printStatement(binary(objectLiteral(), "=", a)),
+      printStatement(binary(objectLiteral(), "=", firstIdentifierReference)),
       printStatement(
         binary(
-          new Ast.ArrayLiteralExpression({ elements: [a, b] }),
+          new Ast.ArrayLiteralExpression({ elements: [firstIdentifierReference, secondIdentifierReference] }),
           "=",
-          new Ast.ArrayLiteralExpression({ elements: [b, a] })
+          new Ast.ArrayLiteralExpression({ elements: [secondIdentifierReference, firstIdentifierReference] })
         )
       )
     ]).toEqual(["({ a: 1 });", "({}.x);", "(function () {}());", "({} = a);", "[a, b] = [b, a];"])
@@ -293,8 +408,8 @@ const operators = Ast.BinaryOperator.literals.filter(
 )
 const prefixes: ReadonlyArray<Ast.PrefixUnaryOperator> = ["+", "-", "!", "~"]
 const leaves: ReadonlyArray<Ast.Expression> = [
-  a,
-  b,
+  firstIdentifierReference,
+  secondIdentifierReference,
   num(1),
   num(-2),
   objectLiteral(),
@@ -305,13 +420,13 @@ const leaves: ReadonlyArray<Ast.Expression> = [
 const build = (choices: ReadonlyArray<number>, depth: number): readonly [Ast.Expression, ReadonlyArray<number>] => {
   const [choice = 0, ...rest] = choices
   const pick = Math.abs(choice)
-  if (depth === 0 || Arr.isReadonlyArrayEmpty(rest)) {
-    return [leaves[pick % leaves.length] ?? a, rest]
+  if (depth === 0 || Array.isReadonlyArrayEmpty(rest)) {
+    return [leaves[pick % leaves.length] ?? firstIdentifierReference, rest]
   }
   const [left, afterLeft] = build(rest, depth - 1)
   const [right, afterRight] = build(afterLeft, depth - 1)
   const [third, afterThird] = build(afterRight, depth - 1)
-  const nodes: Arr.NonEmptyReadonlyArray<() => readonly [Ast.Expression, ReadonlyArray<number>]> = [
+  const nodes: Array.NonEmptyReadonlyArray<() => readonly [Ast.Expression, ReadonlyArray<number>]> = [
     () => [binary(left, operators[pick % operators.length] ?? "+", right), afterRight],
     () => [prefix(prefixes[pick % prefixes.length] ?? "-", left), afterLeft],
     () => [new Ast.ConditionalExpression({ condition: left, whenTrue: right, whenFalse: third }), afterThird],
@@ -324,7 +439,7 @@ const build = (choices: ReadonlyArray<number>, depth: number): readonly [Ast.Exp
     () => [new Ast.AsExpression({ expression: left, type: string }), afterLeft],
     () => [new Ast.NonNullExpression({ expression: left }), afterLeft],
     () => [new Ast.NewExpression({ expression: left, arguments: [right] }), afterRight],
-    () => [binary(a, "=", left), afterLeft],
+    () => [binary(firstIdentifierReference, "=", left), afterLeft],
     () => [new Ast.PostfixUnaryExpression({ operand: dot(left, "q"), operator: "++" }), afterLeft]
   ]
   const [first, ...others] = nodes
@@ -338,23 +453,25 @@ describe("random trees", () => {
     ([choices]) => {
       const [node] = build(choices, 4)
       const printed = printStatement(node, 1000)
-      return Option.contains(Tree.parsedTree(printed), Tree.tree(node)) && Arr.isReadonlyArrayEmpty(parses([printed]))
+      return Option.contains(Tree.parsedTree(printed), Tree.tree(node)) && Array.isReadonlyArrayEmpty(parses([printed]))
     },
     { arbitrary: { runs: 500 } }
   )
 })
 
-const long = (i: number) => ident(`someRatherLongName${i}`)
+const long = (index: number) => ident(`someRatherLongName${index}`)
 
 describe("layout", () => {
   it("breaks long binary chains after each operator", ({ expect }) => {
     const start: Ast.Expression = long(1)
-    const chain = Arr.reduce(Arr.range(2, 6), start, (left, i): Ast.Expression => binary(left, "&&", long(i)))
+    const chain = Array.reduce(Array.range(2, 6), start, (left, index): Ast.Expression =>
+      binary(left, "&&", long(index))
+    )
     expect(printStatement(chain)).toMatchSnapshot()
   })
 
   it("breaks long argument lists, and hugs a last callback", ({ expect }) => {
-    expect(printStatement(call("process", ...Arr.map(Arr.range(1, 4), long)))).toMatchSnapshot()
+    expect(printStatement(call("process", ...Array.map(Array.range(1, 4), long)))).toMatchSnapshot()
     expect(
       printStatement(
         call(
@@ -388,10 +505,10 @@ describe("layout", () => {
 
   it("breaks long objects and arrays one item per line with trailing commas", ({ expect }) => {
     expect(
-      printStatement(objectLiteral(...Arr.map(Arr.range(1, 4), (i) => property(`key${i}`, long(i)))))
+      printStatement(objectLiteral(...Array.map(Array.range(1, 4), (index) => property(`key${index}`, long(index)))))
     ).toMatchSnapshot()
     expect(
-      printStatement(new Ast.ArrayLiteralExpression({ elements: Arr.map(Arr.range(1, 4), long) }))
+      printStatement(new Ast.ArrayLiteralExpression({ elements: Array.map(Array.range(1, 4), long) }))
     ).toMatchSnapshot()
   })
 })
@@ -434,6 +551,8 @@ describe("arrow functions", () => {
 
 describe("types in expressions", () => {
   it("prints array types in assertions", ({ expect }) => {
-    expect(print(new Ast.AsExpression({ expression: a, type: array(string) }))).toBe("a as string[]")
+    expect(print(new Ast.AsExpression({ expression: firstIdentifierReference, type: array(string) }))).toBe(
+      "a as string[]"
+    )
   })
 })

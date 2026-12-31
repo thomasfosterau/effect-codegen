@@ -9,9 +9,9 @@
  */
 import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Literal from "./Literal.ts"
 
@@ -57,7 +57,7 @@ export class GenericName extends Schema.TaggedClass<GenericName, { readonly Gene
     typeArguments: Schema.NonEmptyArray(Schema.suspend((): Schema.Schema<TypeArgument> => TypeArgument)).check(
       Schema.makeFilter(
         (args: ReadonlyArray<TypeArgument>): true | string => {
-          const omitted: number = Arr.filter(args, P.isTagged("OmittedTypeArgument")).length
+          const omitted: number = Array.filter(args, Predicate.isTagged("OmittedTypeArgument")).length
           return omitted === 0 || omitted === args.length || "type arguments are all omitted or none are"
         },
         {
@@ -222,9 +222,9 @@ export class NullableType extends Schema.TaggedClass<NullableType, { readonly Nu
         Schema.makeFilter(
           (type: Type): true | string =>
             !(
-              P.isTagged(type, "NullableType") ||
-              P.isTagged(type, "PointerType") ||
-              P.isTagged(type, "FunctionPointerType")
+              Predicate.isTagged(type, "NullableType") ||
+              Predicate.isTagged(type, "PointerType") ||
+              Predicate.isTagged(type, "FunctionPointerType")
             ) || "a nullable, pointer or function pointer type can't be made nullable",
           {
             identifier: "CSharpNullableElement",
@@ -327,7 +327,7 @@ export class FunctionPointerType extends Schema.TaggedClass<
     Schema.makeFilter(
       (self) =>
         self.callingConvention === "unmanaged" ||
-        Arr.isReadonlyArrayEmpty(self.unmanagedConventions) ||
+        Array.isReadonlyArrayEmpty(self.unmanagedConventions) ||
         "only an unmanaged function pointer names calling conventions",
       {
         identifier: "CSharpFunctionPointerConventions",
@@ -1110,7 +1110,7 @@ export class ArrayCreation extends Schema.TaggedClass<ArrayCreation, { readonly 
   }).check(
     Schema.makeFilter(
       (self: { readonly type: ArrayType; readonly sizes: ReadonlyArray<Expression> }): true | string =>
-        Arr.isReadonlyArrayEmpty(self.sizes) ||
+        Array.isReadonlyArrayEmpty(self.sizes) ||
         self.sizes.length === self.type.ranks[0] ||
         "an array creation sizes every dimension of its first rank, or none",
       {
@@ -1967,7 +1967,7 @@ export class Try extends Schema.TaggedClass<Try, { readonly Try: unique symbol }
   }).check(
     Schema.makeFilter(
       (self: { readonly catches: ReadonlyArray<Catch>; readonly finally?: Block }): true | string =>
-        Arr.isReadonlyArrayNonEmpty(self.catches) ||
+        Array.isReadonlyArrayNonEmpty(self.catches) ||
         self.finally !== undefined ||
         "a try statement needs a catch or a finally",
       {
@@ -2252,9 +2252,9 @@ export class TypeDeclaration extends Schema.TaggedClass<TypeDeclaration, { reado
         readonly baseList: ReadonlyArray<BaseType>
         readonly parameters?: ReadonlyArray<Parameter>
       }): true | string =>
-        Arr.every(
+        Array.every(
           self.baseList,
-          (base, i) => base.arguments === undefined || (i === 0 && self.parameters !== undefined)
+          (base, index) => base.arguments === undefined || (index === 0 && self.parameters !== undefined)
         ) || "only the first base type, of a type with a primary constructor, takes arguments",
       {
         identifier: "CSharpBaseArguments",
@@ -2707,7 +2707,7 @@ export class UsingDirective extends Schema.TaggedClass<UsingDirective, { readonl
 
 const nameTags = ["IdentifierName", "GenericName", "QualifiedName", "AliasQualifiedName"] as const
 
-const isName = (node: Type): node is Name => Arr.some(nameTags, (tag) => P.isTagged(node, tag))
+const isName = (node: Type): node is Name => Array.some(nameTags, (tag) => Predicate.isTagged(node, tag))
 
 /**
  * A namespace with a body, which may nest.
@@ -2809,7 +2809,7 @@ export class CompilationUnit extends Schema.TaggedClass<CompilationUnit, { reado
   }).check(
     Schema.makeFilter(
       (self: { readonly statements: ReadonlyArray<Statement>; readonly namespace?: Name }): true | string =>
-        Arr.isReadonlyArrayEmpty(self.statements) ||
+        Array.isReadonlyArrayEmpty(self.statements) ||
         self.namespace === undefined ||
         "top-level statements can't share a file with a file-scoped namespace",
       {
@@ -2820,7 +2820,7 @@ export class CompilationUnit extends Schema.TaggedClass<CompilationUnit, { reado
     ),
     Schema.makeFilter(
       (self: { readonly attributes: ReadonlyArray<AttributeList> }): true | string =>
-        Arr.every(
+        Array.every(
           self.attributes,
           (attributes) => attributes.target === "assembly" || attributes.target === "module"
         ) || "a file's attributes must target the assembly or the module",

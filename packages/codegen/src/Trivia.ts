@@ -18,7 +18,7 @@ export class LineComment extends Schema.TaggedClass<LineComment, { readonly Line
   "LineComment",
   {
     text: Schema.String.check(
-      Schema.makeFilter((s) => !newline.test(s) || "a line comment can't contain a line break", {
+      Schema.makeFilter((text) => !newline.test(text) || "a line comment can't contain a line break", {
         identifier: "SingleLine",
         title: "single line",
         description: "a string with no line breaks"

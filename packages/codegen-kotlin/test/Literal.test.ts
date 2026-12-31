@@ -5,7 +5,7 @@ import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
 import * as KotlinPrinter from "@thomasfosterau/effect-codegen-kotlin/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
@@ -57,15 +57,15 @@ const edgeCases = [
 // taken through the global one can land on another test.
 describe("string literals", () => {
   it("escapes what a quoted string can't hold", ({ expect }) => {
-    expect(Arr.map(edgeCases, (value) => print(Ast.string(value)))).toMatchSnapshot()
+    expect(Array.map(edgeCases, (value) => print(Ast.string(value)))).toMatchSnapshot()
   })
 
   it("writes what a raw string can't hold as template entries", ({ expect }) => {
-    expect(Arr.map(edgeCases, (value) => print(Ast.string(value, { raw: true })))).toMatchSnapshot()
+    expect(Array.map(edgeCases, (value) => print(Ast.string(value, { raw: true })))).toMatchSnapshot()
   })
 
   it("reads back every edge case as the same value", ({ expect }) => {
-    Arr.forEach(edgeCases, (value) => {
+    Array.forEach(edgeCases, (value) => {
       expect(readBack(print(Ast.string(value)))).toBe(value)
       expect(readBack(print(Ast.string(value, { raw: true })))).toBe(value)
     })
@@ -92,7 +92,9 @@ describe("string literals", () => {
 describe("character literals", () => {
   it("escapes quotes, backslashes and invisible characters", ({ expect }) => {
     expect(
-      Arr.map(["a", "'", '"', "$", "\\", "\n", "\t", "\u0000", "é", "\uFFFF"], (c) => print(Literal.char(c)))
+      Array.map(["a", "'", '"', "$", "\\", "\n", "\t", "\u0000", "é", "\uFFFF"], (character) =>
+        print(Literal.char(character))
+      )
     ).toEqual(["'a'", "'\\''", "'\"'", "'$'", "'\\\\'", "'\\n'", "'\\t'", "'\\u0000'", "'é'", "'\\uFFFF'"])
   })
 
@@ -104,7 +106,7 @@ describe("character literals", () => {
 describe("integer literals", () => {
   it("prints each radix and suffix", ({ expect }) => {
     expect(
-      Arr.map(
+      Array.map(
         [
           Literal.integer(0n),
           Literal.integer(42n),
@@ -147,7 +149,7 @@ describe("integer literals", () => {
 describe("floating-point literals", () => {
   it("prints the shortest text that reads back, always as a float", ({ expect }) => {
     expect(
-      Arr.map(
+      Array.map(
         [
           Literal.float(1),
           Literal.float(0.1),
@@ -183,7 +185,7 @@ describe("floating-point literals", () => {
 
 describe("other literals", () => {
   it("prints booleans and null", ({ expect }) => {
-    expect(Arr.map([Literal.boolean(true), Literal.boolean(false), Literal.nullConstant], print)).toEqual([
+    expect(Array.map([Literal.boolean(true), Literal.boolean(false), Literal.nullConstant], print)).toEqual([
       "true",
       "false",
       "null"
@@ -196,8 +198,8 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
     "parses every literal the printer writes",
     (ctx) => {
       const literals: ReadonlyArray<Literal.Literal | Ast.StringTemplate> = [
-        ...Arr.flatMap(edgeCases, (value) => [Ast.string(value), Ast.string(value, { raw: true })]),
-        ...Arr.map(["a", "'", '"', "$", "\\", "\n", "\u0000", "\uFFFF"], Literal.char),
+        ...Array.flatMap(edgeCases, (value) => [Ast.string(value), Ast.string(value, { raw: true })]),
+        ...Array.map(["a", "'", '"', "$", "\\", "\n", "\u0000", "\uFFFF"], Literal.char),
         Literal.integer(-(2n ** 63n - 1n), { suffix: "L" }),
         Literal.integer(0xffn, { radix: "hexadecimal", suffix: "u" }),
         Literal.integer(2n ** 64n - 1n, { radix: "binary", suffix: "uL" }),
@@ -208,7 +210,7 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
         Literal.boolean(true),
         Literal.nullConstant
       ]
-      const source = Arr.map(literals, (literal, i) => `val v${i} = ${print(literal)}`).join("\n")
+      const source = Array.map(literals, (literal, index) => `val v${index} = ${print(literal)}`).join("\n")
       return KotlinSyntax.check(ctx, { "literals.kt": source })
     },
     KotlinSyntax.timeout

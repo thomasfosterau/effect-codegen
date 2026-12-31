@@ -1,16 +1,16 @@
 import { assert, describe, layer } from "@effect/vitest"
 import { Doc, Emitter, MemoryFileSystem, SourceFile } from "@thomasfosterau/effect-codegen"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 
 const file = (path: string, ...lines: ReadonlyArray<string>) =>
-  SourceFile.make({ path, content: Doc.join(Arr.map(lines, Doc.text), Doc.hardline) })
+  SourceFile.make({ path, content: Doc.join(Array.map(lines, Doc.text), Doc.hardline) })
 
-const statuses = (emitted: ReadonlyArray<Emitter.Emitted>) => Arr.map(emitted, ({ path, status }) => [path, status])
+const statuses = (emitted: ReadonlyArray<Emitter.Emitted>) => Array.map(emitted, ({ path, status }) => [path, status])
 
 const reasonOf = <A, E extends { readonly reason: { readonly _tag: string } }>(effect: Effect.Effect<A, E>) =>
-  Effect.map(Effect.flip(effect), (e) => e.reason._tag)
+  Effect.map(Effect.flip(effect), (value) => value.reason._tag)
 
 describe("Emitter", () => {
   layer(MemoryFileSystem.layer(), { buildPerTest: true })("into an empty file system", (it) => {

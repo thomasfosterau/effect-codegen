@@ -8,7 +8,7 @@ import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as HashSet from "effect/HashSet"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as Str from "effect/String"
+import * as String from "effect/String"
 
 /**
  * The language name WGSL identifiers carry.
@@ -230,7 +230,7 @@ export const rules: Identifier.Rules = {
  * @category constructors
  */
 export const make = (name: string): Result.Result<Identifier.Identifier, Identifier.InvalidIdentifier> =>
-  Str.startsWith("__")(name)
+  String.startsWith("__")(name)
     ? Result.fail(new Identifier.InvalidIdentifier({ language, input: name, reason: "invalidStart", index: 1 }))
     : Identifier.make(rules, name)
 

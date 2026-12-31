@@ -14,7 +14,7 @@ catalog:
   # `components` table in node_modules/@effect/tsgo/dist/effect-tsgo.cjs first.
   "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.2.0
-  "@enfect/oxlint": ^0.10.0
+  "@enfect/oxlint": ^0.15.0
   "@types/node": ^26.6.11
   # codegen-wgsl's WebGPU backend; peers, so the app keeps one copy.
   "@thomasfosterau/effect-ext": ^0.6.0

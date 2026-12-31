@@ -4,10 +4,10 @@ import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-typescript/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen-typescript/Literal"
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
-import * as Str from "effect/String"
+import * as String from "effect/String"
 
 const valid = <A>(result: Result.Result<A, { readonly message: string }>): A =>
   Result.match(result, { onSuccess: (value) => value, onFailure: (error) => assert.fail(error.message) })
@@ -28,15 +28,15 @@ export const never = keyword("never")
 
 /** A type reference: `ref("Map", string, number)` is `Map<string, number>`; dots qualify it. */
 export const ref = (typeName: string, ...typeArguments: ReadonlyArray<Ast.Type>): Ast.TypeReference => {
-  const [first, ...rest] = Str.split(typeName, ".")
-  return new Ast.TypeReference({ typeName: [id(first ?? ""), ...Arr.map(rest, name)], typeArguments })
+  const [first, ...rest] = String.split(typeName, ".")
+  return new Ast.TypeReference({ typeName: [id(first ?? ""), ...Array.map(rest, name)], typeArguments })
 }
 
 export const literal = (value: string | number | boolean): Ast.LiteralType =>
   new Ast.LiteralType({
-    literal: Str.isString(value)
+    literal: String.isString(value)
       ? Literal.string(value)
-      : P.isNumber(value)
+      : Predicate.isNumber(value)
         ? Literal.number(value)
         : Literal.boolean(value)
   })
@@ -113,7 +113,7 @@ export const call = (
   callee: string | Ast.Expression,
   ...args: ReadonlyArray<Ast.Expression | Ast.SpreadElement>
 ): Ast.CallExpression =>
-  new Ast.CallExpression({ expression: Str.isString(callee) ? ident(callee) : callee, arguments: args })
+  new Ast.CallExpression({ expression: String.isString(callee) ? ident(callee) : callee, arguments: args })
 
 /** `object.name`; the name may be reserved. */
 export const dot = (object: Ast.Expression, member: string, isOptional = false): Ast.PropertyAccessExpression =>
@@ -135,7 +135,7 @@ export const declare = (
   initializer?: Ast.Expression,
   kind: Ast.VariableKind = "const"
 ): Ast.VariableStatement => {
-  const bound = Str.isString(text) ? id(text) : text
+  const bound = String.isString(text) ? id(text) : text
   return new Ast.VariableStatement({
     declarationList: new Ast.VariableDeclarationList({
       kind,

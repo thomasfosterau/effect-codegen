@@ -3,8 +3,8 @@ import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-typescript/Literal"
 import * as TypeScriptPrinter from "@thomasfosterau/effect-codegen-typescript/Printer"
-import * as Arr from "effect/Array"
-import * as R from "effect/Record"
+import * as Array from "effect/Array"
+import * as Record from "effect/Record"
 import {
   array,
   boolean,
@@ -33,18 +33,18 @@ import * as TypeScriptSyntax from "./utils/TypeScriptSyntax.ts"
 const print = (node: Ast.Type, width = 80): string => Printer.print(TypeScriptPrinter.type(node), { width })
 
 // Prints each type as an alias in one file and checks it parses.
-const parses = (types: R.ReadonlyRecord<string, Ast.Type>): ReadonlyArray<string> =>
+const parses = (types: Record.ReadonlyRecord<string, Ast.Type>): ReadonlyArray<string> =>
   TypeScriptSyntax.errors({
-    "types.ts": R.collect(types, (key, node) => `type X${key} = ${print(node)}`).join("\n")
+    "types.ts": Record.collect(types, (key, node) => `type X${key} = ${print(node)}`).join("\n")
   })
 
-const T = ref("T")
-const U = ref("U")
+const firstTypeReference = ref("T")
+const secondTypeReference = ref("U")
 
 // One of every type node, each with its options.
-const everyType: R.ReadonlyRecord<string, Ast.Type> = {
+const everyType: Record.ReadonlyRecord<string, Ast.Type> = {
   Keywords: union(
-    ...Arr.map(
+    ...Array.map(
       [
         "any",
         "unknown",
@@ -117,8 +117,8 @@ const everyType: R.ReadonlyRecord<string, Ast.Type> = {
         name: name("method"),
         isOptional: true,
         typeParameters: [typeParam("T")],
-        parameters: [param("x", T)],
-        type: T
+        parameters: [param("x", firstTypeReference)],
+        type: firstTypeReference
       }),
       new Ast.CallSignature({ parameters: [param("x", number)], type: string }),
       new Ast.ConstructSignature({ type: ref("Self") }),
@@ -130,19 +130,24 @@ const everyType: R.ReadonlyRecord<string, Ast.Type> = {
   EmptyObject: typeLiteral(),
   Query: new Ast.TypeQuery({ exprName: [id("console"), name("log")] }),
   QueryArguments: new Ast.TypeQuery({ exprName: [id("make")], typeArguments: [string] }),
-  Operators: union(keyof(T), new Ast.TypeOperator({ operator: "readonly", type: array(string) })),
-  Indexed: new Ast.IndexedAccessType({ objectType: T, indexType: literal("key") }),
-  Conditional: conditional(T, ref("Array", infer("E")), ref("E"), never),
-  InferConstraint: conditional(T, new Ast.TupleType({ elements: [infer("H", string)] }), ref("H"), never),
+  Operators: union(keyof(firstTypeReference), new Ast.TypeOperator({ operator: "readonly", type: array(string) })),
+  Indexed: new Ast.IndexedAccessType({ objectType: firstTypeReference, indexType: literal("key") }),
+  Conditional: conditional(firstTypeReference, ref("Array", infer("E")), ref("E"), never),
+  InferConstraint: conditional(
+    firstTypeReference,
+    new Ast.TupleType({ elements: [infer("H", string)] }),
+    ref("H"),
+    never
+  ),
   Mapped: new Ast.MappedType({
     name: id("K"),
-    constraint: keyof(T),
-    type: new Ast.IndexedAccessType({ objectType: T, indexType: ref("K") })
+    constraint: keyof(firstTypeReference),
+    type: new Ast.IndexedAccessType({ objectType: firstTypeReference, indexType: ref("K") })
   }),
   MappedModifiers: new Ast.MappedType({
     readonly: "minus",
     name: id("K"),
-    constraint: keyof(T),
+    constraint: keyof(firstTypeReference),
     nameType: new Ast.TemplateLiteralType({
       head: "get",
       spans: [new Ast.TemplateLiteralTypeSpan({ type: ref("K"), text: "" })]
@@ -162,11 +167,11 @@ const everyType: R.ReadonlyRecord<string, Ast.Type> = {
 // Tests run concurrently, so each asserts through its own `expect`.
 describe("types", () => {
   it("prints every type node", ({ expect }) => {
-    expect(R.map(everyType, (node) => print(node))).toMatchSnapshot()
+    expect(Record.map(everyType, (node) => print(node))).toMatchSnapshot()
   })
 
   it("parses every type node", ({ expect }) => {
-    expect(parses({ ...everyType, Generic: ref("Generic", T, U) })).toEqual([])
+    expect(parses({ ...everyType, Generic: ref("Generic", firstTypeReference, secondTypeReference) })).toEqual([])
   })
 
   it("prints unique symbol where TypeScript allows it", ({ expect }) => {
@@ -194,70 +199,102 @@ describe("types", () => {
 })
 
 describe("parentheses", () => {
-  const f = fn([], string)
+  const functionType = fn([], string)
   const cases: ReadonlyArray<readonly [string, Ast.Type, string]> = [
-    ["a function in a union", union(f, number), "(() => string) | number"],
+    ["a function in a union", union(functionType, number), "(() => string) | number"],
     ["a union in a function's return", fn([], union(string, number)), "() => string | number"],
     ["a union in an intersection", intersection(union(ref("A"), ref("B")), ref("C")), "(A | B) & C"],
     ["an intersection in a union", union(intersection(ref("A"), ref("B")), ref("C")), "(A & B) | C"],
-    ["keyof in a union", union(keyof(T), U), "keyof T | U"],
+    ["keyof in a union", union(keyof(firstTypeReference), secondTypeReference), "keyof T | U"],
     ["a union in an array", array(union(string, number)), "(string | number)[]"],
-    ["a function in an array", array(f), "(() => string)[]"],
-    ["keyof in an array", array(keyof(T)), "(keyof T)[]"],
-    ["an array in keyof", keyof(array(T)), "keyof T[]"],
-    ["a union in keyof", keyof(union(T, U)), "keyof (T | U)"],
-    ["nested arrays", array(array(T)), "T[][]"],
+    ["a function in an array", array(functionType), "(() => string)[]"],
+    ["keyof in an array", array(keyof(firstTypeReference)), "(keyof T)[]"],
+    ["an array in keyof", keyof(array(firstTypeReference)), "keyof T[]"],
+    ["a union in keyof", keyof(union(firstTypeReference, secondTypeReference)), "keyof (T | U)"],
+    ["nested arrays", array(array(firstTypeReference)), "T[][]"],
     ["nested unions", union(union(ref("A"), ref("B")), ref("C")), "A | B | C"],
     [
       "a union in an indexed access object",
-      new Ast.IndexedAccessType({ objectType: union(T, U), indexType: union(literal("a"), literal("b")) }),
+      new Ast.IndexedAccessType({
+        objectType: union(firstTypeReference, secondTypeReference),
+        indexType: union(literal("a"), literal("b"))
+      }),
       `(T | U)["a" | "b"]`
     ],
     [
       "a conditional in a conditional's check, but not its branches",
-      conditional(conditional(T, U, T, U), U, conditional(T, U, T, U), never),
+      conditional(
+        conditional(firstTypeReference, secondTypeReference, firstTypeReference, secondTypeReference),
+        secondTypeReference,
+        conditional(firstTypeReference, secondTypeReference, firstTypeReference, secondTypeReference),
+        never
+      ),
       "(T extends U ? T : U) extends U ? T extends U ? T : U : never"
     ],
     [
       "a conditional in a conditional's extends",
-      conditional(T, conditional(T, U, T, U), T, U),
+      conditional(
+        firstTypeReference,
+        conditional(firstTypeReference, secondTypeReference, firstTypeReference, secondTypeReference),
+        firstTypeReference,
+        secondTypeReference
+      ),
       "T extends (T extends U ? T : U) ? T : U"
     ],
     [
       "a function returning a conditional in a conditional's extends",
-      conditional(T, fn([], conditional(T, U, T, U)), T, U),
+      conditional(
+        firstTypeReference,
+        fn([], conditional(firstTypeReference, secondTypeReference, firstTypeReference, secondTypeReference)),
+        firstTypeReference,
+        secondTypeReference
+      ),
       "T extends (() => T extends U ? T : U) ? T : U"
     ],
-    ["a function in a conditional's check", conditional(f, U, T, U), "(() => string) extends U ? T : U"],
+    [
+      "a function in a conditional's check",
+      conditional(functionType, secondTypeReference, firstTypeReference, secondTypeReference),
+      "(() => string) extends U ? T : U"
+    ],
     [
       "a function in a conditional's extends",
-      conditional(T, fn([param("...args", array(unknown))], infer("R")), ref("R"), never),
+      conditional(firstTypeReference, fn([param("...args", array(unknown))], infer("R")), ref("R"), never),
       "T extends (...args: unknown[]) => infer R ? R : never"
     ],
     [
       "a constrained infer as a conditional's extends",
-      conditional(T, infer("U", string), U, never),
+      conditional(firstTypeReference, infer("U", string), secondTypeReference, never),
       "T extends (infer U extends string) ? U : never"
     ],
-    ["infer in an array", conditional(T, array(infer("U")), U, never), "T extends (infer U)[] ? U : never"],
+    [
+      "infer in an array",
+      conditional(firstTypeReference, array(infer("U")), secondTypeReference, never),
+      "T extends (infer U)[] ? U : never"
+    ],
     [
       "an optional union in a tuple",
-      new Ast.TupleType({ elements: [new Ast.OptionalType({ type: union(T, U) })] }),
+      new Ast.TupleType({ elements: [new Ast.OptionalType({ type: union(firstTypeReference, secondTypeReference) })] }),
       "[(T | U)?]"
     ],
-    ["a constructor in an intersection", intersection(new Ast.ConstructorType({ type: T }), U), "(new () => T) & U"]
+    [
+      "a constructor in an intersection",
+      intersection(new Ast.ConstructorType({ type: firstTypeReference }), secondTypeReference),
+      "(new () => T) & U"
+    ]
   ]
 
   it("parenthesises exactly where the grammar needs it", ({ expect }) => {
-    expect(Arr.map(cases, ([, node]) => print(node))).toEqual(Arr.map(cases, ([, , expected]) => expected))
+    expect(Array.map(cases, ([, node]) => print(node))).toEqual(Array.map(cases, ([, , expected]) => expected))
   })
 
   it("parses every case", ({ expect }) => {
-    expect(parses(R.fromEntries(Arr.map(cases, ([, node], i) => [`P${i}<T, U>`, node] as const)))).toEqual([])
+    expect(
+      parses(Record.fromEntries(Array.map(cases, ([, node], index) => [`P${index}<T, U>`, node] as const)))
+    ).toEqual([])
   })
 })
 
-const long = (prefix: string) => Arr.map(Arr.range(1, 6), (i) => ref(`${prefix}LongTypeName${i}`))
+const long = (prefix: string) => Array.map(Array.range(1, 6), (index) => ref(`${prefix}LongTypeName${index}`))
 const wide = (node: Ast.Type) => print(node, 30)
 
 describe("layout", () => {
@@ -266,7 +303,7 @@ describe("layout", () => {
   })
 
   it("breaks long object types one member per line", ({ expect }) => {
-    const members = Arr.map(Arr.range(1, 5), (i) => prop(`someLongPropertyName${i}`, union(string, number)))
+    const members = Array.map(Array.range(1, 5), (index) => prop(`someLongPropertyName${index}`, union(string, number)))
     expect(print(typeLiteral(...members))).toMatchSnapshot()
   })
 

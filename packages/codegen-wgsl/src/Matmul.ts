@@ -45,32 +45,32 @@ export const kernel = W.compute(
   "matmul",
   { workgroupSize: [tile, tile], builtins: { lid: "local_invocation_id", wid: "workgroup_id" } },
   function* ({ lid, wid }) {
-    const { params, a, b, c } = io.$
-    const { m, n, k } = params.$
+    const { params, a: firstExpr, b: secondExpr, c: thirdExpr } = io.$
+    const { m: fourthExpr, n: fifthExpr, k: sixthExpr } = params.$
     const row = yield* W.let("row", wid.y.mul(tile).add(lid.y))
     const col = yield* W.let("col", wid.x.mul(tile).add(lid.x))
     const slot = yield* W.let("slot", lid.y.mul(tile).add(lid.x))
     const acc = yield* W.var("acc", W.f32(0))
-    const tiles = yield* W.let("tiles", k.add(tile - 1).div(tile))
-    yield* W.for("t", 0, tiles, function* (t) {
-      const ac = yield* W.let("ac", t.mul(tile).add(lid.x))
-      const br = yield* W.let("br", t.mul(tile).add(lid.y))
+    const tiles = yield* W.let("tiles", sixthExpr.add(tile - 1).div(tile))
+    yield* W.for("t", 0, tiles, function* (expr) {
+      const ac = yield* W.let("ac", expr.mul(tile).add(lid.x))
+      const br = yield* W.let("br", expr.mul(tile).add(lid.y))
       yield* W.assign(tileA.at(slot), 0)
       yield* W.assign(tileB.at(slot), 0)
-      yield* W.if(row.lt(m).and(ac.lt(k)), function* () {
-        yield* W.assign(tileA.at(slot), a.at(row.mul(k).add(ac)))
+      yield* W.if(row.lt(fourthExpr).and(ac.lt(sixthExpr)), function* () {
+        yield* W.assign(tileA.at(slot), firstExpr.at(row.mul(sixthExpr).add(ac)))
       })
-      yield* W.if(br.lt(k).and(col.lt(n)), function* () {
-        yield* W.assign(tileB.at(slot), b.at(br.mul(n).add(col)))
+      yield* W.if(br.lt(sixthExpr).and(col.lt(fifthExpr)), function* () {
+        yield* W.assign(tileB.at(slot), secondExpr.at(br.mul(fifthExpr).add(col)))
       })
       yield* W.workgroupBarrier
-      yield* W.for("e", 0, tile, function* (e) {
-        yield* W.compound(acc, "+=", tileA.at(lid.y.mul(tile).add(e)).mul(tileB.at(e.mul(tile).add(lid.x))))
+      yield* W.for("e", 0, tile, function* (entry) {
+        yield* W.compound(acc, "+=", tileA.at(lid.y.mul(tile).add(entry)).mul(tileB.at(entry.mul(tile).add(lid.x))))
       })
       yield* W.workgroupBarrier
     })
-    yield* W.if(row.lt(m).and(col.lt(n)), function* () {
-      yield* W.assign(c.at(row.mul(n).add(col)), acc)
+    yield* W.if(row.lt(fourthExpr).and(col.lt(fifthExpr)), function* () {
+      yield* W.assign(thirdExpr.at(row.mul(fifthExpr).add(col)), acc)
     })
   }
 )
@@ -81,5 +81,5 @@ export const kernel = W.compute(
  * @category planning
  * @since 0.0.1
  */
-export const workgroups = (m: number, n: number): readonly [number, number, number] =>
-  m === 0 || n === 0 ? [0, 0, 0] : [Math.ceil(n / tile), Math.ceil(m / tile), 1]
+export const workgroups = (left: number, right: number): readonly [number, number, number] =>
+  left === 0 || right === 0 ? [0, 0, 0] : [Math.ceil(right / tile), Math.ceil(left / tile), 1]

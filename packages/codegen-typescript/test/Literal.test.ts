@@ -1,7 +1,7 @@
 import { describe, it } from "@effect/vitest"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Literal from "@thomasfosterau/effect-codegen-typescript/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import * as TypeScriptSyntax from "./utils/TypeScriptSyntax.ts"
@@ -29,11 +29,11 @@ const edgeCases = [
 // taken through the global one can land on another test.
 describe("string literals", () => {
   it("escapes what a quoted string can't hold", ({ expect }) => {
-    expect(Arr.map(edgeCases, (value) => print(Literal.string(value)))).toMatchSnapshot()
+    expect(Array.map(edgeCases, (value) => print(Literal.string(value)))).toMatchSnapshot()
   })
 
   it("reads back every edge case as the same value, in either quote", ({ expect }) => {
-    Arr.forEach(edgeCases, (value) => {
+    Array.forEach(edgeCases, (value) => {
       expect(TypeScriptSyntax.literalValue(print(Literal.string(value)))).toEqual(Option.some(value))
       expect(TypeScriptSyntax.literalValue(print(Literal.string(value, { quote: "single" })))).toEqual(
         Option.some(value)
@@ -58,11 +58,11 @@ const template = (value: string): string => `\`${Literal.templateText(value)}\``
 
 describe("template text", () => {
   it("escapes backticks, backslashes and substitution starts", ({ expect }) => {
-    expect(Arr.map(edgeCases, template)).toMatchSnapshot()
+    expect(Array.map(edgeCases, template)).toMatchSnapshot()
   })
 
   it("reads back every edge case as the same value", ({ expect }) => {
-    Arr.forEach(edgeCases, (value) => {
+    Array.forEach(edgeCases, (value) => {
       expect(TypeScriptSyntax.literalValue(template(value))).toEqual(Option.some(value))
     })
   })
@@ -89,15 +89,15 @@ describe("numeric literals", () => {
   ]
 
   it("prints the shortest text that reads back as the same number", ({ expect }) => {
-    expect(Arr.map(numbers, (value) => print(Literal.number(value)))).toMatchSnapshot()
-    Arr.forEach(numbers, (value) => {
+    expect(Array.map(numbers, (value) => print(Literal.number(value)))).toMatchSnapshot()
+    Array.forEach(numbers, (value) => {
       expect(TypeScriptSyntax.literalValue(print(Literal.number(value)))).toEqual(Option.some(value))
     })
   })
 
   it("prints integers in each radix", ({ expect }) => {
     const radixes: ReadonlyArray<Literal.Radix> = ["decimal", "hexadecimal", "octal", "binary"]
-    expect(Arr.map(radixes, (radix) => print(Literal.number(255, { radix })))).toEqual([
+    expect(Array.map(radixes, (radix) => print(Literal.number(255, { radix })))).toEqual([
       "255",
       "0xFF",
       "0o377",
@@ -118,7 +118,7 @@ describe("numeric literals", () => {
   )
 
   it("marks negative literals", ({ expect }) => {
-    expect(Arr.map([1, -1, -0, 0], (value) => Literal.isNegative(Literal.number(value)))).toEqual([
+    expect(Array.map([1, -1, -0, 0], (value) => Literal.isNegative(Literal.number(value)))).toEqual([
       false,
       true,
       true,
@@ -155,7 +155,7 @@ describe("other literals", () => {
   })
 
   it("prints regular expressions, escaping slashes and line breaks", ({ expect }) => {
-    const printed = Arr.map(
+    const printed = Array.map(
       [
         Literal.regularExpression("a/b"),
         Literal.regularExpression("line\nbreak", "g"),
@@ -178,7 +178,7 @@ describe("other literals", () => {
 describe("syntax", () => {
   it("parses every literal in a source file", ({ expect }) => {
     const literals: ReadonlyArray<Literal.Literal> = [
-      ...Arr.map(edgeCases, (value) => Literal.string(value)),
+      ...Array.map(edgeCases, (value) => Literal.string(value)),
       Literal.number(1.5),
       Literal.number(-2),
       Literal.bigint(3n),
@@ -186,7 +186,7 @@ describe("syntax", () => {
       Literal.nullLiteral,
       Literal.regularExpression("a+", "gi")
     ]
-    const source = Arr.map(literals, (literal, i) => `export const v${i} = ${print(literal)}`).join("\n")
+    const source = Array.map(literals, (literal, index) => `export const v${index} = ${print(literal)}`).join("\n")
     expect(TypeScriptSyntax.errors({ "literals.ts": source })).toEqual([])
   })
 })

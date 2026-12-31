@@ -5,7 +5,7 @@ import * as Ast from "@thomasfosterau/effect-codegen-abstract/Ast"
 import * as Lowerer from "@thomasfosterau/effect-codegen-abstract/Lowerer"
 import * as Lowering from "@thomasfosterau/effect-codegen-abstract/Lowering"
 import * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
 import * as Option from "effect/Option"
@@ -30,7 +30,7 @@ const text: Lowerer.Lowerer<string, string, string> = {
   literal: (literal) => String(literal.value),
   zero: (type, _zero, lower) => `zero<${lower(type)}>`,
   lambda: (fn) =>
-    `(${Arr.map(fn.parameters, (p) => p.name.text).join(", ")}) => ${block([...fn.body.statements, fn.body.value])}`,
+    `(${Array.map(fn.parameters, (parameter) => parameter.name.text).join(", ")}) => ${block([...fn.body.statements, fn.body.value])}`,
   call: (callee, args) => `${callee}(${args.join(", ")})`,
   index: (sequence, index) => `${sequence}[${index}]`,
   unary: (operator, operand) => `${operator}${operand}`,
@@ -40,13 +40,13 @@ const text: Lowerer.Lowerer<string, string, string> = {
   var: (binder, value) =>
     Option.match(value, {
       onNone: () => `var ${binder.name.text}: ${binder.lowered};`,
-      onSome: (v) => `var ${binder.name.text}: ${binder.lowered} = ${v};`
+      onSome: (innerValue) => `var ${binder.name.text}: ${binder.lowered} = ${innerValue};`
     }),
   assign: (target, value) => `${target} = ${value};`,
   forEach: (binder, source, body) => `for ${binder.name.text} in ${source} ${block(body)}`,
   forRange: (binder, count, body) => `for ${binder.name.text} < ${count} ${block(body)}`,
   if: (condition, whenTrue, whenFalse) =>
-    Arr.match(whenFalse, {
+    Array.match(whenFalse, {
       onEmpty: () => `if ${condition} ${block(whenTrue)}`,
       onNonEmpty: (statements) => `if ${condition} ${block(whenTrue)} else ${block(statements)}`
     }),
@@ -76,8 +76,8 @@ const lower = (
 // `fold` always hoists here: its handler declines.
 const sum = (source: Ast.Variable) => {
   const acc = Ast.variable("acc", Type.int32)
-  const x = Ast.variable("x", Type.int32)
-  return Ast.fold(source, Ast.int(0), Ast.lambda([acc, x], Ast.add(acc, x)))
+  const variable = Ast.variable("x", Type.int32)
+  return Ast.fold(source, Ast.int(0), Ast.lambda([acc, variable], Ast.add(acc, variable)))
 }
 
 const xs = Ast.variable("xs", Type.list(Type.int32))
@@ -91,19 +91,20 @@ describe("Lowering", () => {
   describe("names", () => {
     it.effect("keeps hints, and numbers a hint already taken", (ctx) =>
       Effect.gen(function* () {
-        const a = Ast.variable("x", Type.int32)
-        const b = Ast.variable("x", Type.int32)
-        const statements = yield* Lowering.lowerStatements(text, [Ast.define(a, Ast.int(1)), Ast.define(b, a)]).pipe(
-          Effect.provideService(Capability.Capabilities, everything)
-        )
+        const firstVariable = Ast.variable("x", Type.int32)
+        const secondVariable = Ast.variable("x", Type.int32)
+        const statements = yield* Lowering.lowerStatements(text, [
+          Ast.define(firstVariable, Ast.int(1)),
+          Ast.define(secondVariable, firstVariable)
+        ]).pipe(Effect.provideService(Capability.Capabilities, everything))
         ctx.expect(statements).toEqual(["let x: int32 = 1;", "let x1: int32 = x;"])
       })
     )
 
     it.effect("never reuses a reserved name, so a binding can't capture an outer one", (ctx) =>
       Effect.gen(function* () {
-        const x = Ast.variable("xs", Type.int32)
-        const lowered = yield* lower(Ast.map(xs, Ast.lambda([x], Ast.add(x, Ast.int(1)))), {
+        const variable = Ast.variable("xs", Type.int32)
+        const lowered = yield* lower(Ast.map(xs, Ast.lambda([variable], Ast.add(variable, Ast.int(1)))), {
           bindings,
           reserved: ["xs"]
         })
@@ -208,21 +209,24 @@ describe("Lowering", () => {
   describe("fallbacks", () => {
     it.effect("desugars every operation when the handlers decline", (ctx) =>
       Effect.gen(function* () {
-        const x = Ast.variable("x", Type.int32)
+        const variable = Ast.variable("x", Type.int32)
         const ys = Ast.variable("ys", Type.array(Type.int32, 3))
         const statements = yield* Lowering.lowerStatements(
           Lowerer.declining(text),
           [
-            Ast.define(Ast.variable("mappedList", Type.list(Type.int32)), Ast.map(xs, Ast.lambda([x], Ast.mul(x, x)))),
+            Ast.define(
+              Ast.variable("mappedList", Type.list(Type.int32)),
+              Ast.map(xs, Ast.lambda([variable], Ast.mul(variable, variable)))
+            ),
             Ast.define(
               Ast.variable("mappedArray", Type.array(Type.int32, 3)),
-              Ast.map(ys, Ast.lambda([x], Ast.mul(x, x)))
+              Ast.map(ys, Ast.lambda([variable], Ast.mul(variable, variable)))
             ),
             Ast.define(
               Ast.variable("kept", Type.list(Type.int32)),
-              Ast.filter(xs, Ast.lambda([x], Ast.binary(x, ">", Ast.int(0))))
+              Ast.filter(xs, Ast.lambda([variable], Ast.binary(variable, ">", Ast.int(0))))
             ),
-            Ast.iterate(xs, Ast.lambda([x], Ast.call(next, [])))
+            Ast.iterate(xs, Ast.lambda([variable], Ast.call(next, [])))
           ],
           { bindings: [...bindings, [ys, "ys"]] }
         ).pipe(Effect.provideService(Capability.Capabilities, everything))
@@ -254,7 +258,7 @@ describe("Lowering", () => {
           declinesLate
         )
         // One loop for the inner fold, not two.
-        ctx.expect(Arr.filter(lowered.statements, (s) => s.startsWith("for x"))).toHaveLength(1)
+        ctx.expect(Array.filter(lowered.statements, (statement) => statement.startsWith("for x"))).toHaveLength(1)
       })
     )
   })
@@ -263,18 +267,22 @@ describe("Lowering", () => {
     it.effect("collects every failure", (ctx) =>
       Effect.gen(function* () {
         const missing = Ast.variable("missing", Type.int32)
-        const s = Ast.variable("s", Type.string)
+        const variable = Ast.variable("s", Type.string)
         const error = yield* lower(
           Ast.add(
             missing,
-            Ast.fold(Ast.filter(xs, Ast.lambda([s], Ast.bool(true))), Ast.string("a"), Ast.lambda([s, s], s))
+            Ast.fold(
+              Ast.filter(xs, Ast.lambda([variable], Ast.bool(true))),
+              Ast.string("a"),
+              Ast.lambda([variable, variable], variable)
+            )
           ),
           { bindings },
           Lowerer.declining(text),
           Capability.make(["closures"])
         ).pipe(Effect.flip)
         ctx
-          .expect(Arr.map(error.failures, (failure) => failure.message))
+          .expect(Array.map(error.failures, (failure) => failure.message))
           .toEqual([
             'the free variable "missing" has no binding',
             "Text lacks growableSequences: the type List",

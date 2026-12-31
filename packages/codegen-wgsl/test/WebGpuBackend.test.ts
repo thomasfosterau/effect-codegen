@@ -5,7 +5,7 @@ import * as DType from "@thomasfosterau/effect-ext/DType"
 import * as Kernel from "@thomasfosterau/effect-ext/Kernel"
 import * as NdArray from "@thomasfosterau/effect-ext/NdArray"
 import * as GpuTesting from "@thomasfosterau/effect-platform-worker-shared/GpuTesting"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -23,7 +23,8 @@ const withFake = <A, E>(fake: GpuTesting.FakeGpu, body: Effect.Effect<A, E, Scop
     )
   )
 
-const pipelines = (fake: GpuTesting.FakeGpu) => Arr.filter(fake.created, (o) => o.kind === "computePipeline").length
+const pipelines = (fake: GpuTesting.FakeGpu) =>
+  Array.filter(fake.created, (fakeObject) => fakeObject.kind === "computePipeline").length
 
 const vector = (values: ReadonlyArray<number>) => NdArray.fromArray(DType.f32, [...values])
 
@@ -51,12 +52,12 @@ describe("WebGpuBackend", () => {
       Effect.gen(function* () {
         const backend = yield* ComputeBackend.ComputeBackend
         const flags = yield* NdArray.fromArray(DType.bool, [true, false, true, true, false])
-        const m = yield* NdArray.fromArray(DType.f32, [
+        const array = yield* NdArray.fromArray(DType.f32, [
           [1, 2],
           [3, 4]
         ])
         const bools = yield* backend.download(yield* backend.upload(flags))
-        const transposed = yield* backend.download(yield* backend.upload(NdArray.transpose(m)))
+        const transposed = yield* backend.download(yield* backend.upload(NdArray.transpose(array)))
         assert.deepStrictEqual(NdArray.toArray(bools), [true, false, true, true, false])
         assert.deepStrictEqual(NdArray.toArray(transposed), [
           [1, 3],
@@ -78,7 +79,7 @@ describe("WebGpuBackend", () => {
         yield* backend.run(Kernel.unary("exp"), [xs], out)
         assert.strictEqual(pipelines(fake), 1)
         assert.deepStrictEqual(
-          Arr.filter(fake.passLog, (event) => event.startsWith("compute:dispatch")),
+          Array.filter(fake.passLog, (event) => event.startsWith("compute:dispatch")),
           ["compute:dispatch 1,1,1", "compute:dispatch 1,1,1"]
         )
         yield* backend.run(Kernel.unary("log"), [xs], out)
@@ -95,7 +96,9 @@ describe("WebGpuBackend", () => {
         const backend = yield* ComputeBackend.ComputeBackend
         const out = yield* backend.allocate(DType.u32, [100])
         yield* backend.run(Kernel.philox({ seed: 7, stream: 2, keys: [4, 5], dtype: "u32", shape: [100] }), [], out)
-        const params = fake.created.find((o) => o.kind === "buffer" && o.label.endsWith("params"))
+        const params = fake.created.find(
+          (fakeObject) => fakeObject.kind === "buffer" && fakeObject.label.endsWith("params")
+        )
         assert.isDefined(params)
         const bytes = Option.getOrElse(fake.contents(params?.label ?? ""), () => new Uint8Array(0))
         const words = new Uint32Array(bytes.buffer, bytes.byteOffset, bytes.byteLength / 4)

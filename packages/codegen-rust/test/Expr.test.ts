@@ -4,7 +4,7 @@ import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import { generic, id, int, lt, path, seg, ty, variable } from "./support/build.ts"
 import { describeRust, parseErrors } from "./support/rustfmt.ts"
@@ -12,8 +12,8 @@ import { describeRust, parseErrors } from "./support/rustfmt.ts"
 const print = (node: Ast.Expr, width = 80) => Printer.print(RustPrinter.expr(node), { width })
 const printBlock = (node: Ast.Block, width = 80) => Printer.print(RustPrinter.block(node), { width })
 
-const x = variable("x")
-const y = variable("y")
+const firstExprPath = variable("x")
+const secondExprPath = variable("y")
 const str = (value: string) => new Ast.ExprLit({ lit: new Ast.LitStr({ value: new Literal.StringLiteral({ value }) }) })
 const bin = (left: Ast.Expr, op: Ast.BinOp, right: Ast.Expr) => new Ast.ExprBinary({ left, op, right })
 const call = (func: Ast.Expr, ...args: ReadonlyArray<Ast.Expr>) => new Ast.ExprCall({ func, args })
@@ -42,31 +42,47 @@ const vec = new Ast.Macro({ path: path("vec"), delimiter: "bracket", tokens: "1,
 
 // Expressions whose printing depends on more than the precedence table.
 const examples: ReadonlyArray<readonly [string, Ast.Expr, string]> = [
-  ["a cast before `<`", bin(new Ast.ExprCast({ expr: x, ty: ty("usize") }), "<", y), "(x as usize) < y"],
+  [
+    "a cast before `<`",
+    bin(new Ast.ExprCast({ expr: firstExprPath, ty: ty("usize") }), "<", secondExprPath),
+    "(x as usize) < y"
+  ],
   [
     "a cast before `<<`",
-    bin(bin(x, "+", new Ast.ExprCast({ expr: y, ty: ty("u8") })), "<<", int(1n)),
+    bin(bin(firstExprPath, "+", new Ast.ExprCast({ expr: secondExprPath, ty: ty("u8") })), "<<", int(1n)),
     "(x + y as u8) << 1"
   ],
-  ["a cast before `>`", bin(new Ast.ExprCast({ expr: x, ty: ty("usize") }), ">", y), "x as usize > y"],
-  ["a called field", call(field(x, id("f"))), "(x.f)()"],
+  [
+    "a cast before `>`",
+    bin(new Ast.ExprCast({ expr: firstExprPath, ty: ty("usize") }), ">", secondExprPath),
+    "x as usize > y"
+  ],
+  ["a called field", call(field(firstExprPath, id("f"))), "(x.f)()"],
   ["a tuple field of an integer", field(int(1n), 0), "(1).0"],
-  ["nested tuple fields", field(field(x, 1), 0), "x.1.0"],
-  ["a method on a negation", method(new Ast.ExprUnary({ op: "-", expr: x }), "abs"), "(-x).abs()"],
+  ["nested tuple fields", field(field(firstExprPath, 1), 0), "x.1.0"],
+  ["a method on a negation", method(new Ast.ExprUnary({ op: "-", expr: firstExprPath }), "abs"), "(-x).abs()"],
   [
     "a reference to a range",
-    new Ast.ExprReference({ mutable: false, expr: new Ast.ExprRange({ start: x, end: y }) }),
+    new Ast.ExprReference({ mutable: false, expr: new Ast.ExprRange({ start: firstExprPath, end: secondExprPath }) }),
     "&(x..y)"
   ],
-  ["a range of ranges", new Ast.ExprRange({ start: new Ast.ExprRange({ start: x, end: y }), end: x }), "(x..y)..x"],
+  [
+    "a range of ranges",
+    new Ast.ExprRange({ start: new Ast.ExprRange({ start: firstExprPath, end: secondExprPath }), end: firstExprPath }),
+    "(x..y)..x"
+  ],
   [
     "ranges",
     new Ast.ExprTuple({
-      elems: [new Ast.ExprRange({}), new Ast.ExprRange({ start: x }), new Ast.ExprRange({ end: y, inclusive: true })]
+      elems: [
+        new Ast.ExprRange({}),
+        new Ast.ExprRange({ start: firstExprPath }),
+        new Ast.ExprRange({ end: secondExprPath, inclusive: true })
+      ]
     }),
     "(.., x.., ..=y)"
   ],
-  ["a closure called", call(new Ast.ExprClosure({ inputs: [], body: x })), "(|| x)()"],
+  ["a closure called", call(new Ast.ExprClosure({ inputs: [], body: firstExprPath })), "(|| x)()"],
   [
     "a closure with a return type",
     new Ast.ExprClosure({
@@ -82,12 +98,12 @@ const examples: ReadonlyArray<readonly [string, Ast.Expr, string]> = [
       asyncness: true,
       capture: true,
       inputs: [new Ast.ClosureParam({ pat: new Ast.PatOr({ cases: [bind("a"), bind("b")] }) })],
-      body: x
+      body: firstExprPath
     }),
     "async move |(a | b)| x"
   ],
-  ["`return` as an operand", bin(ret, "+", x), "(return) + x"],
-  ["a raw address", new Ast.ExprRawAddr({ mutable: true, expr: x }), "&raw mut x"],
+  ["`return` as an operand", bin(ret, "+", firstExprPath), "(return) + x"],
+  ["a raw address", new Ast.ExprRawAddr({ mutable: true, expr: firstExprPath }), "&raw mut x"],
   [
     "`?` and `.await`",
     new Ast.ExprTry({ expr: new Ast.ExprAwait({ base: call(variable("fetch")) }) }),
@@ -109,37 +125,40 @@ const examples: ReadonlyArray<readonly [string, Ast.Expr, string]> = [
     call(new Ast.ExprPath({ qself: new Ast.QSelf({ ty: ty("T"), trait: path("Default") }), path: path("default") })),
     "<T as Default>::default()"
   ],
-  ["a struct literal", point(fieldValue("x", x), fieldValue("y", int(0n))), "Point { x, y: 0 }"],
+  ["a struct literal", point(fieldValue("x", firstExprPath), fieldValue("y", int(0n))), "Point { x, y: 0 }"],
   [
     "struct update syntax",
     new Ast.ExprStruct({ path: path("Point"), fields: [fieldValue("x", int(1n))], rest: variable("base") }),
     "Point { x: 1, ..base }"
   ],
-  ["a struct literal in an `if`", ifThen(bin(x, "==", point())), "if x == (Point {}) {}"],
+  ["a struct literal in an `if`", ifThen(bin(firstExprPath, "==", point())), "if x == (Point {}) {}"],
   ["a struct literal in a `match`", matchOn(point()), "match (Point {}) {}"],
   ["a struct literal in a call in an `if`", ifThen(call(variable("f"), point())), "if f(Point {}) {}"],
   [
     "a let chain",
-    ifThen(bin(new Ast.ExprLet({ pat: some(bind("v")), expr: x }), "&&", bin(variable("v"), ">", int(0n)))),
+    ifThen(bin(new Ast.ExprLet({ pat: some(bind("v")), expr: firstExprPath }), "&&", bin(variable("v"), ">", int(0n)))),
     "if let Some(v) = x && v > 0 {}"
   ],
   [
     "a lazy boolean in a `let` condition",
-    ifThen(new Ast.ExprLet({ pat: bind("a"), expr: bin(x, "||", y) })),
+    ifThen(new Ast.ExprLet({ pat: bind("a"), expr: bin(firstExprPath, "||", secondExprPath) })),
     "if let a = (x || y) {}"
   ],
   ["`if let` with a struct", ifThen(new Ast.ExprLet({ pat: bind("p"), expr: point() })), "if let p = (Point {}) {}"],
   [
     "arrays",
     new Ast.ExprTuple({
-      elems: [new Ast.ExprArray({ elems: [x, y] }), new Ast.ExprRepeat({ expr: int(0n), len: int(4n) })]
+      elems: [
+        new Ast.ExprArray({ elems: [firstExprPath, secondExprPath] }),
+        new Ast.ExprRepeat({ expr: int(0n), len: int(4n) })
+      ]
     }),
     "([x, y], [0; 4])"
   ],
-  ["a one-element tuple", new Ast.ExprTuple({ elems: [x] }), "(x,)"],
+  ["a one-element tuple", new Ast.ExprTuple({ elems: [firstExprPath] }), "(x,)"],
   [
     "indexing",
-    new Ast.ExprIndex({ expr: new Ast.ExprReference({ mutable: false, expr: x }), index: int(0n) }),
+    new Ast.ExprIndex({ expr: new Ast.ExprReference({ mutable: false, expr: firstExprPath }), index: int(0n) }),
     "(&x)[0]"
   ],
   [
@@ -157,30 +176,37 @@ const examples: ReadonlyArray<readonly [string, Ast.Expr, string]> = [
   [
     "an `else if` chain",
     new Ast.ExprIf({
-      cond: x,
+      cond: firstExprPath,
       thenBranch: block(tail(int(1n))),
-      elseBranch: new Ast.ExprIf({ cond: y, thenBranch: block(tail(int(2n))), elseBranch: block(tail(int(3n))) })
+      elseBranch: new Ast.ExprIf({
+        cond: secondExprPath,
+        thenBranch: block(tail(int(2n))),
+        elseBranch: block(tail(int(3n)))
+      })
     }),
     "if x {\n  1\n} else if y {\n  2\n} else {\n  3\n}"
   ],
   [
     "assignment",
     new Ast.ExprAssign({
-      left: new Ast.ExprUnary({ op: "*", expr: x }),
-      right: new Ast.ExprAssign({ left: y, right: int(1n) })
+      left: new Ast.ExprUnary({ op: "*", expr: firstExprPath }),
+      right: new Ast.ExprAssign({ left: secondExprPath, right: int(1n) })
     }),
     "*x = y = 1"
   ],
   [
     "destructuring assignment",
-    new Ast.ExprAssign({ left: new Ast.ExprTuple({ elems: [new Ast.ExprInfer(), x] }), right: y }),
+    new Ast.ExprAssign({
+      left: new Ast.ExprTuple({ elems: [new Ast.ExprInfer(), firstExprPath] }),
+      right: secondExprPath
+    }),
     "(_, x) = y"
   ],
   [
     "blocks",
     new Ast.ExprTuple({
       elems: [
-        new Ast.ExprUnsafe({ block: block(tail(x)) }),
+        new Ast.ExprUnsafe({ block: block(tail(firstExprPath)) }),
         new Ast.ExprConst({ block: block(tail(int(1n))) }),
         new Ast.ExprAsync({ capture: true, block: block() }),
         new Ast.ExprBlock({ label: lt("a"), block: block() })
@@ -192,7 +218,7 @@ const examples: ReadonlyArray<readonly [string, Ast.Expr, string]> = [
     "loops",
     new Ast.ExprTuple({
       elems: [
-        new Ast.ExprWhile({ cond: x, body: block() }),
+        new Ast.ExprWhile({ cond: firstExprPath, body: block() }),
         new Ast.ExprForLoop({
           pat: bind("i"),
           expr: new Ast.ExprRange({ start: int(0n), end: int(9n) }),
@@ -210,12 +236,12 @@ const arm = (pat: Ast.Pat, body: Ast.Expr, guard?: Ast.Expr) =>
 const statements = block(
   letLocal(bind("count", { mutable: true }), int(0n)),
   new Ast.Local({ pat: bind("name"), ty: ty("String") }),
-  letLocal(some(bind("v")), x, block(semi(ret))),
+  letLocal(some(bind("v")), firstExprPath, block(semi(ret))),
   letLocal(some(bind("p")), point(), block(semi(ret))),
-  letLocal(bind("both"), bin(x, "&&", y), block(semi(ret))),
-  semi(bin(matchOn(x), "-", int(1n))),
-  tail(method(blockExpr(tail(x)), "clone")),
-  tail(ifThen(x)),
+  letLocal(bind("both"), bin(firstExprPath, "&&", secondExprPath), block(semi(ret))),
+  semi(bin(matchOn(firstExprPath), "-", int(1n))),
+  tail(method(blockExpr(tail(firstExprPath)), "clone")),
+  tail(ifThen(firstExprPath)),
   tail(call(variable("tick"))),
   new Ast.StmtMacro({ mac: new Ast.Macro({ path: path("println"), delimiter: "paren", tokens: '"{}", count' }) }),
   new Ast.StmtMacro({ mac: new Ast.Macro({ path: path("thread_local"), delimiter: "brace", tokens: "" }) }),
@@ -226,7 +252,7 @@ const statements = block(
   }),
   tail(
     matchOn(
-      x,
+      firstExprPath,
       arm(
         new Ast.PatLit({
           lit: new Ast.NegativeLit({ lit: new Ast.LitInt({ value: new Literal.IntegerLiteral({ value: 1n }) }) })
@@ -299,7 +325,7 @@ describe("Printer.block", () => {
   })
 
   it("adds the semicolons non-final expression statements need", () => {
-    expect(printBlock(block(tail(call(variable("a"))), tail(ifThen(x)), tail(call(variable("b")))))).toBe(
+    expect(printBlock(block(tail(call(variable("a"))), tail(ifThen(firstExprPath)), tail(call(variable("b")))))).toBe(
       "{\n  a();\n  if x {}\n  b()\n}"
     )
   })
@@ -385,10 +411,10 @@ describe("Printer.pat", () => {
 
 describeRust("expression syntax", () => {
   it("prints expressions, statements and patterns rustc parses", async () => {
-    const exprs = Arr.map(examples, ([, node], i) => `fn e${i}() { let _ = ${print(node)}; }`)
-    const pats = Arr.map(
+    const exprs = Array.map(examples, ([, node], index) => `fn e${index}() { let _ = ${print(node)}; }`)
+    const pats = Array.map(
       patterns,
-      ([node], i) => `fn p${i}() { match x { ${Printer.print(RustPrinter.pat(node))} => {} } }`
+      ([node], index) => `fn p${index}() { match x { ${Printer.print(RustPrinter.pat(node))} => {} } }`
     )
     const source = [...exprs, ...pats, `fn s() ${printBlock(statements)}`, `fn n() ${printBlock(statements, 30)}`].join(
       "\n"

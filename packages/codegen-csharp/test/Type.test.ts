@@ -4,7 +4,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import { array, id, int, named, nullable, pointer, predefined, string } from "./utils/Build.ts"
 import * as Roslyn from "./utils/Roslyn.ts"
@@ -13,7 +13,7 @@ const print = (type: Ast.Type): string => Printer.print(CSharpPrinter.type(type)
 
 const tuple = (...elements: ReadonlyArray<Ast.Type | readonly [Ast.Type, string]>): Ast.TupleType =>
   new Ast.TupleType({
-    elements: Arr.map(elements, (element) =>
+    elements: Array.map(elements, (element) =>
       Schema.is(Ast.Type)(element)
         ? new Ast.TupleElement({ type: element })
         : new Ast.TupleElement({ type: element[0], identifier: id(element[1]) })
@@ -22,20 +22,20 @@ const tuple = (...elements: ReadonlyArray<Ast.Type | readonly [Ast.Type, string]
 
 const fnPointer = (
   callingConvention: Ast.FunctionPointerType["callingConvention"],
-  parameters: Arr.NonEmptyReadonlyArray<readonly [Ast.FunctionPointerRefKind, Ast.Type]>,
+  parameters: Array.NonEmptyReadonlyArray<readonly [Ast.FunctionPointerRefKind, Ast.Type]>,
   unmanagedConventions: ReadonlyArray<string> = []
 ): Ast.FunctionPointerType =>
   new Ast.FunctionPointerType({
     callingConvention,
-    unmanagedConventions: Arr.map(unmanagedConventions, id),
-    parameters: Arr.map(parameters, ([refKind, type]) => new Ast.FunctionPointerParameter({ refKind, type }))
+    unmanagedConventions: Array.map(unmanagedConventions, id),
+    parameters: Array.map(parameters, ([refKind, type]) => new Ast.FunctionPointerParameter({ refKind, type }))
   })
 
 const omitted = new Ast.OmittedTypeArgument({})
 
 // Field types that compile in an unsafe class with `System.Collections.Generic` in scope.
 const fieldTypes: ReadonlyArray<Ast.Type> = [
-  ...Arr.map(Ast.PredefinedKeyword.literals, (keyword) =>
+  ...Array.map(Ast.PredefinedKeyword.literals, (keyword) =>
     keyword === "void" ? pointer(predefined(keyword)) : predefined(keyword)
   ),
   named("List", int),
@@ -78,12 +78,12 @@ const fieldTypes: ReadonlyArray<Ast.Type> = [
 
 describe("Printer.type", () => {
   it("prints every kind of type", ({ expect }) => {
-    expect(Arr.map(fieldTypes, print)).toMatchSnapshot()
+    expect(Array.map(fieldTypes, print)).toMatchSnapshot()
   })
 
   it("prints ref and scoped types", ({ expect }) => {
     expect(
-      Arr.map(
+      Array.map(
         [
           new Ast.RefType({ isReadOnly: false, type: int }),
           new Ast.RefType({ isReadOnly: true, type: named("List", int) }),
@@ -96,7 +96,7 @@ describe("Printer.type", () => {
 
   it("prints unbound generic names", ({ expect }) => {
     expect(
-      Arr.map(
+      Array.map(
         [
           named("List", omitted),
           named("Dictionary", omitted, omitted),
@@ -128,51 +128,59 @@ describe("Printer.type", () => {
       () => fnPointer("managed", [["none", int]], ["Cdecl"]),
       () => new Ast.ClassOrStructConstraint({ kind: "struct", isNullable: true })
     ]
-    Arr.forEach(refused, (make) => expect(make).toThrow("Schema validation failed"))
+    Array.forEach(refused, (make) => expect(make).toThrow("Schema validation failed"))
   })
 })
 
-const T = id("T")
-const U = id("U")
+const firstIdentifier = id("T")
+const secondIdentifier = id("U")
 
-const clause = (name: typeof T, ...constraints: Arr.NonEmptyReadonlyArray<Ast.TypeParameterConstraint>) =>
-  new Ast.TypeParameterConstraintClause({ name, constraints })
+const clause = (
+  name: typeof firstIdentifier,
+  ...constraints: Array.NonEmptyReadonlyArray<Ast.TypeParameterConstraint>
+) => new Ast.TypeParameterConstraintClause({ name, constraints })
 
 const genericMethods = [
   // Constraints are given out of order: the printer sorts them.
   [
-    [new Ast.TypeParameter({ variance: "none", identifier: T })],
+    [new Ast.TypeParameter({ variance: "none", identifier: firstIdentifier })],
     [
       clause(
-        T,
+        firstIdentifier,
         new Ast.ConstructorConstraint({}),
-        new Ast.TypeConstraint({ type: named("IComparable", new Ast.IdentifierName({ identifier: T })) }),
+        new Ast.TypeConstraint({ type: named("IComparable", new Ast.IdentifierName({ identifier: firstIdentifier })) }),
         new Ast.ClassOrStructConstraint({ kind: "class", isNullable: true })
       )
     ]
   ],
   [
     [
-      new Ast.TypeParameter({ variance: "none", identifier: T }),
-      new Ast.TypeParameter({ variance: "none", identifier: U })
+      new Ast.TypeParameter({ variance: "none", identifier: firstIdentifier }),
+      new Ast.TypeParameter({ variance: "none", identifier: secondIdentifier })
     ],
     [
-      clause(T, new Ast.ClassOrStructConstraint({ kind: "struct", isNullable: false })),
-      clause(U, new Ast.KeywordConstraint({ keyword: "notnull" }))
+      clause(firstIdentifier, new Ast.ClassOrStructConstraint({ kind: "struct", isNullable: false })),
+      clause(secondIdentifier, new Ast.KeywordConstraint({ keyword: "notnull" }))
     ]
   ],
   [
-    [new Ast.TypeParameter({ variance: "none", identifier: T })],
-    [clause(T, new Ast.AllowsRefStructConstraint({}), new Ast.KeywordConstraint({ keyword: "unmanaged" }))]
+    [new Ast.TypeParameter({ variance: "none", identifier: firstIdentifier })],
+    [
+      clause(
+        firstIdentifier,
+        new Ast.AllowsRefStructConstraint({}),
+        new Ast.KeywordConstraint({ keyword: "unmanaged" })
+      )
+    ]
   ]
 ] as const
 
-const method = ([parameters, clauses]: (typeof genericMethods)[number], i: number): string =>
+const method = ([parameters, clauses]: (typeof genericMethods)[number], index: number): string =>
   Printer.print(
     Doc.concat(
       Doc.group(
         Doc.concat(
-          Doc.text(`void M${i}`),
+          Doc.text(`void M${index}`),
           CSharpPrinter.typeParameterList(parameters),
           Doc.text("()"),
           CSharpPrinter.constraintClauses(clauses)
@@ -184,13 +192,13 @@ const method = ([parameters, clauses]: (typeof genericMethods)[number], i: numbe
 
 describe("type parameters", () => {
   it("prints variance and sorted constraint clauses", ({ expect }) => {
-    expect(Arr.map(genericMethods, method)).toMatchSnapshot()
+    expect(Array.map(genericMethods, method)).toMatchSnapshot()
   })
 })
 
 layer(NodeServices.layer)("types under Roslyn", (roslyn) => {
   roslyn.effect("compiles every type as a field, and ref and scoped types where they go", (ctx) => {
-    const fields = Arr.map(fieldTypes, (type, i) => `    ${print(type)} f${i};`)
+    const fields = Array.map(fieldTypes, (type, index) => `    ${print(type)} f${index};`)
     return Roslyn.expectCompiles(
       ctx,
       [
@@ -205,9 +213,9 @@ layer(NodeServices.layer)("types under Roslyn", (roslyn) => {
         `    ${print(new Ast.RefType({ isReadOnly: true, type: int }))} Read() => ref value;`,
         `    static void Use(${print(new Ast.ScopedType({ type: new Ast.RefType({ isReadOnly: false, type: named("Span", int) }) }))} span) { }`,
         `    static Type Unbound() => typeof(${print(named("Dictionary", omitted, omitted))});`,
-        ...Arr.map(genericMethods, method),
+        ...Array.map(genericMethods, method),
         "}",
-        `interface IVariant${Printer.print(CSharpPrinter.typeParameterList([new Ast.TypeParameter({ variance: "in", identifier: T }), new Ast.TypeParameter({ variance: "out", identifier: U })]))} { U Map(T value); }`
+        `interface IVariant${Printer.print(CSharpPrinter.typeParameterList([new Ast.TypeParameter({ variance: "in", identifier: firstIdentifier }), new Ast.TypeParameter({ variance: "out", identifier: secondIdentifier })]))} { U Map(T value); }`
       ].join("\n")
     )
   })

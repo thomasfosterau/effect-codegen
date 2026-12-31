@@ -2,7 +2,7 @@
 // interpolated strings.
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 
 // `\e` is C# 13 only, so the escape character goes through `\u001B` like any
@@ -48,9 +48,9 @@ export const regular = (value: string, interpolated: boolean): string =>
 
 // Verbatim and raw strings have no escapes, so they can hold only what
 // survives being written into a source file as is.
-const unwritable = (c: string): boolean => c !== "\n" && c !== "\t" && !CoreLiteral.isPrintable(c)
+const unwritable = (text: string): boolean => text !== "\n" && text !== "\t" && !CoreLiteral.isPrintable(text)
 
-const hasUnwritable = (value: string): boolean => Arr.some(Arr.fromIterable(value), unwritable)
+const hasUnwritable = (value: string): boolean => Array.some(Array.fromIterable(value), unwritable)
 
 /** Whether a verbatim string (`@"…"`) can hold `value`. */
 export const verbatimWritable = (value: string): boolean => !hasUnwritable(value)
@@ -66,7 +66,7 @@ export const verbatim = (value: string, interpolated: boolean): string => {
 }
 
 const longestRun = (value: string, runs: RegExp): number =>
-  Arr.reduce(value.match(runs) ?? [], 0, (max, run) => Math.max(max, run.length))
+  Array.reduce(value.match(runs) ?? [], 0, (max, run) => Math.max(max, run.length))
 
 // The printer may trim trailing whitespace, and a raw string's closing line
 // sets the indentation removed from every line.
@@ -103,6 +103,6 @@ export const rawBody = (parts: ReadonlyArray<Doc.Doc>, multiLine: boolean): Doc.
 /** Splits raw text at its line breaks, which become hard lines. */
 export const rawLines = (text: string): Doc.Doc =>
   Doc.join(
-    Arr.map(text.split("\n"), (line) => Doc.text(line)),
+    Array.map(text.split("\n"), (line) => Doc.text(line)),
     Doc.hardline
   )

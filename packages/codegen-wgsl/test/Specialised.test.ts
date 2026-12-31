@@ -5,7 +5,7 @@ import * as PointTransform from "@thomasfosterau/effect-codegen-wgsl/PointTransf
 import * as SpatialHash from "@thomasfosterau/effect-codegen-wgsl/SpatialHash"
 import * as Xpbd from "@thomasfosterau/effect-codegen-wgsl/Xpbd"
 import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { hasValidator, invalid } from "./validate.ts"
@@ -26,7 +26,7 @@ const kernels = [
 const link = (label: string, entry: W.Entry) => Effect.map(W.compile(label, [entry]), W.print)
 
 describe("specialised kernels", () => {
-  Arr.forEach(kernels, ([label, entry]) =>
+  Array.forEach(kernels, ([label, entry]) =>
     it.effect(`prints the ${label} kernel`, (ctx) =>
       Effect.gen(function* () {
         const source = yield* link(label, entry)

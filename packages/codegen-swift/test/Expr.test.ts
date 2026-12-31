@@ -1,63 +1,83 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it, layer } from "@effect/vitest"
 import * as Ast from "@thomasfosterau/effect-codegen-swift/Ast"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import { id, named, printExpr, ref } from "./utils/build.ts"
 import { expectOutput, expectParses } from "./utils/swiftc.ts"
 
-const a = ref("a")
-const b = ref("b")
-const c = ref("c")
+const firstDeclReferenceExpr = ref("a")
+const secondDeclReferenceExpr = ref("b")
+const thirdDeclReferenceExpr = ref("c")
 
 // One operator from each precedence group, loosest first.
 const groups: ReadonlyArray<Ast.InfixOperator> = ["=", "||", "&&", "==", "??", "...", "+", "*", "<<"]
 
-const pairs = Arr.flatMap(groups, (outer) => Arr.map(groups, (inner) => [outer, inner] as const))
+const pairs = Array.flatMap(groups, (outer) => Array.map(groups, (inner) => [outer, inner] as const))
 
 // `(a inner b) outer c` and `a outer (b inner c)` for every pair of groups.
-const pairCases = Arr.flatMap(pairs, ([outer, inner]) => [
-  Ast.infix(Ast.infix(a, inner, b), outer, c),
-  Ast.infix(a, outer, Ast.infix(b, inner, c))
+const pairCases = Array.flatMap(pairs, ([outer, inner]) => [
+  Ast.infix(Ast.infix(firstDeclReferenceExpr, inner, secondDeclReferenceExpr), outer, thirdDeclReferenceExpr),
+  Ast.infix(firstDeclReferenceExpr, outer, Ast.infix(secondDeclReferenceExpr, inner, thirdDeclReferenceExpr))
 ])
 
-const neg = (e: Ast.Expr) => new Ast.PrefixOperatorExpr({ operator: "-", expression: e })
-const not = (e: Ast.Expr) => new Ast.PrefixOperatorExpr({ operator: "!", expression: e })
-const tryE = (e: Ast.Expr) => new Ast.TryExpr({ expression: e })
-const awaitE = (e: Ast.Expr) => new Ast.AwaitExpr({ expression: e })
+const neg = (expr: Ast.Expr) => new Ast.PrefixOperatorExpr({ operator: "-", expression: expr })
+const not = (expr: Ast.Expr) => new Ast.PrefixOperatorExpr({ operator: "!", expression: expr })
+const tryE = (expr: Ast.Expr) => new Ast.TryExpr({ expression: expr })
+const awaitE = (expr: Ast.Expr) => new Ast.AwaitExpr({ expression: expr })
 const ternary = (condition: Ast.Expr, thenExpression: Ast.Expr, elseExpression: Ast.Expr) =>
   new Ast.TernaryExpr({ condition, thenExpression, elseExpression })
 const call = Ast.call
 const member = Ast.member
 
 const misc: ReadonlyArray<Ast.Expr> = [
-  neg(neg(a)),
+  neg(neg(firstDeclReferenceExpr)),
   neg(Ast.integer(-1n)),
-  neg(Ast.infix(a, "+", b)),
-  neg(member(a, id("count"))),
+  neg(Ast.infix(firstDeclReferenceExpr, "+", secondDeclReferenceExpr)),
+  neg(member(firstDeclReferenceExpr, id("count"))),
   member(Ast.integer(-1n), id("magnitude")),
-  member(Ast.infix(a, "+", b), id("description")),
+  member(Ast.infix(firstDeclReferenceExpr, "+", secondDeclReferenceExpr), id("description")),
   member(Ast.integer(1n), id("description")),
-  not(call(member(a, id("isEmpty")))),
-  new Ast.ForceUnwrapExpr({ expression: neg(a) }),
-  member(new Ast.OptionalChainingExpr({ expression: a }), id("count")),
-  ternary(a, b, ternary(c, a, b)),
-  ternary(ternary(a, b, c), a, b),
-  ternary(a, Ast.infix(b, "=", c), a),
-  Ast.infix(a, "=", ternary(b, c, a)),
-  Ast.infix(a, "=", tryE(call(b))),
-  Ast.infix(a, "+", tryE(call(b))),
-  Ast.infix(tryE(call(a)), "+", b),
-  awaitE(tryE(call(a))),
-  tryE(awaitE(call(a))),
-  new Ast.TryExpr({ questionOrExclamationMark: "?", expression: call(a) }),
-  member(awaitE(call(a)), id("count")),
-  new Ast.AsExpr({ expression: Ast.infix(a, "+", b), type: named("Int") }),
-  new Ast.AsExpr({ expression: a, questionOrExclamationMark: "?", type: named("String") }),
-  Ast.infix(new Ast.AsExpr({ expression: a, questionOrExclamationMark: "!", type: named("Int") }), "+", b),
-  new Ast.IsExpr({ expression: a, type: named("Int") }),
-  Ast.infix(new Ast.IsExpr({ expression: a, type: named("Int") }), "&&", b),
-  Ast.infix(a, "-", Ast.integer(-1n)),
-  Ast.infix(a, "<", Ast.infix(b, "<", c))
+  not(call(member(firstDeclReferenceExpr, id("isEmpty")))),
+  new Ast.ForceUnwrapExpr({ expression: neg(firstDeclReferenceExpr) }),
+  member(new Ast.OptionalChainingExpr({ expression: firstDeclReferenceExpr }), id("count")),
+  ternary(
+    firstDeclReferenceExpr,
+    secondDeclReferenceExpr,
+    ternary(thirdDeclReferenceExpr, firstDeclReferenceExpr, secondDeclReferenceExpr)
+  ),
+  ternary(
+    ternary(firstDeclReferenceExpr, secondDeclReferenceExpr, thirdDeclReferenceExpr),
+    firstDeclReferenceExpr,
+    secondDeclReferenceExpr
+  ),
+  ternary(
+    firstDeclReferenceExpr,
+    Ast.infix(secondDeclReferenceExpr, "=", thirdDeclReferenceExpr),
+    firstDeclReferenceExpr
+  ),
+  Ast.infix(
+    firstDeclReferenceExpr,
+    "=",
+    ternary(secondDeclReferenceExpr, thirdDeclReferenceExpr, firstDeclReferenceExpr)
+  ),
+  Ast.infix(firstDeclReferenceExpr, "=", tryE(call(secondDeclReferenceExpr))),
+  Ast.infix(firstDeclReferenceExpr, "+", tryE(call(secondDeclReferenceExpr))),
+  Ast.infix(tryE(call(firstDeclReferenceExpr)), "+", secondDeclReferenceExpr),
+  awaitE(tryE(call(firstDeclReferenceExpr))),
+  tryE(awaitE(call(firstDeclReferenceExpr))),
+  new Ast.TryExpr({ questionOrExclamationMark: "?", expression: call(firstDeclReferenceExpr) }),
+  member(awaitE(call(firstDeclReferenceExpr)), id("count")),
+  new Ast.AsExpr({ expression: Ast.infix(firstDeclReferenceExpr, "+", secondDeclReferenceExpr), type: named("Int") }),
+  new Ast.AsExpr({ expression: firstDeclReferenceExpr, questionOrExclamationMark: "?", type: named("String") }),
+  Ast.infix(
+    new Ast.AsExpr({ expression: firstDeclReferenceExpr, questionOrExclamationMark: "!", type: named("Int") }),
+    "+",
+    secondDeclReferenceExpr
+  ),
+  new Ast.IsExpr({ expression: firstDeclReferenceExpr, type: named("Int") }),
+  Ast.infix(new Ast.IsExpr({ expression: firstDeclReferenceExpr, type: named("Int") }), "&&", secondDeclReferenceExpr),
+  Ast.infix(firstDeclReferenceExpr, "-", Ast.integer(-1n)),
+  Ast.infix(firstDeclReferenceExpr, "<", Ast.infix(secondDeclReferenceExpr, "<", thirdDeclReferenceExpr))
 ]
 
 const closureWith = (statements: ReadonlyArray<Ast.Stmt>, signature?: Ast.ClosureSignature) =>
@@ -71,13 +91,20 @@ const postfixAndLiterals: ReadonlyArray<Ast.Expr> = [
   member(ref("Int"), "self"),
   call(ref("print"), [Ast.string(["hi"]), [id("terminator"), Ast.string([""])]]),
   call(ref("f"), [
-    [id("in"), a],
-    [id("default"), b]
+    [id("in"), firstDeclReferenceExpr],
+    [id("default"), secondDeclReferenceExpr]
   ]),
-  new Ast.SubscriptCallExpr({ calledExpression: a, arguments: [new Ast.LabeledExpr({ expression: Ast.integer(0n) })] }),
-  call(member(a, id("map")), [], closureWith([Ast.stmt(Ast.infix(Ast.reference("$0"), "*", Ast.integer(2n)))])),
+  new Ast.SubscriptCallExpr({
+    calledExpression: firstDeclReferenceExpr,
+    arguments: [new Ast.LabeledExpr({ expression: Ast.integer(0n) })]
+  }),
   call(
-    member(a, id("reduce")),
+    member(firstDeclReferenceExpr, id("map")),
+    [],
+    closureWith([Ast.stmt(Ast.infix(Ast.reference("$0"), "*", Ast.integer(2n)))])
+  ),
+  call(
+    member(firstDeclReferenceExpr, id("reduce")),
     [Ast.integer(0n)],
     closureWith([Ast.stmt(Ast.infix(Ast.reference("$0"), "+", Ast.reference("$1")))])
   ),
@@ -103,15 +130,18 @@ const postfixAndLiterals: ReadonlyArray<Ast.Expr> = [
     })
   ),
   closureWith([]),
-  new Ast.ArrayExpr({ elements: [a, b, c] }),
+  new Ast.ArrayExpr({ elements: [firstDeclReferenceExpr, secondDeclReferenceExpr, thirdDeclReferenceExpr] }),
   new Ast.ArrayExpr({ elements: [] }),
   new Ast.DictionaryExpr({ elements: [new Ast.DictionaryElement({ key: Ast.string(["a"]), value: Ast.integer(1n) })] }),
   new Ast.DictionaryExpr({ elements: [] }),
   new Ast.TupleExpr({
-    elements: [new Ast.LabeledExpr({ expression: a }), new Ast.LabeledExpr({ label: id("y"), expression: b })]
+    elements: [
+      new Ast.LabeledExpr({ expression: firstDeclReferenceExpr }),
+      new Ast.LabeledExpr({ label: id("y"), expression: secondDeclReferenceExpr })
+    ]
   }),
   new Ast.TupleExpr({ elements: [] }),
-  Ast.infix(new Ast.DiscardAssignmentExpr({}), "=", call(a)),
+  Ast.infix(new Ast.DiscardAssignmentExpr({}), "=", call(firstDeclReferenceExpr)),
   new Ast.KeyPathExpr({
     components: [
       new Ast.KeyPathPropertyComponent({ declName: id("user") }),
@@ -153,23 +183,23 @@ const swiftUI = call(
 
 describe("Swift expressions", () => {
   it("parenthesises every pair of precedence groups only where grouping needs it", ({ expect }) => {
-    expect(Arr.map(pairCases, (e) => printExpr(e))).toMatchSnapshot()
+    expect(Array.map(pairCases, (pairCase) => printExpr(pairCase))).toMatchSnapshot()
   })
 
   it("parenthesises prefix, postfix, try, await, casts and ternaries", ({ expect }) => {
-    expect(Arr.map(misc, (e) => printExpr(e))).toMatchSnapshot()
+    expect(Array.map(misc, (expr) => printExpr(expr))).toMatchSnapshot()
   })
 
   it("prints calls, closures, collections and key paths", ({ expect }) => {
-    expect(Arr.map(postfixAndLiterals, (e) => printExpr(e))).toMatchSnapshot()
+    expect(Array.map(postfixAndLiterals, (postfixAndLiteral) => printExpr(postfixAndLiteral))).toMatchSnapshot()
   })
 
   it("breaks long calls, modifier chains and operators across lines", ({ expect }) => {
     expect(printExpr(swiftUI)).toMatchSnapshot()
-    const longSum = Arr.reduce(
-      Arr.map(["first", "second", "third", "fourth", "fifth", "sixth", "seventh"], (n) => ref(`${n}Value`)),
+    const longSum = Array.reduce(
+      Array.map(["first", "second", "third", "fourth", "fifth", "sixth", "seventh"], (name) => ref(`${name}Value`)),
       Ast.integer(0n),
-      (acc: Ast.Expr, e): Ast.Expr => Ast.infix(acc, "+", e)
+      (acc: Ast.Expr, declReferenceExpr): Ast.Expr => Ast.infix(acc, "+", declReferenceExpr)
     )
     expect(printExpr(longSum, 60)).toMatchSnapshot()
   })
@@ -178,13 +208,13 @@ describe("Swift expressions", () => {
 // A small linear congruential generator, so the random trees are the same on every run.
 const random = (seed: number) => {
   let state = seed
-  return (n: number) => {
+  return (count: number) => {
     state = (state * 1103515245 + 12345) % 2147483648
-    return state % n
+    return state % count
   }
 }
 
-const int64 = (n: bigint) => BigInt.asIntN(64, n)
+const int64 = (count: bigint) => BigInt.asIntN(64, count)
 
 // Random Int expressions over `a`…`e`, with the value JavaScript computes for
 // the tree's own grouping. Wrapping operators keep Swift from trapping.
@@ -196,12 +226,12 @@ const intVars: ReadonlyArray<readonly [string, bigint]> = [
   ["e", -2n]
 ]
 const intOps: ReadonlyArray<readonly [Ast.InfixOperator, (x: bigint, y: bigint) => bigint]> = [
-  ["&+", (x, y) => int64(x + y)],
-  ["&-", (x, y) => int64(x - y)],
-  ["&*", (x, y) => int64(x * y)],
-  ["&", (x, y) => x & y],
-  ["|", (x, y) => x | y],
-  ["^", (x, y) => x ^ y]
+  ["&+", (left, right) => int64(left + right)],
+  ["&-", (left, right) => int64(left - right)],
+  ["&*", (left, right) => int64(left * right)],
+  ["&", (left, right) => left & right],
+  ["|", (left, right) => left | right],
+  ["^", (left, right) => left ^ right]
 ]
 const intTree = (next: (n: number) => number, depth: number): readonly [Ast.Expr, bigint] => {
   const choice = next(depth === 0 ? 1 : 10)
@@ -210,18 +240,18 @@ const intTree = (next: (n: number) => number, depth: number): readonly [Ast.Expr
     return [ref(name), value]
   }
   if (choice === 1) {
-    const [e, v] = intTree(next, depth - 1)
-    return [new Ast.PrefixOperatorExpr({ operator: "~", expression: e }), ~v]
+    const [expr, value] = intTree(next, depth - 1)
+    return [new Ast.PrefixOperatorExpr({ operator: "~", expression: expr }), ~value]
   }
   if (choice === 2) {
-    const [e, v] = intTree(next, depth - 1)
+    const [expr, value] = intTree(next, depth - 1)
     const amount = next(5)
-    return [Ast.infix(e, "<<", Ast.integer(BigInt(amount))), int64(v << BigInt(amount))]
+    return [Ast.infix(expr, "<<", Ast.integer(BigInt(amount))), int64(value << BigInt(amount))]
   }
-  const [op, f] = intOps[next(intOps.length)] ?? intOps[0]
-  const [l, lv] = intTree(next, depth - 1)
-  const [r, rv] = intTree(next, depth - 1)
-  return [Ast.infix(l, op, r), f(lv, rv)]
+  const [op, transform] = intOps[next(intOps.length)] ?? intOps[0]
+  const [firstExpr, lv] = intTree(next, depth - 1)
+  const [secondExpr, rv] = intTree(next, depth - 1)
+  return [Ast.infix(firstExpr, op, secondExpr), transform(lv, rv)]
 }
 
 // Random Bool expressions over comparisons of Int trees, `!`, `&&`, `||`,
@@ -229,57 +259,60 @@ const intTree = (next: (n: number) => number, depth: number): readonly [Ast.Expr
 const boolTree = (next: (n: number) => number, depth: number): readonly [Ast.Expr, boolean] => {
   const choice = next(depth === 0 ? 1 : 6)
   if (choice === 0) {
-    const [l, lv] = intTree(next, 1)
-    const [r, rv] = intTree(next, 1)
-    return [Ast.infix(l, "<", r), lv < rv]
+    const [expr, lv] = intTree(next, 1)
+    const [result, rv] = intTree(next, 1)
+    return [Ast.infix(expr, "<", result), lv < rv]
   }
   if (choice === 1) {
-    const [e, v] = boolTree(next, depth - 1)
-    return [not(e), !v]
+    const [expr, value] = boolTree(next, depth - 1)
+    return [not(expr), !value]
   }
   if (choice === 2) {
     const [cnd, cv] = boolTree(next, depth - 1)
-    const [t, tv] = boolTree(next, depth - 1)
-    const [f, fv] = boolTree(next, depth - 1)
-    return [ternary(cnd, t, f), cv ? tv : fv]
+    const [expr, tv] = boolTree(next, depth - 1)
+    const [field, fv] = boolTree(next, depth - 1)
+    return [ternary(cnd, expr, field), cv ? tv : fv]
   }
   const [op, fn] = (
     [
-      ["&&", (x: boolean, y: boolean) => x && y],
-      ["||", (x: boolean, y: boolean) => x || y],
-      ["==", (x: boolean, y: boolean) => x === y]
+      ["&&", (left: boolean, right: boolean) => left && right],
+      ["||", (left: boolean, right: boolean) => left || right],
+      ["==", (left: boolean, right: boolean) => left === right]
     ] as const
-  )[choice - 3] ?? ["&&", (x: boolean, y: boolean) => x && y]
-  const [l, lv] = boolTree(next, depth - 1)
-  const [r, rv] = boolTree(next, depth - 1)
-  return [Ast.infix(l, op, r), fn(lv, rv)]
+  )[choice - 3] ?? ["&&", (left: boolean, right: boolean) => left && right]
+  const [firstExpr, lv] = boolTree(next, depth - 1)
+  const [secondExpr, rv] = boolTree(next, depth - 1)
+  return [Ast.infix(firstExpr, op, secondExpr), fn(lv, rv)]
 }
 
 const next = random(20261204)
-const intCases = Arr.makeBy(60, () => intTree(next, 4))
-const boolCases = Arr.makeBy(60, () => boolTree(next, 3))
+const intCases = Array.makeBy(60, () => intTree(next, 4))
+const boolCases = Array.makeBy(60, () => boolTree(next, 3))
 
 const program = [
-  ...Arr.map(intVars, ([name, value]) => `let ${name}: Int = ${value}`),
-  ...Arr.map(intCases, ([e], i) => `let i${i}: Int = ${printExpr(e, 1000)}`),
-  ...Arr.map(boolCases, ([e], i) => `let b${i}: Bool = ${printExpr(e, 1000)}`),
-  `print(${Arr.map(intCases, (_, i) => `i${i}`).join(", ")}, separator: "\\n")`,
-  `print(${Arr.map(boolCases, (_, i) => `b${i}`).join(", ")}, separator: "\\n")`
+  ...Array.map(intVars, ([name, value]) => `let ${name}: Int = ${value}`),
+  ...Array.map(intCases, ([expr], index) => `let i${index}: Int = ${printExpr(expr, 1000)}`),
+  ...Array.map(boolCases, ([expr], index) => `let b${index}: Bool = ${printExpr(expr, 1000)}`),
+  `print(${Array.map(intCases, (_, index) => `i${index}`).join(", ")}, separator: "\\n")`,
+  `print(${Array.map(boolCases, (_, index) => `b${index}`).join(", ")}, separator: "\\n")`
 ].join("\n")
 
-const expected = [...Arr.map(intCases, ([, v]) => `${v}`), ...Arr.map(boolCases, ([, v]) => `${v}`)]
+const expected = [...Array.map(intCases, ([, value]) => `${value}`), ...Array.map(boolCases, ([, value]) => `${value}`)]
   .map((line) => `${line}\n`)
   .join("")
 
 layer(NodeServices.layer)("Swift expressions under swiftc", (swiftc) => {
   swiftc.effect("parses every precedence pair and parenthesisation case", () =>
-    expectParses(Arr.map([...pairCases, ...misc], (e, i) => `let x${i} = ${printExpr(e)}`).join("\n"))
+    expectParses(Array.map([...pairCases, ...misc], (expr, index) => `let x${index} = ${printExpr(expr)}`).join("\n"))
   )
 
   swiftc.effect("parses calls, closures, collections, key paths and broken chains", () =>
     expectParses(
       [
-        ...Arr.map(postfixAndLiterals, (e, i) => `let y${i} = ${printExpr(e)}`),
+        ...Array.map(
+          postfixAndLiterals,
+          (postfixAndLiteral, index) => `let y${index} = ${printExpr(postfixAndLiteral)}`
+        ),
         `let view = ${printExpr(swiftUI)}`,
         `let narrow = ${printExpr(swiftUI, 30)}`
       ].join("\n")

@@ -1,9 +1,9 @@
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import type * as Ast from "../Ast.ts"
 import { flatten } from "./flat.ts"
 
@@ -17,21 +17,23 @@ const parts = (
   segments: ReadonlyArray<Ast.StringLiteralSegment>,
   interpolation: (segment: Ast.ExpressionSegment) => Doc.Doc
 ): ReadonlyArray<Part> =>
-  Arr.reduce(segments, Arr.empty<Part>(), (acc, segment) => {
-    if (P.isTagged(segment, "ExpressionSegment")) {
-      return Arr.append(acc, { _tag: "Interpolation", doc: interpolation(segment) })
+  Array.reduce(segments, Array.empty<Part>(), (acc, segment) => {
+    if (Predicate.isTagged(segment, "ExpressionSegment")) {
+      return Array.append(acc, { _tag: "Interpolation", doc: interpolation(segment) })
     }
-    const last = Arr.last(acc)
-    return Option.isSome(last) && P.isTagged(last.value, "Text")
-      ? Arr.append(Arr.dropRight(acc, 1), textPart(last.value.text + segment.content.value))
-      : Arr.append(acc, textPart(segment.content.value))
+    const last = Array.last(acc)
+    return Option.isSome(last) && Predicate.isTagged(last.value, "Text")
+      ? Array.append(Array.dropRight(acc, 1), textPart(last.value.text + segment.content.value))
+      : Array.append(acc, textPart(segment.content.value))
   })
 
 // The fewest `#`s (at least one) such that no `"` or `\` in the text is
 // followed by that many, so neither closes the literal nor starts an escape.
 const poundsFor = (texts: ReadonlyArray<string>): string => {
-  const longest = Arr.reduce(texts, 0, (max, text) =>
-    Arr.reduce(Arr.fromIterable(text.matchAll(/["\\](#*)/g)), max, (m, match) => Math.max(m, (match[1] ?? "").length))
+  const longest = Array.reduce(texts, 0, (max, text) =>
+    Array.reduce(Array.fromIterable(text.matchAll(/["\\](#*)/g)), max, (total, match) =>
+      Math.max(total, (match[1] ?? "").length)
+    )
   )
   return "#".repeat(longest + 1)
 }
@@ -48,10 +50,10 @@ interface Form {
 const escapeLine = (form: Form, text: string, endsLine: boolean): string => {
   const intro = `\\${form.pounds}`
   const raw = form.pounds !== ""
-  const chars = Arr.fromIterable(text)
+  const chars = Array.fromIterable(text)
   // `quotes` counts the unescaped `"`s just written, for multi-line literals,
   // where only a third in a row needs escaping.
-  const [, escaped] = Arr.mapAccum(chars, 0, (quotes, char, i): readonly [number, string] => {
+  const [, escaped] = Array.mapAccum(chars, 0, (quotes, char, index): readonly [number, string] => {
     const short = HashMap.get(shortEscapes, char)
     if (Option.isSome(short)) {
       return [0, intro + short.value]
@@ -65,7 +67,7 @@ const escapeLine = (form: Form, text: string, endsLine: boolean): string => {
     if (!raw && char === '"') {
       return !form.multiline || quotes === 2 ? [0, '\\"'] : [quotes + 1, '"']
     }
-    if (form.multiline && endsLine && char === " " && i === chars.length - 1) {
+    if (form.multiline && endsLine && char === " " && index === chars.length - 1) {
       return [0, `${intro}u{20}`]
     }
     return [0, Literal.isPrintable(char) ? char : `${intro}u{${(char.codePointAt(0) ?? 0).toString(16).toUpperCase()}}`]
@@ -79,25 +81,25 @@ const interpolationDoc = (form: Form, doc: Doc.Doc): Doc.Doc =>
 const singleLine = (form: Form, contents: ReadonlyArray<Part>): Doc.Doc =>
   Doc.concat(
     Doc.text(`${form.pounds}"`),
-    ...Arr.map(contents, (part) =>
-      P.isTagged(part, "Text") ? Doc.text(escapeLine(form, part.text, false)) : interpolationDoc(form, part.doc)
+    ...Array.map(contents, (part) =>
+      Predicate.isTagged(part, "Text") ? Doc.text(escapeLine(form, part.text, false)) : interpolationDoc(form, part.doc)
     ),
     Doc.text(`"${form.pounds}`)
   )
 
 // Splits the parts into lines at each `\n` in their text.
 const lines = (contents: ReadonlyArray<Part>): ReadonlyArray<ReadonlyArray<Part>> =>
-  Arr.reduce(contents, Arr.of(Arr.empty<Part>()), (acc, part) => {
-    if (P.isTagged(part, "Interpolation")) {
-      return Arr.modifyLastNonEmpty(acc, (line) => Arr.append(line, part))
+  Array.reduce(contents, Array.of(Array.empty<Part>()), (acc, part) => {
+    if (Predicate.isTagged(part, "Interpolation")) {
+      return Array.modifyLastNonEmpty(acc, (line) => Array.append(line, part))
     }
     const [first, ...rest] = part.text.split("\n")
-    const withFirst = Arr.modifyLastNonEmpty(acc, (line) =>
-      first === undefined || first === "" ? line : Arr.append(line, textPart(first))
+    const withFirst = Array.modifyLastNonEmpty(acc, (line) =>
+      first === undefined || first === "" ? line : Array.append(line, textPart(first))
     )
-    return Arr.appendAll(
+    return Array.appendAll(
       withFirst,
-      Arr.map(rest, (text) => (text === "" ? Arr.empty<Part>() : Arr.of(textPart(text))))
+      Array.map(rest, (text) => (text === "" ? Array.empty<Part>() : Array.of(textPart(text))))
     )
   })
 
@@ -106,12 +108,12 @@ const lines = (contents: ReadonlyArray<Part>): ReadonlyArray<ReadonlyArray<Part>
 const multiLine = (form: Form, contents: ReadonlyArray<Part>): Doc.Doc =>
   Doc.concat(
     Doc.text(`${form.pounds}"""`),
-    ...Arr.map(lines(contents), (line) =>
+    ...Array.map(lines(contents), (line) =>
       Doc.concat(
         Doc.hardline,
-        ...Arr.map(line, (part, i) =>
-          P.isTagged(part, "Text")
-            ? Doc.text(escapeLine(form, part.text, i === line.length - 1))
+        ...Array.map(line, (part, index) =>
+          Predicate.isTagged(part, "Text")
+            ? Doc.text(escapeLine(form, part.text, index === line.length - 1))
             : interpolationDoc(form, part.doc)
         )
       )
@@ -126,13 +128,15 @@ export const printString = (
   interpolation: (segment: Ast.ExpressionSegment) => Doc.Doc
 ): Doc.Doc => {
   const contents = parts(node.segments, interpolation)
-  const texts = Arr.flatMap(contents, (part) => (P.isTagged(part, "Text") ? [part.text] : []))
+  const texts = Array.flatMap(contents, (part) => (Predicate.isTagged(part, "Text") ? [part.text] : []))
   const pounds = node.raw === true ? poundsFor(texts) : ""
   if (node.multiline !== true) {
     // A single-line literal can't span lines, interpolations included.
     const flat = Option.all(
-      Arr.map(contents, (part): Option.Option<Part> =>
-        P.isTagged(part, "Text") ? Option.some(part) : Option.map(flatten(part.doc), (doc) => ({ ...part, doc }))
+      Array.map(contents, (part): Option.Option<Part> =>
+        Predicate.isTagged(part, "Text")
+          ? Option.some(part)
+          : Option.map(flatten(part.doc), (doc) => ({ ...part, doc }))
       )
     )
     if (Option.isSome(flat)) {
