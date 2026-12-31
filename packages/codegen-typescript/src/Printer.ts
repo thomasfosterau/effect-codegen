@@ -9,11 +9,11 @@
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Ast from "./Ast.ts"
 import * as Comment from "./Comment.ts"
@@ -36,7 +36,7 @@ interface ListOptions {
 // A delimited, comma-separated list that stays on one line when it fits and
 // otherwise puts each item on its own line.
 const delimited = (open: string, items: ReadonlyArray<Doc.Doc>, close: string, options: ListOptions): Doc.Doc =>
-  Arr.match(items, {
+  Array.match(items, {
     onEmpty: () => Doc.text(`${open}${close}`),
     onNonEmpty: (nonEmpty) =>
       Doc.group(
@@ -70,7 +70,7 @@ const parenthesized = (doc: Doc.Doc): Doc.Doc => Doc.concat(Doc.text("("), doc, 
 // Names
 // ---------------------------------------------------------------------------
 
-const entityName = (names: Ast.EntityName): Doc.Doc => Doc.join(Arr.map(names, Identifier.print), Doc.text("."))
+const entityName = (names: Ast.EntityName): Doc.Doc => Doc.join(Array.map(names, Identifier.print), Doc.text("."))
 
 /**
  * Prints a property name: an identifier, a quoted or numeric name, or a
@@ -82,7 +82,7 @@ const entityName = (names: Ast.EntityName): Doc.Doc => Doc.join(Arr.map(names, I
 export const propertyName = (node: Ast.PropertyName): Doc.Doc =>
   Schema.is(Literal.StringLiteral)(node) || Schema.is(Literal.NumericLiteral)(node)
     ? Literal.print(node)
-    : P.isTagged(node, "ComputedPropertyName")
+    : Predicate.isTagged(node, "ComputedPropertyName")
       ? Doc.concat(Doc.text("["), operand(node.expression, assignmentLevel, "right"), Doc.text("]"))
       : Identifier.print(node)
 
@@ -98,8 +98,8 @@ const typeParameterModifiers: ReadonlyArray<Ast.TypeParameterModifier> = ["const
  */
 export const typeParameter = (node: Ast.TypeParameter): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(
-      Arr.filter(typeParameterModifiers, (modifier) => node.modifiers.includes(modifier)),
+    ...Array.map(
+      Array.filter(typeParameterModifiers, (modifier) => node.modifiers.includes(modifier)),
       (modifier) => Doc.text(`${modifier} `)
     ),
     Identifier.print(node.name),
@@ -115,10 +115,10 @@ export const typeParameter = (node: Ast.TypeParameter): Doc.Doc =>
  * @category type parameters
  */
 export const typeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? list("<", Arr.map(nodes, typeParameter), ">", false) : Doc.empty
+  Array.isReadonlyArrayNonEmpty(nodes) ? list("<", Array.map(nodes, typeParameter), ">", false) : Doc.empty
 
 const typeArguments = (nodes: ReadonlyArray<Ast.Type>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? list("<", Arr.map(nodes, type), ">", false) : Doc.empty
+  Array.isReadonlyArrayNonEmpty(nodes) ? list("<", Array.map(nodes, type), ">", false) : Doc.empty
 
 const typeAnnotation = (node: { readonly type?: Ast.Type | Ast.TypePredicate }): Doc.Doc =>
   node.type === undefined ? Doc.empty : Doc.concat(Doc.text(": "), returnType(node.type))
@@ -131,7 +131,7 @@ export const parameter = (node: Ast.Parameter): Doc.Doc =>
   Doc.concat(
     modifiers(node.modifiers),
     node.isRest ? Doc.text("...") : Doc.empty,
-    P.isString(node.name) ? Doc.text(node.name) : bindingName(node.name),
+    Predicate.isString(node.name) ? Doc.text(node.name) : bindingName(node.name),
     node.isOptional ? Doc.text("?") : Doc.empty,
     typeAnnotation(node),
     initializer(node)
@@ -142,10 +142,10 @@ export const parameter = (node: Ast.Parameter): Doc.Doc =>
 const parameters = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc =>
   list(
     "(",
-    Arr.map(nodes, parameter),
+    Array.map(nodes, parameter),
     ")",
-    Arr.match(nodes, { onEmpty: () => true, onNonEmpty: (all) => !Arr.lastNonEmpty(all).isRest }),
-    nodes.length > 1 && Arr.some(nodes, (node) => Arr.isReadonlyArrayNonEmpty(node.modifiers))
+    Array.match(nodes, { onEmpty: () => true, onNonEmpty: (all) => !Array.lastNonEmpty(all).isRest }),
+    nodes.length > 1 && Array.some(nodes, (node) => Array.isReadonlyArrayNonEmpty(node.modifiers))
   )
 
 const signature = (node: {
@@ -206,7 +206,7 @@ const isAmbiguousExtends = (node: Ast.Type): boolean =>
   Match.valueTags(node, {
     ConditionalType: () => true,
     InferType: (infer) => infer.constraint !== undefined,
-    FunctionType: (fn) => !P.isTagged(fn.type, "TypePredicate") && isAmbiguousExtends(fn.type),
+    FunctionType: (fn) => !Predicate.isTagged(fn.type, "TypePredicate") && isAmbiguousExtends(fn.type),
     ConstructorType: (ctor) => isAmbiguousExtends(ctor.type),
     UnionType: () => false,
     IntersectionType: () => false,
@@ -242,7 +242,7 @@ const constituents = (operator: string, types: ReadonlyArray<Doc.Doc>): Doc.Doc 
   )
 
 const tupleElement = (node: Ast.Type): Doc.Doc =>
-  P.isTagged(node, "NamedTupleMember")
+  Predicate.isTagged(node, "NamedTupleMember")
     ? Doc.concat(
         node.isRest ? Doc.text("...") : Doc.empty,
         Identifier.print(node.name),
@@ -256,13 +256,13 @@ const tupleElement = (node: Ast.Type): Doc.Doc =>
 const tupleType = (node: Ast.TupleType): Doc.Doc =>
   list(
     "[",
-    Arr.map(node.elements, tupleElement),
+    Array.map(node.elements, tupleElement),
     "]",
-    Arr.match(node.elements, {
+    Array.match(node.elements, {
       onEmpty: () => true,
       onNonEmpty: (all) => {
-        const last = Arr.lastNonEmpty(all)
-        return !P.isTagged(last, "RestType") && !(P.isTagged(last, "NamedTupleMember") && last.isRest)
+        const last = Array.lastNonEmpty(all)
+        return !Predicate.isTagged(last, "RestType") && !(Predicate.isTagged(last, "NamedTupleMember") && last.isRest)
       }
     })
   )
@@ -335,10 +335,10 @@ const typeElementBody = (node: Ast.TypeElement): Doc.Doc =>
  * @category type members
  */
 export const typeMembers = (members: ReadonlyArray<Ast.TypeElement>): Doc.Doc =>
-  objectBody(Arr.map(members, typeElement))
+  objectBody(Array.map(members, typeElement))
 
 const objectBody = (members: ReadonlyArray<Doc.Doc>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(members)
+  Array.isReadonlyArrayNonEmpty(members)
     ? Doc.group(
         Doc.concat(
           Doc.text("{"),
@@ -378,7 +378,7 @@ const template = <A extends { readonly text: string }>(
 ): Doc.Doc =>
   Doc.concat(
     Doc.text(`\`${Literal.templateText(head)}`),
-    ...Arr.map(spans, (span) =>
+    ...Array.map(spans, (span) =>
       Doc.concat(Doc.text("${"), substitution(span), Doc.text(`}${Literal.templateText(span.text)}`))
     ),
     Doc.text("`")
@@ -392,7 +392,7 @@ const importType = (node: Ast.ImportType): Doc.Doc =>
     Doc.text(node.isTypeOf ? "typeof import(" : "import("),
     Literal.print(Literal.string(node.argument)),
     Doc.text(")"),
-    ...Arr.map(node.qualifier, (name) => Doc.concat(Doc.text("."), Identifier.print(name))),
+    ...Array.map(node.qualifier, (name) => Doc.concat(Doc.text("."), Identifier.print(name))),
     typeArguments(node.typeArguments)
   )
 
@@ -419,14 +419,14 @@ export const type = (node: Ast.Type): Doc.Doc =>
     UnionType: (union) =>
       constituents(
         "|",
-        Arr.map(union.types, (member) =>
-          P.isTagged(member, "IntersectionType") ? parenthesized(type(member)) : at(Level.union, member)
+        Array.map(union.types, (member) =>
+          Predicate.isTagged(member, "IntersectionType") ? parenthesized(type(member)) : at(Level.union, member)
         )
       ),
     IntersectionType: (intersection) =>
       constituents(
         "&",
-        Arr.map(intersection.types, (member) => at(Level.intersection, member))
+        Array.map(intersection.types, (member) => at(Level.intersection, member))
       ),
     FunctionType: functionType,
     ConstructorType: constructorType,
@@ -457,10 +457,10 @@ export const type = (node: Ast.Type): Doc.Doc =>
  * @category types
  */
 export const returnType = (node: Ast.Type | Ast.TypePredicate): Doc.Doc =>
-  P.isTagged(node, "TypePredicate")
+  Predicate.isTagged(node, "TypePredicate")
     ? Doc.concat(
         node.asserts ? Doc.text("asserts ") : Doc.empty,
-        P.isString(node.parameterName) ? Doc.text(node.parameterName) : Identifier.print(node.parameterName),
+        Predicate.isString(node.parameterName) ? Doc.text(node.parameterName) : Identifier.print(node.parameterName),
         node.type === undefined ? Doc.empty : Doc.concat(Doc.text(" is "), type(node.type))
       )
     : type(node)
@@ -484,20 +484,20 @@ const bindingElement = (node: Ast.BindingElement): Doc.Doc =>
 
 // A comma after a rest element is a syntax error.
 const endsWithRest = (elements: ReadonlyArray<Ast.BindingElement | Ast.OmittedExpression>): boolean =>
-  Arr.match(elements, {
+  Array.match(elements, {
     onEmpty: () => false,
     onNonEmpty: (all) => {
-      const last = Arr.lastNonEmpty(all)
-      return P.isTagged(last, "BindingElement") && last.isRest
+      const last = Array.lastNonEmpty(all)
+      return Predicate.isTagged(last, "BindingElement") && last.isRest
     }
   })
 
 // A hole at the end of an array needs its own comma: `[a, ,]` has two
 // elements, `[a, ]` only one.
 const endsWithHole = (elements: ReadonlyArray<{ readonly _tag: string }>): boolean =>
-  Arr.match(elements, {
+  Array.match(elements, {
     onEmpty: () => false,
-    onNonEmpty: (all) => P.isTagged(Arr.lastNonEmpty(all), "OmittedExpression")
+    onNonEmpty: (all) => Predicate.isTagged(Array.lastNonEmpty(all), "OmittedExpression")
   })
 
 const arrayElements = (docs: ReadonlyArray<Doc.Doc>, trailingComma: boolean, hole: boolean): Doc.Doc =>
@@ -526,12 +526,12 @@ const braced = (items: ReadonlyArray<Doc.Doc>, trailingComma: boolean): Doc.Doc 
  * @category binding patterns
  */
 export const bindingName = (node: Ast.BindingName): Doc.Doc =>
-  P.isTagged(node, "ObjectBindingPattern")
-    ? braced(Arr.map(node.elements, bindingElement), !endsWithRest(node.elements))
-    : P.isTagged(node, "ArrayBindingPattern")
+  Predicate.isTagged(node, "ObjectBindingPattern")
+    ? braced(Array.map(node.elements, bindingElement), !endsWithRest(node.elements))
+    : Predicate.isTagged(node, "ArrayBindingPattern")
       ? arrayElements(
-          Arr.map(node.elements, (element) =>
-            P.isTagged(element, "OmittedExpression") ? Doc.empty : bindingElement(element)
+          Array.map(node.elements, (element) =>
+            Predicate.isTagged(element, "OmittedExpression") ? Doc.empty : bindingElement(element)
           ),
           !endsWithRest(node.elements),
           endsWithHole(node.elements)
@@ -643,9 +643,10 @@ const expressionLevel = (node: Ast.Expression): Precedence.Operator =>
     YieldExpression: () => assignmentLevel
   })
 
-const isCoalesce = (node: Ast.Expression): boolean => P.isTagged(node, "BinaryExpression") && node.operator === "??"
+const isCoalesce = (node: Ast.Expression): boolean =>
+  Predicate.isTagged(node, "BinaryExpression") && node.operator === "??"
 const isLogical = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "BinaryExpression") && (node.operator === "||" || node.operator === "&&")
+  Predicate.isTagged(node, "BinaryExpression") && (node.operator === "||" || node.operator === "&&")
 
 // `??` can't be mixed with `||` or `&&` without parentheses, and `**` can't
 // take a unary operand on its left.
@@ -720,31 +721,31 @@ const leftmostOf = (node: Ast.Expression, child: Ast.Expression): Ast.Expression
 // declaration, and an arrow body starting with `{` a block.
 const startsLikeStatement = (node: Ast.Expression): boolean => {
   const first = leftmost(node)
-  return P.isTagged(first, "ObjectLiteralExpression") || P.isTagged(first, "FunctionExpression")
+  return Predicate.isTagged(first, "ObjectLiteralExpression") || Predicate.isTagged(first, "FunctionExpression")
 }
 
 const hasOptionalChain = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "PropertyAccessExpression") ||
-  P.isTagged(node, "ElementAccessExpression") ||
-  P.isTagged(node, "CallExpression")
+  Predicate.isTagged(node, "PropertyAccessExpression") ||
+  Predicate.isTagged(node, "ElementAccessExpression") ||
+  Predicate.isTagged(node, "CallExpression")
     ? node.isOptional || hasOptionalChain(node.expression)
-    : P.isTagged(node, "NonNullExpression")
+    : Predicate.isTagged(node, "NonNullExpression")
       ? hasOptionalChain(node.expression)
       : false
 
 const hasCall = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "CallExpression") || P.isTagged(node, "ImportCall")
+  Predicate.isTagged(node, "CallExpression") || Predicate.isTagged(node, "ImportCall")
     ? true
-    : P.isTagged(node, "PropertyAccessExpression") ||
-        P.isTagged(node, "ElementAccessExpression") ||
-        P.isTagged(node, "NonNullExpression") ||
-        P.isTagged(node, "ExpressionWithTypeArguments")
+    : Predicate.isTagged(node, "PropertyAccessExpression") ||
+        Predicate.isTagged(node, "ElementAccessExpression") ||
+        Predicate.isTagged(node, "NonNullExpression") ||
+        Predicate.isTagged(node, "ExpressionWithTypeArguments")
       ? hasCall(node.expression)
-      : P.isTagged(node, "TaggedTemplateExpression") && hasCall(node.tag)
+      : Predicate.isTagged(node, "TaggedTemplateExpression") && hasCall(node.tag)
 
 // `1.toString()` reads the dot as a decimal point.
 const isBareInteger = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "NumericLiteral") && node.radix === "decimal" && /^\d+$/.test(String(node.value))
+  Predicate.isTagged(node, "NumericLiteral") && node.radix === "decimal" && /^\d+$/.test(String(node.value))
 
 /** The object of a member access or call: a member expression, in parentheses otherwise. */
 const memberObject = (node: Ast.Expression): Doc.Doc =>
@@ -762,33 +763,33 @@ const templateLiteral = (node: Ast.TemplateExpression): Doc.Doc =>
   template(node.head, node.spans, (span) => expression(span.expression))
 
 const spreadable = (node: Ast.Expression | Ast.SpreadElement): Doc.Doc =>
-  P.isTagged(node, "SpreadElement")
+  Predicate.isTagged(node, "SpreadElement")
     ? Doc.concat(Doc.text("..."), operand(node.expression, assignmentLevel, "right"))
     : operand(node, assignmentLevel, "right")
 
 const isHuggable = (node: Ast.Expression | Ast.SpreadElement): boolean =>
-  P.isTagged(node, "ArrowFunction") ||
-  P.isTagged(node, "FunctionExpression") ||
-  P.isTagged(node, "ObjectLiteralExpression") ||
-  P.isTagged(node, "ArrayLiteralExpression")
+  Predicate.isTagged(node, "ArrowFunction") ||
+  Predicate.isTagged(node, "FunctionExpression") ||
+  Predicate.isTagged(node, "ObjectLiteralExpression") ||
+  Predicate.isTagged(node, "ArrayLiteralExpression")
 
 // A last argument that is a function or a literal hugs the parentheses, as
 // Prettier prints a callback: `f(a, (x) => {` rather than breaking every
 // argument onto its own line.
 const callArguments = (nodes: ReadonlyArray<Ast.Expression | Ast.SpreadElement>): Doc.Doc =>
-  Arr.match(nodes, {
+  Array.match(nodes, {
     onEmpty: () => Doc.text("()"),
     onNonEmpty: (all) => {
-      const init = Arr.initNonEmpty(all)
-      const last = Arr.lastNonEmpty(all)
-      return isHuggable(last) && !Arr.some(init, isHuggable)
+      const init = Array.initNonEmpty(all)
+      const last = Array.lastNonEmpty(all)
+      return isHuggable(last) && !Array.some(init, isHuggable)
         ? Doc.concat(
             Doc.text("("),
-            ...Arr.map(init, (argument) => Doc.concat(spreadable(argument), Doc.text(", "))),
+            ...Array.map(init, (argument) => Doc.concat(spreadable(argument), Doc.text(", "))),
             spreadable(last),
             Doc.text(")")
           )
-        : list("(", Arr.map(all, spreadable), ")")
+        : list("(", Array.map(all, spreadable), ")")
     }
   })
 
@@ -797,21 +798,21 @@ const callArguments = (nodes: ReadonlyArray<Ast.Expression | Ast.SpreadElement>)
 type Link = Ast.PropertyAccessExpression | Ast.ElementAccessExpression | Ast.CallExpression | Ast.NonNullExpression
 
 const isLink = (node: Ast.Expression): node is Link =>
-  P.isTagged(node, "PropertyAccessExpression") ||
-  P.isTagged(node, "ElementAccessExpression") ||
-  P.isTagged(node, "CallExpression") ||
-  P.isTagged(node, "NonNullExpression")
+  Predicate.isTagged(node, "PropertyAccessExpression") ||
+  Predicate.isTagged(node, "ElementAccessExpression") ||
+  Predicate.isTagged(node, "CallExpression") ||
+  Predicate.isTagged(node, "NonNullExpression")
 
 interface MemberChain {
   readonly head: Ast.Expression
-  readonly links: Arr.NonEmptyReadonlyArray<Link>
+  readonly links: Array.NonEmptyReadonlyArray<Link>
 }
 
 const chain = (node: Link): MemberChain => {
   const inner = node.expression
   if (isLink(inner) && !Precedence.needsParens(memberLevel, expressionLevel(inner), "left")) {
     const rest = chain(inner)
-    return { head: rest.head, links: Arr.append(rest.links, node) }
+    return { head: rest.head, links: Array.append(rest.links, node) }
   }
   return { head: inner, links: [node] }
 }
@@ -832,10 +833,10 @@ const link = (node: Link): Doc.Doc =>
 // Splits links into groups that each start at a `.name`, so a long chain
 // breaks before each dot.
 const linkGroups = (links: ReadonlyArray<Link>): ReadonlyArray<ReadonlyArray<Link>> =>
-  Arr.reduce(links, Arr.empty<ReadonlyArray<Link>>(), (groups, next) =>
-    P.isTagged(next, "PropertyAccessExpression") || !Arr.isReadonlyArrayNonEmpty(groups)
+  Array.reduce(links, Array.empty<ReadonlyArray<Link>>(), (groups, next) =>
+    Predicate.isTagged(next, "PropertyAccessExpression") || !Array.isReadonlyArrayNonEmpty(groups)
       ? [...groups, [next]]
-      : [...Arr.initNonEmpty(groups), [...Arr.lastNonEmpty(groups), next]]
+      : [...Array.initNonEmpty(groups), [...Array.lastNonEmpty(groups), next]]
   )
 
 // Prettier keeps a chain's first link on the head's line when the head is
@@ -847,19 +848,20 @@ const isShortOrFactory = (name: string): boolean => name.length <= 2 || /^[A-Z]|
 const memberChain = (node: Link): Doc.Doc => {
   const { head, links } = chain(node)
   const headDoc = memberObject(head)
-  const calls = Arr.filter(links, (next) => P.isTagged(next, "CallExpression")).length
+  const calls = Array.filter(links, (next) => Predicate.isTagged(next, "CallExpression")).length
   if (calls < 3) {
-    return Doc.concat(headDoc, ...Arr.map(links, link))
+    return Doc.concat(headDoc, ...Array.map(links, link))
   }
   const groups = linkGroups(links)
   const keepFirst =
-    P.isTagged(head, "ThisExpression") || (P.isTagged(head, "IdentifierReference") && isShortOrFactory(head.name.text))
-  const [attached, rest] = keepFirst ? Arr.splitAt(groups, 1) : [[], groups]
+    Predicate.isTagged(head, "ThisExpression") ||
+    (Predicate.isTagged(head, "IdentifierReference") && isShortOrFactory(head.name.text))
+  const [attached, rest] = keepFirst ? Array.splitAt(groups, 1) : [[], groups]
   return Doc.group(
     Doc.concat(
       headDoc,
-      ...Arr.map(Arr.flatten(attached), link),
-      Doc.indent(Doc.concat(...Arr.map(rest, (group) => Doc.concat(Doc.softline, ...Arr.map(group, link)))))
+      ...Array.map(Array.flatten(attached), link),
+      Doc.indent(Doc.concat(...Array.map(rest, (group) => Doc.concat(Doc.softline, ...Array.map(group, link)))))
     )
   )
 }
@@ -868,19 +870,19 @@ const memberChain = (node: Link): Doc.Doc => {
 // long chain breaks after each operator at one indentation.
 interface BinaryChain {
   readonly first: Ast.Expression
-  readonly rest: Arr.NonEmptyReadonlyArray<Ast.BinaryExpression>
+  readonly rest: Array.NonEmptyReadonlyArray<Ast.BinaryExpression>
 }
 
 const binaryChain = (node: Ast.BinaryExpression): BinaryChain => {
   const left = node.left
   if (
-    P.isTagged(left, "BinaryExpression") &&
+    Predicate.isTagged(left, "BinaryExpression") &&
     binaryLevels[left.operator] === binaryLevels[node.operator] &&
     binaryLevels[node.operator].associativity === "left" &&
     !mustParenthesize(node, left, "left")
   ) {
     const inner = binaryChain(left)
-    return { first: inner.first, rest: Arr.append(inner.rest, node) }
+    return { first: inner.first, rest: Array.append(inner.rest, node) }
   }
   return { first: left, rest: [node] }
 }
@@ -903,13 +905,13 @@ const binaryExpression = (node: Ast.BinaryExpression): Doc.Doc => {
     return Doc.concat(binarySide(node, node.left, "left"), Doc.text(", "), binarySide(node, node.right, "right"))
   }
   const { first, rest } = binaryChain(node)
-  const firstParent = Arr.headNonEmpty(rest)
+  const firstParent = Array.headNonEmpty(rest)
   return Doc.group(
     Doc.concat(
       binarySide(firstParent, first, "left"),
       Doc.indent(
         Doc.concat(
-          ...Arr.map(rest, (part) =>
+          ...Array.map(rest, (part) =>
             Doc.concat(Doc.text(` ${part.operator}`), Doc.line, binarySide(part, part.right, "right"))
           )
         )
@@ -934,7 +936,7 @@ const endsWithType = (node: Ast.Expression): boolean =>
       AwaitExpression: (operation) => endsWithType(operation.expression),
       YieldExpression: (operation) => operation.expression !== undefined && endsWithType(operation.expression),
       ConditionalExpression: (conditional) => endsWithType(conditional.whenFalse),
-      ArrowFunction: (arrow) => !P.isTagged(arrow.body, "Block") && endsWithType(arrow.body)
+      ArrowFunction: (arrow) => !Predicate.isTagged(arrow.body, "Block") && endsWithType(arrow.body)
     }),
     Match.orElse(() => false)
   )
@@ -967,17 +969,17 @@ const arrowTypeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =
 
 // Bodies that read well starting on the arrow's line.
 const staysOnArrowLine = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "CallExpression") ||
-  P.isTagged(node, "NewExpression") ||
-  P.isTagged(node, "ObjectLiteralExpression") ||
-  P.isTagged(node, "ArrayLiteralExpression") ||
-  P.isTagged(node, "TemplateExpression") ||
-  P.isTagged(node, "ArrowFunction") ||
-  P.isTagged(node, "JsxElement") ||
-  P.isTagged(node, "JsxFragment")
+  Predicate.isTagged(node, "CallExpression") ||
+  Predicate.isTagged(node, "NewExpression") ||
+  Predicate.isTagged(node, "ObjectLiteralExpression") ||
+  Predicate.isTagged(node, "ArrayLiteralExpression") ||
+  Predicate.isTagged(node, "TemplateExpression") ||
+  Predicate.isTagged(node, "ArrowFunction") ||
+  Predicate.isTagged(node, "JsxElement") ||
+  Predicate.isTagged(node, "JsxFragment")
 
 const arrowBody = (node: Ast.Block | Ast.Expression): Doc.Doc => {
-  if (P.isTagged(node, "Block")) {
+  if (Predicate.isTagged(node, "Block")) {
     return Doc.concat(Doc.text(" "), block(node))
   }
   const body = startsLikeStatement(node) ? parenthesized(expression(node)) : operand(node, assignmentLevel, "right")
@@ -1032,8 +1034,8 @@ const modifierOrder: ReadonlyArray<Ast.Modifier> = [
  */
 export const modifiers = (nodes: ReadonlyArray<Ast.Modifier>): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(
-      Arr.filter(modifierOrder, (modifier) => nodes.includes(modifier)),
+    ...Array.map(
+      Array.filter(modifierOrder, (modifier) => nodes.includes(modifier)),
       (modifier) => Doc.text(`${modifier} `)
     )
   )
@@ -1094,7 +1096,9 @@ const objectLiteralElement = (node: Ast.ObjectLiteralElement): Doc.Doc =>
 
 const arrayLiteral = (node: Ast.ArrayLiteralExpression): Doc.Doc =>
   arrayElements(
-    Arr.map(node.elements, (element) => (P.isTagged(element, "OmittedExpression") ? Doc.empty : spreadable(element))),
+    Array.map(node.elements, (element) =>
+      Predicate.isTagged(element, "OmittedExpression") ? Doc.empty : spreadable(element)
+    ),
     true,
     endsWithHole(node.elements)
   )
@@ -1104,9 +1108,9 @@ const prefixOperand = (operator: string, node: Ast.Expression): Doc.Doc => {
   const first = leftmost(node)
   const clashes =
     (operator === "-" || operator === "+") &&
-    ((P.isTagged(first, "PrefixUnaryExpression") && first.operator.startsWith(operator)) ||
-      (operator === "-" && P.isTagged(first, "NumericLiteral") && Literal.isNegative(first)) ||
-      (operator === "-" && P.isTagged(first, "BigIntLiteral") && Literal.isNegative(first)))
+    ((Predicate.isTagged(first, "PrefixUnaryExpression") && first.operator.startsWith(operator)) ||
+      (operator === "-" && Predicate.isTagged(first, "NumericLiteral") && Literal.isNegative(first)) ||
+      (operator === "-" && Predicate.isTagged(first, "BigIntLiteral") && Literal.isNegative(first)))
   return clashes ? parenthesized(expression(node)) : operand(node, unaryLevel, "right")
 }
 
@@ -1136,7 +1140,7 @@ export const expression = (node: Ast.Expression): Doc.Doc =>
     TaggedTemplateExpression: (tagged) =>
       Doc.concat(tag(tagged.tag), typeArguments(tagged.typeArguments), templateLiteral(tagged.template)),
     ArrayLiteralExpression: arrayLiteral,
-    ObjectLiteralExpression: (object) => braced(Arr.map(object.properties, objectLiteralElement), true),
+    ObjectLiteralExpression: (object) => braced(Array.map(object.properties, objectLiteralElement), true),
     PropertyAccessExpression: memberChain,
     ElementAccessExpression: memberChain,
     CallExpression: memberChain,
@@ -1179,7 +1183,7 @@ export const expression = (node: Ast.Expression): Doc.Doc =>
       Doc.concat(
         operand(as.expression, relationalLevel, "left"),
         Doc.text(" as "),
-        P.isString(as.type) ? Doc.text(as.type) : type(as.type)
+        Predicate.isString(as.type) ? Doc.text(as.type) : type(as.type)
       ),
     SatisfiesExpression: (satisfies) =>
       Doc.concat(operand(satisfies.expression, relationalLevel, "left"), Doc.text(" satisfies "), type(satisfies.type)),
@@ -1192,9 +1196,9 @@ export const expression = (node: Ast.Expression): Doc.Doc =>
 // ---------------------------------------------------------------------------
 
 const jsxTagName = (node: Ast.JsxTagName): Doc.Doc =>
-  P.isTagged(node, "JsxIdentifier")
+  Predicate.isTagged(node, "JsxIdentifier")
     ? Doc.text(node.name)
-    : P.isTagged(node, "JsxNamespacedName")
+    : Predicate.isTagged(node, "JsxNamespacedName")
       ? Doc.text(`${node.namespace}:${node.name}`)
       : entityName(node)
 
@@ -1211,7 +1215,7 @@ const jsxBraced = (node: Ast.Expression): Doc.Doc =>
   Doc.concat(Doc.text("{"), operand(node, assignmentLevel, "right"), Doc.text("}"))
 
 const jsxAttribute = (node: Ast.JsxAttribute | Ast.JsxSpreadAttribute): Doc.Doc =>
-  P.isTagged(node, "JsxSpreadAttribute")
+  Predicate.isTagged(node, "JsxSpreadAttribute")
     ? Doc.concat(Doc.text("{..."), operand(node.expression, assignmentLevel, "right"), Doc.text("}"))
     : Doc.concat(
         jsxAttributeName(node.name),
@@ -1219,7 +1223,7 @@ const jsxAttribute = (node: Ast.JsxAttribute | Ast.JsxSpreadAttribute): Doc.Doc 
           ? Doc.empty
           : Doc.concat(
               Doc.text("="),
-              P.isTagged(node.initializer, "JsxExpression")
+              Predicate.isTagged(node.initializer, "JsxExpression")
                 ? jsxExpressionChild(node.initializer)
                 : jsxString(node.initializer)
             )
@@ -1257,12 +1261,12 @@ const blockItem = (doc: Doc.Doc): JsxItem => ({ kind: "block", doc })
 const jsxWhitespace = /^[\s\u0085\u200B]/u
 
 const jsxTextItems = (text: string): ReadonlyArray<JsxItem> =>
-  Arr.map(text.match(/[\s\u0085\u200B]+|[^\s\u0085\u200B]+/gu) ?? [], (run) =>
+  Array.map(text.match(/[\s\u0085\u200B]+|[^\s\u0085\u200B]+/gu) ?? [], (run) =>
     run === " " ? space : jsxWhitespace.test(run) ? inline(jsxBraced(Literal.string(run))) : word(jsxWord(run))
   )
 
 const jsxItems = (children: ReadonlyArray<Ast.JsxChild>): ReadonlyArray<JsxItem> =>
-  Arr.flatMap(children, (child): ReadonlyArray<JsxItem> =>
+  Array.flatMap(children, (child): ReadonlyArray<JsxItem> =>
     Match.valueTags(child, {
       JsxText: (text) => jsxTextItems(text.text),
       JsxExpression: (inner) => [inline(jsxExpressionChild(inner))],
@@ -1291,11 +1295,11 @@ const isSpace = (item: JsxItem): boolean => item.kind === "space"
 // breaks, and spaces at the edges are kept with `{" "}`.
 const jsxChildren = (items: ReadonlyArray<JsxItem>): Doc.Doc => {
   const edge = Doc.ifBreak(Doc.text('{" "}'), Doc.text(" "))
-  const leading = Option.exists(Arr.head(items), isSpace)
-  const trailing = Option.exists(Arr.last(items), isSpace)
-  const parts = Arr.reduce(
+  const leading = Option.exists(Array.head(items), isSpace)
+  const trailing = Option.exists(Array.last(items), isSpace)
+  const parts = Array.reduce(
     items,
-    { docs: Arr.empty<Doc.Doc>(), previous: Option.none<JsxContent>(), spaced: false },
+    { docs: Array.empty<Doc.Doc>(), previous: Option.none<JsxContent>(), spaced: false },
     (state, item) =>
       item.kind === "space"
         ? { ...state, spaced: true }
@@ -1323,8 +1327,8 @@ const jsxChildren = (items: ReadonlyArray<JsxItem>): Doc.Doc => {
 const jsxBody = (open: Doc.Doc, children: ReadonlyArray<Ast.JsxChild>, close: Doc.Doc): Doc.Doc => {
   const items = jsxItems(children)
   const shouldBreak =
-    Arr.some(items, (item) => item.kind === "block") ||
-    Arr.filter(children, (child) => P.isTagged(child, "JsxExpression")).length > 1
+    Array.some(items, (item) => item.kind === "block") ||
+    Array.filter(children, (child) => Predicate.isTagged(child, "JsxExpression")).length > 1
   return Doc.group(Doc.concat(open, Doc.indent(Doc.concat(Doc.softline, jsxChildren(items))), Doc.softline, close), {
     shouldBreak
   })
@@ -1332,10 +1336,12 @@ const jsxBody = (open: Doc.Doc, children: ReadonlyArray<Ast.JsxChild>, close: Do
 
 const jsxElement = (node: Ast.JsxElement): Doc.Doc => {
   const name = Doc.concat(jsxTagName(node.tagName), typeArguments(node.typeArguments))
-  const attributes = Arr.map(node.attributes, jsxAttribute)
-  const hasAttributes = Arr.isReadonlyArrayNonEmpty(attributes)
-  const attributeLines = Doc.indent(Doc.concat(...Arr.map(attributes, (attribute) => Doc.concat(Doc.line, attribute))))
-  if (Arr.isReadonlyArrayEmpty(node.children)) {
+  const attributes = Array.map(node.attributes, jsxAttribute)
+  const hasAttributes = Array.isReadonlyArrayNonEmpty(attributes)
+  const attributeLines = Doc.indent(
+    Doc.concat(...Array.map(attributes, (attribute) => Doc.concat(Doc.line, attribute)))
+  )
+  if (Array.isReadonlyArrayEmpty(node.children)) {
     return Doc.group(Doc.concat(Doc.text("<"), name, attributeLines, Doc.line, Doc.text("/>")))
   }
   const open = Doc.group(
@@ -1345,14 +1351,18 @@ const jsxElement = (node: Ast.JsxElement): Doc.Doc => {
 }
 
 const jsxFragment = (node: Ast.JsxFragment): Doc.Doc =>
-  Arr.isReadonlyArrayEmpty(node.children) ? Doc.text("<></>") : jsxBody(Doc.text("<>"), node.children, Doc.text("</>"))
+  Array.isReadonlyArrayEmpty(node.children)
+    ? Doc.text("<></>")
+    : jsxBody(Doc.text("<>"), node.children, Doc.text("</>"))
 
 // JSX that spans several lines goes in parentheses, Prettier style.
 const jsx = (node: Ast.JsxElement | Ast.JsxFragment): Doc.Doc =>
   Doc.group(
     Doc.concat(
       Doc.ifBreak(Doc.text("(")),
-      Doc.indent(Doc.concat(Doc.softline, P.isTagged(node, "JsxElement") ? jsxElement(node) : jsxFragment(node))),
+      Doc.indent(
+        Doc.concat(Doc.softline, Predicate.isTagged(node, "JsxElement") ? jsxElement(node) : jsxFragment(node))
+      ),
       Doc.softline,
       Doc.ifBreak(Doc.text(")"))
     )
@@ -1369,10 +1379,10 @@ const jsx = (node: Ast.JsxElement | Ast.JsxFragment): Doc.Doc =>
  * @category statements
  */
 export const block = (node: Ast.Block): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(node.statements)
+  Array.isReadonlyArrayNonEmpty(node.statements)
     ? Doc.concat(
         Doc.text("{"),
-        Doc.indent(Doc.concat(Doc.hardline, Doc.join(Arr.map(node.statements, statement), Doc.hardline))),
+        Doc.indent(Doc.concat(Doc.hardline, Doc.join(Array.map(node.statements, statement), Doc.hardline))),
         Doc.hardline,
         Doc.text("}")
       )
@@ -1417,23 +1427,23 @@ const variableDeclaration = (node: Ast.VariableDeclaration, inFor: boolean): Doc
 // Prettier puts each of several declarators on its own line once any has an
 // initializer, except in a `for` loop's head.
 const variableDeclarationList = (node: Ast.VariableDeclarationList, inFor = false): Doc.Doc => {
-  const [first, ...rest] = Arr.map(node.declarations, (declaration) => variableDeclaration(declaration, inFor))
+  const [first, ...rest] = Array.map(node.declarations, (declaration) => variableDeclaration(declaration, inFor))
   const shouldBreak =
     !inFor &&
     node.declarations.length > 1 &&
-    Arr.some(node.declarations, (declaration) => declaration.initializer !== undefined)
+    Array.some(node.declarations, (declaration) => declaration.initializer !== undefined)
   return Doc.group(
     Doc.concat(
       Doc.text(`${node.kind} `),
       first,
-      Doc.indent(Doc.concat(...Arr.map(rest, (declaration) => Doc.concat(Doc.text(","), Doc.line, declaration))))
+      Doc.indent(Doc.concat(...Array.map(rest, (declaration) => Doc.concat(Doc.text(","), Doc.line, declaration))))
     ),
     { shouldBreak }
   )
 }
 
 const forInitializer = (node: Ast.VariableDeclarationList | Ast.Expression, inFor: boolean): Doc.Doc =>
-  P.isTagged(node, "VariableDeclarationList")
+  Predicate.isTagged(node, "VariableDeclarationList")
     ? variableDeclarationList(node, inFor)
     : inFor
       ? withoutIn(node, expression)
@@ -1442,7 +1452,7 @@ const forInitializer = (node: Ast.VariableDeclarationList | Ast.Expression, inFo
 // The body of an `if` or loop: a block after a space, otherwise the
 // statement on the same line, or indented on the next when it doesn't fit.
 const clauseBody = (node: Ast.Statement): Doc.Doc =>
-  P.isTagged(node, "Block")
+  Predicate.isTagged(node, "Block")
     ? Doc.concat(Doc.text(" "), block(node))
     : Doc.group(Doc.indent(Doc.concat(Doc.line, statement(node))))
 
@@ -1463,7 +1473,9 @@ const endsWithOpenIf = (node: Ast.Statement): boolean =>
 const ifStatement = (node: Ast.IfStatement): Doc.Doc => {
   const elseStatement = node.elseStatement
   const thenStatement =
-    elseStatement !== undefined && !P.isTagged(node.thenStatement, "Block") && endsWithOpenIf(node.thenStatement)
+    elseStatement !== undefined &&
+    !Predicate.isTagged(node.thenStatement, "Block") &&
+    endsWithOpenIf(node.thenStatement)
       ? new Ast.Block({ statements: [node.thenStatement] })
       : node.thenStatement
   const head = Doc.concat(Doc.text("if ("), expression(node.expression), Doc.text(")"), clauseBody(thenStatement))
@@ -1472,9 +1484,9 @@ const ifStatement = (node: Ast.IfStatement): Doc.Doc => {
   }
   return Doc.concat(
     head,
-    P.isTagged(thenStatement, "Block") ? Doc.text(" ") : Doc.hardline,
+    Predicate.isTagged(thenStatement, "Block") ? Doc.text(" ") : Doc.hardline,
     Doc.text("else"),
-    P.isTagged(elseStatement, "IfStatement")
+    Predicate.isTagged(elseStatement, "IfStatement")
       ? Doc.concat(Doc.text(" "), ifStatement(elseStatement))
       : clauseBody(elseStatement)
   )
@@ -1484,18 +1496,18 @@ const optionalPart = (node: Option.Option<Ast.Expression>): Doc.Doc =>
   Option.match(node, { onNone: () => Doc.empty, onSome: (value) => Doc.concat(Doc.text(" "), expression(value)) })
 
 const switchClause = (node: Ast.CaseClause | Ast.DefaultClause): Doc.Doc => {
-  const label = P.isTagged(node, "CaseClause")
+  const label = Predicate.isTagged(node, "CaseClause")
     ? Doc.concat(Doc.text("case "), expression(node.expression), Doc.text(":"))
     : Doc.text("default:")
-  return Arr.match(node.statements, {
+  return Array.match(node.statements, {
     onEmpty: () => label,
     onNonEmpty: (statements) => {
-      const first = Arr.headNonEmpty(statements)
-      return P.isTagged(first, "Block") && Arr.isReadonlyArrayEmpty(Arr.tailNonEmpty(statements))
+      const first = Array.headNonEmpty(statements)
+      return Predicate.isTagged(first, "Block") && Array.isReadonlyArrayEmpty(Array.tailNonEmpty(statements))
         ? Doc.concat(label, Doc.text(" "), block(first))
         : Doc.concat(
             label,
-            Doc.indent(Doc.concat(Doc.hardline, Doc.join(Arr.map(statements, statement), Doc.hardline)))
+            Doc.indent(Doc.concat(Doc.hardline, Doc.join(Array.map(statements, statement), Doc.hardline)))
           )
     }
   })
@@ -1537,7 +1549,7 @@ const statementBody = (node: Ast.Statement): Doc.Doc =>
       Doc.concat(
         Doc.text("do"),
         clauseBody(loop.statement),
-        P.isTagged(loop.statement, "Block") ? Doc.text(" ") : Doc.hardline,
+        Predicate.isTagged(loop.statement, "Block") ? Doc.text(" ") : Doc.hardline,
         Doc.text("while ("),
         expression(loop.expression),
         Doc.text(");")
@@ -1585,11 +1597,11 @@ const statementBody = (node: Ast.Statement): Doc.Doc =>
         Doc.text("switch ("),
         expression(switchStatement.expression),
         Doc.text(") "),
-        Arr.isReadonlyArrayNonEmpty(switchStatement.clauses)
+        Array.isReadonlyArrayNonEmpty(switchStatement.clauses)
           ? Doc.concat(
               Doc.text("{"),
               Doc.indent(
-                Doc.concat(Doc.hardline, Doc.join(Arr.map(switchStatement.clauses, switchClause), Doc.hardline))
+                Doc.concat(Doc.hardline, Doc.join(Array.map(switchStatement.clauses, switchClause), Doc.hardline))
               ),
               Doc.hardline,
               Doc.text("}")
@@ -1631,7 +1643,7 @@ const statementBody = (node: Ast.Statement): Doc.Doc =>
         Doc.text(alias.isTypeOnly ? "import type " : "import "),
         Identifier.print(alias.name),
         Doc.text(" = "),
-        P.isTagged(alias.moduleReference, "ExternalModuleReference")
+        Predicate.isTagged(alias.moduleReference, "ExternalModuleReference")
           ? Doc.concat(Doc.text("require("), Literal.print(alias.moduleReference.expression), Doc.text(")"))
           : entityName(alias.moduleReference),
         Doc.text(";")
@@ -1657,8 +1669,8 @@ const separated = <A>(
   tight: (previous: A, next: A) => boolean
 ): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(nodes, (node, i) =>
-      Option.match(Arr.get(nodes, i - 1), {
+    ...Array.map(nodes, (node, index) =>
+      Option.match(Array.get(nodes, index - 1), {
         onNone: () => print(node),
         onSome: (previous) => Doc.concat(tight(previous, node) ? Doc.hardline : blankLine, print(node))
       })
@@ -1673,14 +1685,14 @@ const bracedLines = (members: Doc.Doc, isEmpty: boolean): Doc.Doc =>
 
 // `@a.b` and `@a.b(args)` need no parentheses; any other decorator does.
 const isDecoratorPath = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "IdentifierReference") ||
-  (P.isTagged(node, "PropertyAccessExpression") && !node.isOptional && isDecoratorPath(node.expression))
+  Predicate.isTagged(node, "IdentifierReference") ||
+  (Predicate.isTagged(node, "PropertyAccessExpression") && !node.isOptional && isDecoratorPath(node.expression))
 
 const decorator = (node: Ast.Decorator): Doc.Doc => {
   const value = node.expression
   const isBare =
     isDecoratorPath(value) ||
-    (P.isTagged(value, "CallExpression") && !value.isOptional && isDecoratorPath(value.expression))
+    (Predicate.isTagged(value, "CallExpression") && !value.isOptional && isDecoratorPath(value.expression))
   return Doc.concat(Doc.text("@"), isBare ? expression(value) : parenthesized(expression(value)))
 }
 
@@ -1688,7 +1700,7 @@ const decorator = (node: Ast.Decorator): Doc.Doc => {
  * Prints decorators each on its own line, before what they decorate.
  */
 const decorated = (node: { readonly decorators: ReadonlyArray<Ast.Decorator> }, doc: Doc.Doc): Doc.Doc =>
-  Doc.concat(...Arr.map(node.decorators, (each) => Doc.concat(decorator(each), Doc.hardline)), doc)
+  Doc.concat(...Array.map(node.decorators, (each) => Doc.concat(decorator(each), Doc.hardline)), doc)
 
 const bodyOrSemicolon = (node: { readonly body?: Ast.Block }): Doc.Doc =>
   node.body === undefined ? Doc.text(";") : body(node)
@@ -1760,19 +1772,19 @@ const isCompactMember = (node: Ast.ClassElement): boolean =>
 export const classBody = (members: ReadonlyArray<Ast.ClassElement>): Doc.Doc =>
   bracedLines(
     separated(members, classElement, (previous, next) => isCompactMember(previous) && isCompactMember(next)),
-    Arr.isReadonlyArrayEmpty(members)
+    Array.isReadonlyArrayEmpty(members)
   )
 
 const heritage = (keyword: string, types: ReadonlyArray<Ast.TypeReference>): ReadonlyArray<Doc.Doc> =>
-  Arr.match(types, {
+  Array.match(types, {
     onEmpty: () => [],
-    onNonEmpty: (nonEmpty) => [Doc.concat(Doc.text(`${keyword} `), Doc.join(Arr.map(nonEmpty, type), Doc.text(", ")))]
+    onNonEmpty: (nonEmpty) => [Doc.concat(Doc.text(`${keyword} `), Doc.join(Array.map(nonEmpty, type), Doc.text(", ")))]
   })
 
 // `extends` and `implements` clauses stay on the declaration's line, or move
 // to their own lines when they don't fit.
 const heritageClauses = (clauses: ReadonlyArray<Doc.Doc>): Doc.Doc =>
-  Doc.indent(Doc.concat(...Arr.map(clauses, (clause) => Doc.concat(Doc.line, clause))))
+  Doc.indent(Doc.concat(...Array.map(clauses, (clause) => Doc.concat(Doc.line, clause))))
 
 // Once the heritage clauses break, Prettier puts the body's brace on its own
 // line, unless the body is empty.
@@ -1783,7 +1795,7 @@ const classDeclaration = (node: Ast.ClassDeclaration): Doc.Doc => {
       : [Doc.concat(Doc.text("extends "), operand(node.superclass, memberLevel, "left"))]),
     ...heritage("implements", node.implements)
   ]
-  const braceOnOwnLine = Arr.isReadonlyArrayNonEmpty(clauses) && Arr.isReadonlyArrayNonEmpty(node.members)
+  const braceOnOwnLine = Array.isReadonlyArrayNonEmpty(clauses) && Array.isReadonlyArrayNonEmpty(node.members)
   return decorated(
     node,
     Doc.concat(
@@ -1816,10 +1828,10 @@ const interfaceDeclaration = (node: Ast.InterfaceDeclaration): Doc.Doc =>
     Doc.text(" "),
     bracedLines(
       Doc.join(
-        Arr.map(node.members, (member) => Doc.concat(typeElement(member), Doc.text(";"))),
+        Array.map(node.members, (member) => Doc.concat(typeElement(member), Doc.text(";"))),
         Doc.hardline
       ),
-      Arr.isReadonlyArrayEmpty(node.members)
+      Array.isReadonlyArrayEmpty(node.members)
     )
   )
 
@@ -1839,7 +1851,7 @@ const enumDeclaration = (node: Ast.EnumDeclaration): Doc.Doc =>
     Doc.text("enum "),
     Identifier.print(node.name),
     Doc.text(" "),
-    bracedLines(Doc.join(Arr.map(node.members, enumMember), Doc.hardline), Arr.isReadonlyArrayEmpty(node.members))
+    bracedLines(Doc.join(Array.map(node.members, enumMember), Doc.hardline), Array.isReadonlyArrayEmpty(node.members))
   )
 
 const moduleName = (name: Ast.ModuleDeclaration["name"]): Doc.Doc =>
@@ -1855,7 +1867,7 @@ const moduleDeclaration = (node: Ast.ModuleDeclaration): Doc.Doc =>
     moduleName(node.name),
     node.body === undefined
       ? Doc.text(";")
-      : Doc.concat(Doc.text(" "), bracedLines(statements(node.body), Arr.isReadonlyArrayEmpty(node.body)))
+      : Doc.concat(Doc.text(" "), bracedLines(statements(node.body), Array.isReadonlyArrayEmpty(node.body)))
   )
 
 // ---------------------------------------------------------------------------
@@ -1881,11 +1893,11 @@ const fromClause = (node: {
     : Doc.concat(Doc.text(" from "), Literal.print(node.moduleSpecifier), attributes(node.attributes))
 
 const attributes = (nodes: ReadonlyArray<Ast.ImportAttribute>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
+  Array.isReadonlyArrayNonEmpty(nodes)
     ? Doc.concat(
         Doc.text(" with "),
         braced(
-          Arr.map(nodes, (attribute) =>
+          Array.map(nodes, (attribute) =>
             Doc.concat(moduleExportName(attribute.name), Doc.text(": "), Literal.print(attribute.value))
           ),
           true
@@ -1898,14 +1910,14 @@ const importClause = (node: Ast.ImportDeclaration): ReadonlyArray<Doc.Doc> => [
   ...(node.namedBindings === undefined
     ? []
     : [
-        P.isTagged(node.namedBindings, "NamespaceImport")
+        Predicate.isTagged(node.namedBindings, "NamespaceImport")
           ? Doc.concat(Doc.text("* as "), Identifier.print(node.namedBindings.name))
-          : braced(Arr.map(node.namedBindings.elements, specifier), true)
+          : braced(Array.map(node.namedBindings.elements, specifier), true)
       ])
 ]
 
 const importDeclaration = (node: Ast.ImportDeclaration): Doc.Doc =>
-  Arr.match(importClause(node), {
+  Array.match(importClause(node), {
     onEmpty: () =>
       Doc.concat(Doc.text("import "), Literal.print(node.moduleSpecifier), attributes(node.attributes), Doc.text(";")),
     onNonEmpty: (clause) =>
@@ -1922,9 +1934,9 @@ const exportDeclaration = (node: Ast.ExportDeclaration): Doc.Doc =>
     Doc.text(node.isTypeOnly ? "export type " : "export "),
     node.exportClause === undefined
       ? Doc.text("*")
-      : P.isTagged(node.exportClause, "NamespaceExport")
+      : Predicate.isTagged(node.exportClause, "NamespaceExport")
         ? Doc.concat(Doc.text("* as "), moduleExportName(node.exportClause.name))
-        : braced(Arr.map(node.exportClause.elements, specifier), true),
+        : braced(Array.map(node.exportClause.elements, specifier), true),
     fromClause(node),
     Doc.text(";")
   )
@@ -1932,22 +1944,22 @@ const exportDeclaration = (node: Ast.ExportDeclaration): Doc.Doc =>
 // `export default function () {}.name` would read as a declaration.
 const exportedDefault = (node: Ast.Expression): Doc.Doc => {
   const first = leftmost(node)
-  return P.isTagged(first, "FunctionExpression") && first !== node
+  return Predicate.isTagged(first, "FunctionExpression") && first !== node
     ? parenthesized(expression(node))
     : operand(node, assignmentLevel, "right")
 }
 
 // Imports and re-exports sit together, and so do a function's overloads.
 const isTight = (previous: Ast.Statement, next: Ast.Statement): boolean =>
-  ((P.isTagged(previous, "ImportDeclaration") || P.isTagged(previous, "ImportEqualsDeclaration")) &&
-    (P.isTagged(next, "ImportDeclaration") || P.isTagged(next, "ImportEqualsDeclaration"))) ||
-  (P.isTagged(previous, "ExportDeclaration") &&
+  ((Predicate.isTagged(previous, "ImportDeclaration") || Predicate.isTagged(previous, "ImportEqualsDeclaration")) &&
+    (Predicate.isTagged(next, "ImportDeclaration") || Predicate.isTagged(next, "ImportEqualsDeclaration"))) ||
+  (Predicate.isTagged(previous, "ExportDeclaration") &&
     previous.moduleSpecifier !== undefined &&
-    P.isTagged(next, "ExportDeclaration") &&
+    Predicate.isTagged(next, "ExportDeclaration") &&
     next.moduleSpecifier !== undefined) ||
-  (P.isTagged(previous, "FunctionDeclaration") &&
+  (Predicate.isTagged(previous, "FunctionDeclaration") &&
     previous.body === undefined &&
-    P.isTagged(next, "FunctionDeclaration") &&
+    Predicate.isTagged(next, "FunctionDeclaration") &&
     previous.name?.text === next.name?.text)
 
 /**
@@ -1968,12 +1980,12 @@ export const statements = (nodes: ReadonlyArray<Ast.Statement>): Doc.Doc => sepa
  * @category files
  */
 export const sourceFile = (node: Ast.SourceFile): Doc.Doc => {
-  const header = Arr.map(node.trivia?.leading ?? [], Comment.print)
+  const header = Array.map(node.trivia?.leading ?? [], Comment.print)
   const content = statements(node.statements)
-  return Arr.match(header, {
+  return Array.match(header, {
     onEmpty: () => content,
     onNonEmpty: (comments) =>
-      Arr.isReadonlyArrayEmpty(node.statements)
+      Array.isReadonlyArrayEmpty(node.statements)
         ? Doc.join(comments, Doc.hardline)
         : Doc.concat(Doc.join(comments, Doc.hardline), blankLine, content)
   })

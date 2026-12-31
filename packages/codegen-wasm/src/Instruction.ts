@@ -7,7 +7,7 @@
  * @since 0.0.0
  */
 import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import * as Id from "./Id.ts"
 import * as Types from "./Types.ts"
@@ -65,7 +65,8 @@ export class I64Const extends Schema.TaggedClass<I64Const, { readonly I64Const: 
 export class F32Const extends Schema.TaggedClass<F32Const, { readonly F32Const: unique symbol }>()("F32Const", {
   value: Schema.Number.check(
     Schema.makeFilter(
-      (n) => Number.isNaN(n) || Object.is(Math.fround(n), n) || "an f32 must be a single-precision value",
+      (count) =>
+        Number.isNaN(count) || Object.is(Math.fround(count), count) || "an f32 must be a single-precision value",
       {
         identifier: "Float32",
         title: "single-precision float",
@@ -184,7 +185,7 @@ const prefixed = <P extends string, const Ops extends ReadonlyArray<string>>(
   types: ReadonlyArray<P>,
   ops: Ops
 ): ReadonlyArray<Prefixed<P, Ops>> =>
-  Arr.flatMap(types, (type) => Arr.map(ops, (op): Prefixed<P, Ops> => `${type}.${op}`))
+  Array.flatMap(types, (type) => Array.map(ops, (op): Prefixed<P, Ops> => `${type}.${op}`))
 
 /**
  * Every numeric operator that takes no immediates: arithmetic, bitwise,
@@ -359,11 +360,14 @@ const memarg = {
   offset: Schema.optionalKey(Schema.BigInt.check(Schema.isBetweenBigInt({ minimum: 0n, maximum: 2n ** 64n - 1n }))),
   align: Schema.optionalKey(
     Schema.BigInt.check(
-      Schema.makeFilter((n) => (n > 0n && (n & (n - 1n)) === 0n) || "an alignment must be a power of two", {
-        identifier: "PowerOfTwo",
-        title: "power of two",
-        description: "a positive power of two"
-      })
+      Schema.makeFilter(
+        (count) => (count > 0n && (count & (count - 1n)) === 0n) || "an alignment must be a power of two",
+        {
+          identifier: "PowerOfTwo",
+          title: "power of two",
+          description: "a positive power of two"
+        }
+      )
     )
   )
 }

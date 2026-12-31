@@ -1,13 +1,13 @@
 // Statements. A function body is an Effect generator: each `yield*` of a
 // statement appends its node to the `Block` service, which the function,
 // entry point or enclosing statement provides.
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Ast from "../../Ast.ts"
 import {
   type AnyExpr,
@@ -66,24 +66,25 @@ export const newScope = (label: string, returns: WType | Nothing): Scope => ({
 
 /** Records what `parts` refer to. */
 export const use = (scope: Scope, parts: ReadonlyArray<{ readonly refs: ReadonlyArray<Decl> }>): void =>
-  Arr.forEach(parts, (p) => Arr.forEach(p.refs, (r) => MutableHashSet.add(scope.refs, r)))
+  Array.forEach(parts, (part) => Array.forEach(part.refs, (ref) => MutableHashSet.add(scope.refs, ref)))
 
 /** Appends a statement, recording what `parts` refer to. */
 export const emit = (statement: Ast.Statement, parts: ReadonlyArray<{ readonly refs: ReadonlyArray<Decl> }> = []) =>
-  Block.useSync((b) => {
-    use(b.scope, parts)
-    b.statements.push(statement)
+  Block.useSync((blockState) => {
+    use(blockState.scope, parts)
+    blockState.statements.push(statement)
   })
 
 /** Fails the body being built. */
-const failBody = (reason: string) => Block.use((b) => Effect.fail(new BuilderError({ where: b.scope.label, reason })))
+const failBody = (reason: string) =>
+  Block.use((blockState) => Effect.fail(new BuilderError({ where: blockState.scope.label, reason })))
 
 /** `name`, or `name_2`, `name_3`, … when the function already has one. */
 export const fresh = (scope: Scope, name: string): string => {
   identifier(name, scope.label)
-  const n = Option.getOrElse(MutableHashMap.get(scope.names, name), () => 0)
-  MutableHashMap.set(scope.names, name, n + 1)
-  return n === 0 ? name : `${name}_${n + 1}`
+  const orElse = Option.getOrElse(MutableHashMap.get(scope.names, name), () => 0)
+  MutableHashMap.set(scope.names, name, orElse + 1)
+  return orElse === 0 ? name : `${name}_${orElse + 1}`
 }
 
 /**
@@ -96,8 +97,11 @@ export type Body<A = void> =
 
 type Result<A> = Effect.gen.Return<A, BuilderError, Block> | Effect.Effect<A, BuilderError, Block> | A
 
-const isGenerator = <A>(x: Result<A>): x is Effect.gen.Return<A, BuilderError, Block> =>
-  P.isObject(x) && P.hasProperty(x, "next") && P.isFunction(x.next) && P.hasProperty(x, "throw")
+const isGenerator = <A>(item: Result<A>): item is Effect.gen.Return<A, BuilderError, Block> =>
+  Predicate.isObject(item) &&
+  Predicate.hasProperty(item, "next") &&
+  Predicate.isFunction(item.next) &&
+  Predicate.hasProperty(item, "throw")
 
 const runResult = <A>(result: Result<A>): Effect.Effect<A, BuilderError, Block> =>
   isGenerator(result) ? Effect.gen(() => result) : Effect.isEffect(result) ? result : Effect.succeed(result)
@@ -114,14 +118,16 @@ export const nested = <A>(body: Body<A>) =>
     const outer = yield* Block
     const inner: BlockState = { statements: [], scope: outer.scope }
     const value = yield* run(body).pipe(Effect.provideService(Block, inner))
+
     return { statements: inner.statements, value }
   })
 
 /** Runs `f`, which may throw a `BuilderError` while building an expression. */
-export const attempt = <A>(f: () => A) =>
+export const attempt = <A>(transform: () => A) =>
   Effect.try({
-    try: f,
-    catch: (e) => (e instanceof BuilderError ? e : new BuilderError({ where: "builder", reason: String(e) }))
+    try: transform,
+    catch: (entry) =>
+      entry instanceof BuilderError ? entry : new BuilderError({ where: "builder", reason: String(entry) })
   })
 
 // ---------------------------------------------------------------------------
@@ -130,10 +136,10 @@ export const attempt = <A>(f: () => A) =>
 
 /** `let name = value;`: the value, named, so it is worked out once. */
 export const declareLet = <T extends WType>(name: string, value: Expr<T>): Effect.Effect<Expr<T>, never, Block> =>
-  Block.useSync((b) => {
-    const id = fresh(b.scope, name)
-    use(b.scope, [value])
-    b.statements.push(new Ast.Let({ name: identifier(id, b.scope.label), value: value.node }))
+  Block.useSync((blockState) => {
+    const id = fresh(blockState.scope, name)
+    use(blockState.scope, [value])
+    blockState.statements.push(new Ast.Let({ name: identifier(id, blockState.scope.label), value: value.node }))
     return named(id, value.type) as Expr<T>
   })
 
@@ -144,16 +150,16 @@ export const declareLet = <T extends WType>(name: string, value: Expr<T>): Effec
 export function declareVar<T extends WType>(name: string, value: Expr<T>): Effect.Effect<Expr<T>, never, Block>
 export function declareVar<T extends WType>(name: string, type: T): Effect.Effect<Expr<T>, never, Block>
 export function declareVar(name: string, value: AnyExpr | WType): Effect.Effect<AnyExpr, never, Block> {
-  return Block.useSync((b) => {
-    const id = fresh(b.scope, name)
-    const ident = identifier(id, b.scope.label)
+  return Block.useSync((blockState) => {
+    const id = fresh(blockState.scope, name)
+    const ident = identifier(id, blockState.scope.label)
     if (isExpr(value)) {
-      use(b.scope, [value])
-      b.statements.push(new Ast.Var({ name: ident, value: value.node }))
+      use(blockState.scope, [value])
+      blockState.statements.push(new Ast.Var({ name: ident, value: value.node }))
       return named(id, value.type, [], true)
     }
-    use(b.scope, [{ refs: declsOf(value) }])
-    b.statements.push(new Ast.Var({ name: ident, type: value.ast }))
+    use(blockState.scope, [{ refs: declsOf(value) }])
+    blockState.statements.push(new Ast.Var({ name: ident, type: value.ast }))
     return named(id, value, [], true)
   })
 }
@@ -172,11 +178,11 @@ export const assign = <T extends WType>(target: Expr<T>, value: Arg<T> | BoolArg
     if (target.type.kind === "atomic") {
       return yield* failBody("an atomic is written with atomicStore")
     }
-    const v = yield* attempt(() => lift(value, target.type))
-    if (!sameType(v.type, target.type)) {
-      return yield* failBody(`can't assign a ${v.type.wgsl} to a ${target.type.wgsl}`)
+    const exprInfo = yield* attempt(() => lift(value, target.type))
+    if (!sameType(exprInfo.type, target.type)) {
+      return yield* failBody(`can't assign a ${exprInfo.type.wgsl} to a ${target.type.wgsl}`)
     }
-    return yield* emit(new Ast.Assign({ target: target.node, op: "=", value: v.node }), [target, v])
+    return yield* emit(new Ast.Assign({ target: target.node, op: "=", value: exprInfo.node }), [target, exprInfo])
   })
 
 type CompoundOp = "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>="
@@ -217,13 +223,13 @@ export const decrement = (target: Expr<I32> | Expr<U32>) =>
 const condition = (cond: BoolArg, where: string) =>
   attempt(() => lift(cond, bool)).pipe(
     Effect.filterOrElse(
-      (c) => sameType(c.type, bool),
-      (c) => failBody(`${where} needs a bool, not a ${c.type.wgsl}`)
+      (exprInfo) => sameType(exprInfo.type, bool),
+      (exprInfo) => failBody(`${where} needs a bool, not a ${exprInfo.type.wgsl}`)
     )
   )
 
 const elseOf = (statements: ReadonlyArray<Ast.Statement>): Ast.If | Ast.Block =>
-  Arr.match(statements, {
+  Array.match(statements, {
     onEmpty: () => new Ast.Block({ body: [] }),
     onNonEmpty: (all) => (all.length === 1 && all[0] instanceof Ast.If ? all[0] : new Ast.Block({ body: [...all] }))
   })
@@ -234,14 +240,14 @@ const elseOf = (statements: ReadonlyArray<Ast.Statement>): Ast.If | Ast.Block =>
  */
 export const ifThen = (cond: BoolArg, then: Body<unknown>, otherwise?: Body<unknown>) =>
   Effect.gen(function* () {
-    const c = yield* condition(cond, "if")
+    const exprInfo = yield* condition(cond, "if")
     const yes = yield* nested(then)
-    const fields = { condition: c.node, body: yes.statements }
+    const fields = { condition: exprInfo.node, body: yes.statements }
     if (otherwise === undefined) {
-      return yield* emit(new Ast.If(fields), [c])
+      return yield* emit(new Ast.If(fields), [exprInfo])
     }
     const no = yield* nested(otherwise)
-    return yield* emit(new Ast.If({ ...fields, else: elseOf(no.statements) }), [c])
+    return yield* emit(new Ast.If({ ...fields, else: elseOf(no.statements) }), [exprInfo])
   })
 
 type CaseValue = number | ReadonlyArray<number>
@@ -259,10 +265,11 @@ export const switchOn = (
       ([values, body]) =>
         Effect.gen(function* () {
           const list = yield* attempt(() =>
-            Arr.map(P.isNumber(values) ? [values] : values, (v) => lift(v, selector.type).node)
+            Array.map(Predicate.isNumber(values) ? [values] : values, (value) => lift(value, selector.type).node)
           )
           const inner = yield* nested(body)
-          return Arr.isReadonlyArrayNonEmpty(list)
+
+          return Array.isReadonlyArrayNonEmpty(list)
             ? new Ast.SwitchClause({ selectors: list, body: inner.statements })
             : yield* failBody("a case needs at least one value")
         }),
@@ -270,7 +277,7 @@ export const switchOn = (
     )
     const fallback = otherwise === undefined ? [] : (yield* nested(otherwise)).statements
     const last = new Ast.SwitchClause({ selectors: ["default"], body: fallback })
-    return yield* emit(new Ast.Switch({ selector: selector.node, clauses: Arr.append(clauses, last) }), [selector])
+    return yield* emit(new Ast.Switch({ selector: selector.node, clauses: Array.append(clauses, last) }), [selector])
   })
 
 type CounterKind = "u32" | "i32"
@@ -289,23 +296,23 @@ export const forRange = <S extends CounterKind = "u32">(
   options: { readonly step?: Arg<U32> | Arg<I32> } = {}
 ) =>
   Effect.gen(function* () {
-    const b = yield* Block
+    const currentBlock = yield* Block
     const like = isExpr(from) ? from.type : isExpr(to) ? to.type : u32
     const [lo, hi] = yield* attempt(() => [lift(from, like), lift(to, like)] as const)
     if (!sameType(lo.type, hi.type)) {
       return yield* failBody(`a for loop from a ${lo.type.wgsl} to a ${hi.type.wgsl}`)
     }
-    const id = fresh(b.scope, name)
+    const id = fresh(currentBlock.scope, name)
     const counter = named(id, like, [], true) as Expr<ScalarT<S>>
     const inner = yield* nested(() => body(counter))
-    const step = yield* attempt(() => Option.map(Option.fromUndefinedOr(options.step), (s) => lift(s, like)))
+    const step = yield* attempt(() => Option.map(Option.fromUndefinedOr(options.step), (state) => lift(state, like)))
     const update = Option.match(step, {
       onNone: () => new Ast.Increment({ target: counter.node }),
-      onSome: (s) => new Ast.Assign({ target: counter.node, op: "+=", value: s.node })
+      onSome: (exprInfo) => new Ast.Assign({ target: counter.node, op: "+=", value: exprInfo.node })
     })
     return yield* emit(
       new Ast.For({
-        init: new Ast.Var({ name: identifier(id, b.scope.label), value: lo.node }),
+        init: new Ast.Var({ name: identifier(id, currentBlock.scope.label), value: lo.node }),
         condition: new Ast.Binary({ op: "<", left: counter.node, right: hi.node }),
         update,
         body: inner.statements
@@ -317,9 +324,9 @@ export const forRange = <S extends CounterKind = "u32">(
 /** `while cond { … }`. */
 export const whileLoop = (cond: BoolArg, body: Body<unknown>) =>
   Effect.gen(function* () {
-    const c = yield* condition(cond, "while")
+    const exprInfo = yield* condition(cond, "while")
     const inner = yield* nested(body)
-    return yield* emit(new Ast.While({ condition: c.node, body: inner.statements }), [c])
+    return yield* emit(new Ast.While({ condition: exprInfo.node, body: inner.statements }), [exprInfo])
   })
 
 /** `loop { … }`, left with `break` or `return`. */
@@ -339,17 +346,18 @@ export const returnValue = (value?: ExprInfo | number | boolean) =>
     if (returns.kind === "nothing") {
       return yield* failBody("return with a value from a function returning nothing")
     }
-    const v = yield* attempt(() => lift(value, returns))
-    return sameType(v.type, returns)
-      ? yield* emit(new Ast.Return({ value: v.node }), [v])
-      : yield* failBody(`returns a ${v.type.wgsl}, not a ${returns.wgsl}`)
+    const exprInfo = yield* attempt(() => lift(value, returns))
+
+    return sameType(exprInfo.type, returns)
+      ? yield* emit(new Ast.Return({ value: exprInfo.node }), [exprInfo])
+      : yield* failBody(`returns a ${exprInfo.type.wgsl}, not a ${returns.wgsl}`)
   })
 
 /** Evaluates a call for its effect, such as an atomic whose old value isn't needed. */
-export const exec = (e: ExprInfo) =>
-  e.node instanceof Ast.Call
-    ? emit(new Ast.CallStatement({ call: e.node }), [e])
-    : emit(new Ast.PhonyAssign({ value: e.node }), [e])
+export const exec = (exprInfo: ExprInfo) =>
+  exprInfo.node instanceof Ast.Call
+    ? emit(new Ast.CallStatement({ call: exprInfo.node }), [exprInfo])
+    : emit(new Ast.PhonyAssign({ value: exprInfo.node }), [exprInfo])
 
 /** `cond` as a bool expression. */
 export const truth = (cond: BoolArg): Expr<Bool> => lift(cond, bool) as Expr<Bool>
@@ -378,12 +386,15 @@ const atomicElement = (name: string, target: ExprInfo) =>
 export const atomicStore = <S extends "i32" | "u32">(target: AtomicExpr<S>, value: Expr<ScalarT<S>> | number) =>
   Effect.gen(function* () {
     const element = yield* atomicElement("atomicStore", target)
-    const v = yield* attempt(() => lift(value, element))
+    const exprInfo = yield* attempt(() => lift(value, element))
     return yield* emit(
       new Ast.CallStatement({
-        call: new Ast.Call({ callee: identifier("atomicStore", "atomicStore"), args: [addressOf(target), v.node] })
+        call: new Ast.Call({
+          callee: identifier("atomicStore", "atomicStore"),
+          args: [addressOf(target), exprInfo.node]
+        })
       }),
-      [target, v]
+      [target, exprInfo]
     )
   })
 
@@ -399,19 +410,20 @@ export const atomicCompareExchangeWeak = <S extends "i32" | "u32">(
   value: Expr<ScalarT<S>> | number
 ) =>
   Effect.gen(function* () {
-    const b = yield* Block
+    const currentBlock = yield* Block
     const element = yield* atomicElement("atomicCompareExchangeWeak", target)
-    const [c, v] = yield* attempt(() => [lift(compare, element), lift(value, element)] as const)
-    const id = fresh(b.scope, name)
+    const [exprInfo, innerValue] = yield* attempt(() => [lift(compare, element), lift(value, element)] as const)
+    const id = fresh(currentBlock.scope, name)
     const callee = identifier("atomicCompareExchangeWeak", "atomicCompareExchangeWeak")
     yield* emit(
       new Ast.Let({
-        name: identifier(id, b.scope.label),
-        value: new Ast.Call({ callee, args: [addressOf(target), c.node, v.node] })
+        name: identifier(id, currentBlock.scope.label),
+        value: new Ast.Call({ callee, args: [addressOf(target), exprInfo.node, innerValue.node] })
       }),
-      [target, c, v]
+      [target, exprInfo, innerValue]
     )
-    const result = new Ast.Ident({ name: identifier(id, b.scope.label) })
+
+    const result = new Ast.Ident({ name: identifier(id, currentBlock.scope.label) })
     const member = (field: string) => new Ast.Member({ base: result, member: identifier(field, field) })
     return {
       oldValue: make(member("old_value"), element) as Expr<ScalarT<S>>,

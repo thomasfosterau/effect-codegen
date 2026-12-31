@@ -3,7 +3,7 @@ import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Option from "effect/Option"
 import { bound, generic, id, int, lt, path, seg, ty, variable } from "./support/build.ts"
@@ -12,13 +12,13 @@ import { describeRust, parseErrors } from "./support/rustfmt.ts"
 const print = (node: Ast.Type, width?: number) => Printer.print(RustPrinter.type(node), { width: width ?? 80 })
 
 const u8 = ty("u8")
-const T = ty("T")
+const typePath = ty("T")
 const ref = (elem: Ast.Type, options: { mutable?: boolean; lifetime?: Ast.Lifetime } = {}) =>
   new Ast.TypeReference({ elem, mutable: options.mutable ?? false, ...options })
-const dyn = (...bounds: Arr.NonEmptyReadonlyArray<Ast.TypeParamBound>) => new Ast.TypeTraitObject({ bounds })
-const impl = (...bounds: Arr.NonEmptyReadonlyArray<Ast.TypeParamBound>) => new Ast.TypeImplTrait({ bounds })
+const dyn = (...bounds: Array.NonEmptyReadonlyArray<Ast.TypeParamBound>) => new Ast.TypeTraitObject({ bounds })
+const impl = (...bounds: Array.NonEmptyReadonlyArray<Ast.TypeParamBound>) => new Ast.TypeImplTrait({ bounds })
 const tuple = (...elems: ReadonlyArray<Ast.Type>) => new Ast.TypeTuple({ elems })
-const fnArgs = (inputs: ReadonlyArray<Ast.Type>) => Arr.map(inputs, (t) => new Ast.BareFnArg({ ty: t }))
+const fnArgs = (inputs: ReadonlyArray<Ast.Type>) => Array.map(inputs, (input) => new Ast.BareFnArg({ ty: input }))
 const fnPtr = (inputs: ReadonlyArray<Ast.Type>) => new Ast.TypeBareFn({ inputs: fnArgs(inputs) })
 const fnPtrTo = (inputs: ReadonlyArray<Ast.Type>, output: Ast.Type) =>
   new Ast.TypeBareFn({ inputs: fnArgs(inputs), output })
@@ -42,7 +42,7 @@ const examples: ReadonlyArray<readonly [Ast.Type, string]> = [
   [ty(generic("Buf", new Ast.GenericConst({ expr: variable("N") }))), "Buf<N>"],
   [ty(generic("Buf", new Ast.GenericConst({ expr: variable("consts", "N") }))), "Buf<{ consts::N }>"],
   [
-    new Ast.TypePath({ qself: new Ast.QSelf({ ty: T, trait: path("Iterator") }), path: path("Item") }),
+    new Ast.TypePath({ qself: new Ast.QSelf({ ty: typePath, trait: path("Iterator") }), path: path("Item") }),
     "<T as Iterator>::Item"
   ],
   [
@@ -70,7 +70,7 @@ const examples: ReadonlyArray<readonly [Ast.Type, string]> = [
     "dyn for<'a> Fn(&'a u8)"
   ],
   [new Ast.TypeArray({ elem: u8, len: int(4n) }), "[u8; 4]"],
-  [new Ast.TypeSlice({ elem: tuple(u8, T) }), "[(u8, T)]"],
+  [new Ast.TypeSlice({ elem: tuple(u8, typePath) }), "[(u8, T)]"],
   [tuple(), "()"],
   [tuple(u8), "(u8,)"],
   [new Ast.TypeNever(), "!"],
@@ -104,12 +104,14 @@ const generics = new Ast.Generics({
   ],
   whereClause: [
     new Ast.PredicateLifetime({ lifetime: lt("a"), bounds: [lt("static")] }),
-    new Ast.PredicateType({ boundedTy: ty(generic("Vec", T)), bounds: [bound("Debug")] }),
+    new Ast.PredicateType({ boundedTy: ty(generic("Vec", typePath)), bounds: [bound("Debug")] }),
     new Ast.PredicateType({
       lifetimes: new Ast.BoundLifetimes({ lifetimes: [new Ast.LifetimeParam({ lifetime: lt("c"), bounds: [] })] }),
-      boundedTy: ref(T, { lifetime: lt("c") }),
+      boundedTy: ref(typePath, { lifetime: lt("c") }),
       bounds: [
-        bound(generic("IntoIterator", new Ast.AssocType({ ident: id("Item"), ty: ref(T, { lifetime: lt("c") }) })))
+        bound(
+          generic("IntoIterator", new Ast.AssocType({ ident: id("Item"), ty: ref(typePath, { lifetime: lt("c") }) }))
+        )
       ]
     })
   ]
@@ -168,7 +170,7 @@ describe("Printer generics", () => {
 
 describeRust("type syntax", () => {
   it("prints types rustc parses", async () => {
-    const source = Arr.map(examples, ([node], i) => `type T${i}<'a, T> = ${print(node)};`).join("\n")
+    const source = Array.map(examples, ([node], index) => `type T${index}<'a, T> = ${print(node)};`).join("\n")
     expect(await parseErrors(source)).toEqual(Option.none())
   })
 

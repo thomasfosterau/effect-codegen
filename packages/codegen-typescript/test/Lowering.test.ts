@@ -13,7 +13,7 @@ import * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
 import type * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
 import * as TypeScript from "@thomasfosterau/effect-codegen-typescript/Lowering"
 import * as Printer from "@thomasfosterau/effect-codegen-typescript/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import ts from "typescript"
 import { ident } from "./utils/Build.ts"
@@ -38,8 +38,8 @@ const input = (name: string, type: Type.Type, typeScriptType: string, init: stri
 })
 
 const options = (inputs: ReadonlyArray<Input>) => ({
-  bindings: Arr.map(inputs, (i) => [i.variable, ident(i.variable.hint)] as const),
-  reserved: Arr.map(inputs, (i) => i.variable.hint)
+  bindings: Array.map(inputs, (item) => [item.variable, ident(item.variable.hint)] as const),
+  reserved: Array.map(inputs, (item) => item.variable.hint)
 })
 
 const lower = (lowerer: TypeScriptLowerer, expr: Abstract.Expr, inputs: ReadonlyArray<Input>) =>
@@ -48,7 +48,7 @@ const lower = (lowerer: TypeScriptLowerer, expr: Abstract.Expr, inputs: Readonly
   )
 
 const printStatements = (statements: ReadonlyArray<Ast.Statement>): string =>
-  CorePrinter.print(Doc.join(Arr.map(statements, Printer.statement), Doc.hardline), { width: 100 })
+  CorePrinter.print(Doc.join(Array.map(statements, Printer.statement), Doc.hardline), { width: 100 })
 
 const printExpression = (expression: Ast.Expression): string =>
   CorePrinter.print(Printer.expression(expression), { width: 100 })
@@ -62,8 +62,8 @@ const ns = input("ns", Type.list(Type.int32), "number[]", "[3, 1, 4, 1, 5]")
 const bigs = input("bigs", Type.list(Type.int64), "bigint[]", "[3n, 1n, 4n]")
 const words = input("words", Type.list(Type.string), "string[]", '["a", "bb"]')
 
-const x = Abstract.variable("x", Type.float32)
-const n = Abstract.variable("n", Type.int32)
+const firstVariable = Abstract.variable("x", Type.float32)
+const secondVariable = Abstract.variable("n", Type.int32)
 const big = Abstract.variable("big", Type.int64)
 const acc = Abstract.variable("acc", Type.float32)
 const total = Abstract.variable("total", Type.int64)
@@ -77,13 +77,19 @@ const cases: ReadonlyArray<{
 }> = [
   {
     name: "map over an array",
-    expr: Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, Abstract.float(2, Type.float32)))),
+    expr: Abstract.map(
+      xs.variable,
+      Abstract.lambda([firstVariable], Abstract.mul(firstVariable, Abstract.float(2, Type.float32)))
+    ),
     inputs: [xs],
     expected: "2,-4,6,1"
   },
   {
     name: "map over a list with integer division",
-    expr: Abstract.map(ns.variable, Abstract.lambda([n], Abstract.binary(n, "/", Abstract.int(2)))),
+    expr: Abstract.map(
+      ns.variable,
+      Abstract.lambda([secondVariable], Abstract.binary(secondVariable, "/", Abstract.int(2)))
+    ),
     inputs: [ns],
     expected: "1,0,2,0,2"
   },
@@ -95,7 +101,11 @@ const cases: ReadonlyArray<{
   },
   {
     name: "fold",
-    expr: Abstract.fold(xs.variable, Abstract.float(0, Type.float32), Abstract.lambda([acc, x], Abstract.add(acc, x))),
+    expr: Abstract.fold(
+      xs.variable,
+      Abstract.float(0, Type.float32),
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
+    ),
     inputs: [xs],
     expected: "2.5"
   },
@@ -112,9 +122,9 @@ const cases: ReadonlyArray<{
   {
     name: "a fold of a map, which hoists the map's loop",
     expr: Abstract.fold(
-      Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, x))),
+      Abstract.map(xs.variable, Abstract.lambda([firstVariable], Abstract.mul(firstVariable, firstVariable))),
       Abstract.float(0, Type.float32),
-      Abstract.lambda([acc, x], Abstract.add(acc, x))
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
     ),
     inputs: [xs],
     expected: "14.25"
@@ -122,7 +132,7 @@ const cases: ReadonlyArray<{
 ]
 
 const log = Abstract.variable("log", Type.fn([Type.int32], Type.bool))
-const each = Abstract.iterate(ns.variable, Abstract.lambda([n], Abstract.call(log, [n])))
+const each = Abstract.iterate(ns.variable, Abstract.lambda([secondVariable], Abstract.call(log, [secondVariable])))
 
 const iterate = (lowerer: TypeScriptLowerer) =>
   Lowering.lowerStatements(lowerer, [each], {
@@ -158,12 +168,12 @@ const lowerers: ReadonlyArray<TypeScriptLowerer> = [TypeScript.lowerer, declinin
 // string, then the iterate cases, which log what they visit.
 const program = Effect.fn("program")(function* () {
   const values = yield* Effect.forEach(
-    Arr.flatMap(cases, ({ expr, inputs }) => Arr.map(lowerers, (lowerer) => ({ lowerer, expr, inputs }))),
+    Array.flatMap(cases, ({ expr, inputs }) => Array.map(lowerers, (lowerer) => ({ lowerer, expr, inputs }))),
     ({ lowerer, expr, inputs }) =>
       Effect.map(lower(lowerer, expr, inputs), (lowered) =>
         [
           "(() => {",
-          ...Arr.map(inputs, (i) => `const ${i.variable.hint}: ${i.type} = ${i.init};`),
+          ...Array.map(inputs, (item) => `const ${item.variable.hint}: ${item.type} = ${item.init};`),
           printStatements(lowered.statements),
           `return String(${printExpression(lowered.value)});`,
           "})()"
@@ -187,6 +197,7 @@ const program = Effect.fn("program")(function* () {
       ),
     { concurrency: 1 }
   )
+
   return `const results: string[] = [\n${[...values, ...effects].join(",\n")}\n];\nresults;\n`
 })
 
@@ -202,7 +213,7 @@ layer(NodeServices.layer, { concurrent: false })("Lowering in TypeScript", (node
         }).outputText
         const output = yield* run(`${javaScript}\nconsole.log(results.join("\\n"));\n`)
         expect(output).toBe(
-          [...Arr.flatMap(cases, ({ expected }) => [expected, expected]), "7,8", "7,8", ""].join("\n")
+          [...Array.flatMap(cases, ({ expected }) => [expected, expected]), "7,8", "7,8", ""].join("\n")
         )
       }),
     TypeScriptSyntax.checkTimeout

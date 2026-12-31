@@ -4,7 +4,7 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Context from "effect/Context"
 import * as Schema from "effect/Schema"
 
@@ -60,8 +60,8 @@ export type CapabilitySet = { readonly [K in Capability]: boolean }
  * @category constructors
  */
 export const make = (supported: Iterable<Capability>): CapabilitySet => {
-  const set = Arr.fromIterable(supported)
-  const has = (capability: Capability) => Arr.contains(set, capability)
+  const set = Array.fromIterable(supported)
+  const has = (capability: Capability) => Array.contains(set, capability)
   return {
     recursion: has("recursion"),
     strings: has("strings"),
@@ -86,8 +86,8 @@ export const make = (supported: Iterable<Capability>): CapabilitySet => {
  * @category constructors
  */
 export const allExcept = (without: Iterable<Capability>): CapabilitySet => {
-  const excluded = Arr.fromIterable(without)
-  return make(Arr.filter(Capability.literals, (key) => !Arr.contains(excluded, key)))
+  const excluded = Array.fromIterable(without)
+  return make(Array.filter(Capability.literals, (key) => !Array.contains(excluded, key)))
 }
 
 /**

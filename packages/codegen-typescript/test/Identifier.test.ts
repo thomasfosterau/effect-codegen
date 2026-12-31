@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Identifier from "@thomasfosterau/effect-codegen-typescript/Identifier"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
 import * as TypeScriptSyntax from "./utils/TypeScriptSyntax.ts"
@@ -18,12 +18,12 @@ const reason = (result: Result.Result<unknown, { readonly reason: string }>): st
 describe("Identifier", () => {
   it("accepts JavaScript's identifier characters", ({ expect }) => {
     expect(
-      Arr.map(["value", "$el", "_private", "café", "日本", "x\u200Cy", "℮"], (name) => ok(Identifier.make(name)))
+      Array.map(["value", "$el", "_private", "café", "日本", "x\u200Cy", "℮"], (name) => ok(Identifier.make(name)))
     ).toEqual(["value", "$el", "_private", "café", "日本", "x\u200Cy", "℮"])
   })
 
   it("refuses names that aren't identifiers", ({ expect }) => {
-    expect(Arr.map(["", "1st", "a-b", "a b", "😀"], (name) => reason(Identifier.make(name)))).toEqual([
+    expect(Array.map(["", "1st", "a-b", "a b", "😀"], (name) => reason(Identifier.make(name)))).toEqual([
       "empty",
       "invalidStart",
       "invalidCharacter",
@@ -33,7 +33,7 @@ describe("Identifier", () => {
   })
 
   it("refuses every reserved word as a binding, but not as a name", () => {
-    Arr.forEach(Arr.fromIterable(Identifier.reservedWords), (word) => {
+    Array.forEach(Array.fromIterable(Identifier.reservedWords), (word) => {
       assert.strictEqual(reason(Identifier.make(word)), "reserved")
       assert.strictEqual(ok(Identifier.makeName(word)), word)
     })
@@ -41,12 +41,12 @@ describe("Identifier", () => {
 
   it("accepts contextual keywords, which can be bound", ({ expect }) => {
     const contextual = ["as", "async", "of", "get", "set", "type", "from", "declare", "readonly", "keyof", "satisfies"]
-    expect(Arr.map(contextual, (name) => ok(Identifier.make(name)))).toEqual(contextual)
+    expect(Array.map(contextual, (name) => ok(Identifier.make(name)))).toEqual(contextual)
   })
 
   it("parses every reserved word as a property name and refuses it as a binding", ({ expect }) => {
-    const words = Arr.fromIterable(Identifier.reservedWords)
-    const names = Arr.map(words, (word) => Printer.print(Identifier.print(valid(Identifier.makeName(word)))))
+    const words = Array.fromIterable(Identifier.reservedWords)
+    const names = Array.map(words, (word) => Printer.print(Identifier.print(valid(Identifier.makeName(word)))))
     expect(
       TypeScriptSyntax.errors({
         "names.ts": names
@@ -55,7 +55,7 @@ describe("Identifier", () => {
       })
     ).toEqual([])
     // The parser or checker reports a binding of each reserved word.
-    Arr.forEach(words, (word) => {
+    Array.forEach(words, (word) => {
       expect(TypeScriptSyntax.errors({ "binding.ts": `export {}; let ${word} = 1` }), word).not.toEqual([])
     })
   })

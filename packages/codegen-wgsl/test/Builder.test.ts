@@ -2,15 +2,15 @@ import { assert, describe, expect, it } from "@effect/vitest"
 import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
 import * as Printer from "@thomasfosterau/effect-codegen-wgsl/Printer"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Option from "effect/Option"
 import { animate } from "./crowd.ts"
 import { hasValidator, invalid } from "./validate.ts"
 
-const show = (e: { readonly node: Parameters<typeof Printer.expression>[0] }) =>
-  CorePrinter.print(Printer.expression(e.node), { width: 200 })
+const show = (entry: { readonly node: Parameters<typeof Printer.expression>[0] }) =>
+  CorePrinter.print(Printer.expression(entry.node), { width: 200 })
 
 const link = (label: string, entries: ReadonlyArray<W.Entry>) => Effect.map(W.compile(label, entries), W.print)
 
@@ -41,9 +41,9 @@ const reduceSum = W.compute(
   },
   function* ({ gid, lid, wid }) {
     const { input, partials } = reduction.$
-    const n = yield* W.let("n", W.arrayLength(input))
+    const expr = yield* W.let("n", W.arrayLength(input))
     const value = yield* W.var("value", W.f32(0))
-    yield* W.if(gid.x.lt(n), function* () {
+    yield* W.if(gid.x.lt(expr), function* () {
       yield* W.assign(value, input.at(gid.x))
     })
     yield* W.assign(scratch.at(lid), value)
@@ -74,17 +74,23 @@ const histogram = W.group(0, {
 })
 const local = W.workgroup("local", W.array(W.atomic(W.u32), BINS))
 
-const binOf = W.fn("binOf", [["x", W.f32]], W.u32, function* (x) {
+const binOf = W.fn("binOf", [["x", W.f32]], W.u32, function* (expr) {
   const { hi, lo } = histogram.$.params.$
-  const t = yield* W.let("t", W.saturate(x.sub(lo).div(hi.sub(lo))))
-  return W.min(W.u32(t.mul(BINS)), BINS - 1)
+  const letResult = yield* W.let("t", W.saturate(expr.sub(lo).div(hi.sub(lo))))
+
+  return W.min(W.u32(letResult.mul(BINS)), BINS - 1)
 })
 
-const addFloat = W.fn("addFloat", [["x", W.f32]], W.nothing, function* (x) {
+const addFloat = W.fn("addFloat", [["x", W.f32]], W.nothing, function* (expr) {
   const total = histogram.$.total
   yield* W.loop(function* () {
     const old = yield* W.let("old", W.atomicLoad(total))
-    const swap = yield* W.atomicCompareExchangeWeak("swap", total, old, W.bitcast(W.u32, W.bitcast(W.f32, old).add(x)))
+    const swap = yield* W.atomicCompareExchangeWeak(
+      "swap",
+      total,
+      old,
+      W.bitcast(W.u32, W.bitcast(W.f32, old).add(expr))
+    )
     yield* W.if(swap.exchanged, function* () {
       yield* W.break
     })
@@ -97,9 +103,9 @@ const count = W.compute(
   function* ({ gid, lid }) {
     const { bins, values } = histogram.$
     yield* W.if(gid.x.lt(W.arrayLength(values)), function* () {
-      const x = yield* W.let("x", values.at(gid.x))
-      yield* W.exec(W.atomicAdd(local.at(binOf(x)), 1))
-      yield* addFloat(x)
+      const expr = yield* W.let("x", values.at(gid.x))
+      yield* W.exec(W.atomicAdd(local.at(binOf(expr)), 1))
+      yield* addFloat(expr)
     })
     yield* W.workgroupBarrier
     yield* W.exec(W.atomicAdd(bins.at(lid), W.atomicLoad(local.at(lid))))
@@ -114,8 +120,11 @@ const indirect = W.group(0, {
 const BLOCK = W.override("BLOCK", W.u32, { default: 64 })
 
 const size = W.compute("size", { workgroupSize: 1 }, function* () {
-  const n = yield* W.let("n", W.atomicLoad(indirect.$.live))
-  yield* W.assign(indirect.$.dispatch, W.DispatchIndirectArgs.make({ x: n.add(BLOCK.sub(1)).div(BLOCK), y: 1, z: 1 }))
+  const expr = yield* W.let("n", W.atomicLoad(indirect.$.live))
+  yield* W.assign(
+    indirect.$.dispatch,
+    W.DispatchIndirectArgs.make({ x: expr.add(BLOCK.sub(1)).div(BLOCK), y: 1, z: 1 })
+  )
 })
 
 const shaders = [
@@ -128,8 +137,8 @@ const shaders = [
 describe("Builder", () => {
   describe("expressions", () => {
     it("lifts numbers to the type they meet", () => {
-      const i = W.u32(3)
-      expect(show(i.add(1))).toBe("3u + 1u")
+      const expr = W.u32(3)
+      expect(show(expr.add(1))).toBe("3u + 1u")
       expect(show(W.f32(2).mul(3))).toBe("2.0 * 3.0")
       expect(show(W.vec3f(1, 2, 3).add(1))).toBe("vec3<f32>(1.0, 2.0, 3.0) + 1.0")
       expect(show(W.vec3f(1, 2, 3).lt(1))).toBe("vec3<f32>(1.0, 2.0, 3.0) < vec3<f32>(1.0)")
@@ -137,25 +146,25 @@ describe("Builder", () => {
     })
 
     it("types swizzles, members and elements", () => {
-      const v = W.vec4f(1, 2, 3, 4)
-      expect(v.swizzle("zyx").type.wgsl).toBe("vec3<f32>")
-      expect(v.w.type.wgsl).toBe("f32")
+      const expr = W.vec4f(1, 2, 3, 4)
+      expect(expr.swizzle("zyx").type.wgsl).toBe("vec3<f32>")
+      expect(expr.w.type.wgsl).toBe("f32")
       expect(W.mat3x3f().at(1).type.wgsl).toBe("vec3<f32>")
       expect(show(W.arrayOf(W.u32, [1, 2]).at(1))).toBe("array<u32, 2>(1u, 2u)[1u]")
     })
 
     it("types matrix arithmetic", () => {
-      const m = W.mat3x3f()
-      expect(m.mul(W.vec3f(1)).type.wgsl).toBe("vec3<f32>")
-      expect(m.mul(m).type.wgsl).toBe("mat3x3<f32>")
-      expect(m.add(m).type.wgsl).toBe("mat3x3<f32>")
-      expect(m.mul(2).type.wgsl).toBe("mat3x3<f32>")
+      const expr = W.mat3x3f()
+      expect(expr.mul(W.vec3f(1)).type.wgsl).toBe("vec3<f32>")
+      expect(expr.mul(expr).type.wgsl).toBe("mat3x3<f32>")
+      expect(expr.add(expr).type.wgsl).toBe("mat3x3<f32>")
+      expect(expr.mul(2).type.wgsl).toBe("mat3x3<f32>")
     })
 
     it("brackets only where WGSL needs it", () => {
-      const a = W.u32(1)
-      expect(show(a.and(2).or(4))).toBe("(1u & 2u) | 4u")
-      expect(show(a.add(2).mul(3))).toBe("(1u + 2u) * 3u")
+      const expr = W.u32(1)
+      expect(show(expr.and(2).or(4))).toBe("(1u & 2u) | 4u")
+      expect(show(expr.add(2).mul(3))).toBe("(1u + 2u) * 3u")
       expect(show(W.truth(true).and(false).or(true))).toBe("(true && false) || true")
     })
 
@@ -170,16 +179,16 @@ describe("Builder", () => {
 
   describe("layout", () => {
     it("follows WGSL's alignment rules", () => {
-      const S = W.struct("S", { a: W.f32, b: W.vec3f, c: W.vec2f, d: W.mat3x3f, e: W.array(W.vec3f, 2) })
-      const l = W.layout(S)
-      expect(l.members?.map((m) => [m.name, m.offset])).toEqual([
+      const structType = W.struct("S", { a: W.f32, b: W.vec3f, c: W.vec2f, d: W.mat3x3f, e: W.array(W.vec3f, 2) })
+      const layout = W.layout(structType)
+      expect(layout.members?.map((member) => [member.name, member.offset])).toEqual([
         ["a", 0],
         ["b", 16],
         ["c", 32],
         ["d", 48],
         ["e", 96]
       ])
-      expect([l.size, l.align]).toEqual([Option.some(128), 16])
+      expect([layout.size, layout.align]).toEqual([Option.some(128), 16])
       expect(W.layout(W.array(W.vec3f)).stride).toBe(16)
       expect(W.layout(W.array(W.vec3f)).size).toEqual(Option.none())
     })
@@ -189,11 +198,15 @@ describe("Builder", () => {
     it.effect("links only what entry points reach, each once, dependencies first", () =>
       Effect.gen(function* () {
         const linked = yield* W.compile("crowd", [animate])
-        const names = linked.module.declarations.map((d) => ("name" in d ? d.name.text : d._tag))
+        const names = linked.module.declarations.map((declaration) =>
+          "name" in declaration ? declaration.name.text : declaration._tag
+        )
         expect(names.indexOf("Person")).toBeLessThan(names.indexOf("stateOf"))
         expect(names.indexOf("stateOf")).toBeLessThan(names.indexOf("animate"))
-        expect(Arr.dedupe(names)).toEqual(names)
-        expect(linked.bindings.map((b) => [b.binding, b.name, b.resource, b.entries])).toEqual([
+        expect(Array.dedupe(names)).toEqual(names)
+        expect(
+          linked.bindings.map((binding) => [binding.binding, binding.name, binding.resource, binding.entries])
+        ).toEqual([
           [0, "frame", "uniform", ["animate"]],
           [1, "people", "read-only-storage", ["animate"]],
           [2, "states", "storage", ["animate"]],
@@ -207,9 +220,9 @@ describe("Builder", () => {
       Effect.gen(function* () {
         const out = W.group(1, { out: W.storage(W.array(W.u32), "read_write") })
         const main = W.compute("main", { workgroupSize: 1 }, function* () {
-          const a = yield* W.let("a", W.u32(1))
-          const b = yield* W.let("a", a.add(1))
-          yield* W.assign(out.$.out.at(0), b)
+          const firstExpr = yield* W.let("a", W.u32(1))
+          const secondExpr = yield* W.let("a", firstExpr.add(1))
+          yield* W.assign(out.$.out.at(0), secondExpr)
         })
         const source = yield* link("rename", [main])
         expect(source).toContain("let a_2 = a + 1u;")
@@ -230,7 +243,7 @@ describe("Builder", () => {
       Effect.gen(function* () {
         // Typed as any type, so the mismatch reaches the builder.
         const returns: W.WType = W.f32
-        const half = W.fn("half", [["x", W.u32]], returns, (x) => x.div(2))
+        const half = W.fn("half", [["x", W.u32]], returns, (expr) => expr.div(2))
         const out = W.group(0, { out: W.storage(W.array(W.f32), "read_write") })
         const main = W.compute("main", { workgroupSize: 1 }, function* () {
           yield* W.assign(out.$.out.at(0), half(4))
@@ -241,11 +254,11 @@ describe("Builder", () => {
 
     it.effect("refuses two declarations with one name", () =>
       Effect.gen(function* () {
-        const a = W.constant("K", W.u32(1))
-        const b = W.constant("K", W.u32(2))
+        const firstExpr = W.constant("K", W.u32(1))
+        const secondExpr = W.constant("K", W.u32(2))
         const out = W.group(0, { out: W.storage(W.array(W.u32), "read_write") })
         const main = W.compute("main", { workgroupSize: 1 }, function* () {
-          yield* W.assign(out.$.out.at(0), a.add(b))
+          yield* W.assign(out.$.out.at(0), firstExpr.add(secondExpr))
         })
         expect(yield* failure(W.compile("clash", [main]))).toContain("two declarations are named K")
       })
@@ -253,10 +266,10 @@ describe("Builder", () => {
 
     it.effect("refuses two bindings in one slot", () =>
       Effect.gen(function* () {
-        const a = W.group(0, { a: W.storage(W.array(W.u32), "read_write") })
-        const b = W.group(0, { b: W.storage(W.array(W.u32), "read_write") })
+        const firstGroup = W.group(0, { a: W.storage(W.array(W.u32), "read_write") })
+        const secondGroup = W.group(0, { b: W.storage(W.array(W.u32), "read_write") })
         const main = W.compute("main", { workgroupSize: 1 }, function* () {
-          yield* W.assign(a.$.a.at(0), b.$.b.at(0))
+          yield* W.assign(firstGroup.$.a.at(0), secondGroup.$.b.at(0))
         })
         expect(yield* failure(W.compile("slots", [main]))).toContain("@group(0) @binding(0) holds two bindings")
       })
@@ -273,7 +286,7 @@ describe("Builder", () => {
       })
     )
 
-    Arr.forEach(shaders, ([label, entries]) =>
+    Array.forEach(shaders, ([label, entries]) =>
       it.effect(`prints the ${label} shader`, (ctx) =>
         Effect.gen(function* () {
           const source = yield* link(label, entries)

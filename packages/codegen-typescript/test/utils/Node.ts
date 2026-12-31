@@ -19,6 +19,7 @@ export const run = (source: string) =>
       const handle = yield* ChildProcess.make("node", [file])
       const output = yield* handle.all.pipe(Stream.decodeText(), Stream.mkString)
       const exitCode = yield* handle.exitCode
+
       assert.strictEqual(exitCode, 0, `${output}\n${source}`)
       return output
     })

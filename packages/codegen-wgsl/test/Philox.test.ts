@@ -1,7 +1,7 @@
 import { describe, it } from "@effect/vitest"
 import * as Philox from "@thomasfosterau/effect-codegen-wgsl/Philox"
 import * as W from "@thomasfosterau/effect-codegen-wgsl/Builder"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { hasValidator, invalid } from "./validate.ts"
 
@@ -19,7 +19,7 @@ describe("Philox", () => {
     })
   )
 
-  Arr.forEach(kernels, ([label, entry]) =>
+  Array.forEach(kernels, ([label, entry]) =>
     it.effect(`prints the ${label} kernel`, (ctx) =>
       Effect.gen(function* () {
         const source = yield* link(label, entry)

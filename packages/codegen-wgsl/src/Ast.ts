@@ -8,7 +8,7 @@
  */
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Schema from "effect/Schema"
 import { WgslIdentifier } from "./Identifier.ts"
 
@@ -649,7 +649,7 @@ export class Var extends Schema.TaggedClass<Var, { readonly Var: unique symbol }
     ...Trivia.fields
   }).check(
     Schema.makeFilter(
-      (v) => v.type !== undefined || v.value !== undefined || "a var needs a type, an initializer or both",
+      (value) => value.type !== undefined || value.value !== undefined || "a var needs a type, an initializer or both",
       {
         identifier: "VarTypeOrValue",
         title: "typed or initialized var",
@@ -806,9 +806,9 @@ export class Switch extends Schema.TaggedClass<Switch, { readonly Switch: unique
     ...Trivia.fields
   }).check(
     Schema.makeFilter(
-      (s) =>
-        Arr.flatMap(s.clauses, (c) => Arr.filter(c.selectors, (sel) => sel === "default")).length === 1 ||
-        "a switch needs exactly one default selector",
+      (state) =>
+        Array.flatMap(state.clauses, (clause) => Array.filter(clause.selectors, (sel) => sel === "default")).length ===
+          1 || "a switch needs exactly one default selector",
       { identifier: "SwitchDefault", title: "one default", description: "a switch with exactly one default selector" }
     )
   )

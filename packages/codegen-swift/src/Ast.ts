@@ -9,8 +9,8 @@
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import { SwiftIdentifier } from "./Identifier.ts"
 
@@ -27,7 +27,7 @@ const StmtRef = Schema.suspend((): Schema.Schema<Stmt> => Stmt)
  * @category expressions
  */
 export const DollarIdentifier = Schema.String.check(
-  Schema.makeFilter((s) => /^\$[0-9]+$/.test(s) || "a shorthand parameter is `$` and digits", {
+  Schema.makeFilter((text) => /^\$[0-9]+$/.test(text) || "a shorthand parameter is `$` and digits", {
     identifier: "DollarIdentifier",
     title: "shorthand parameter",
     description: "a closure shorthand parameter such as $0"
@@ -2119,8 +2119,8 @@ export const string = (
   options?: { readonly multiline?: boolean; readonly raw?: boolean }
 ): StringLiteralExpr =>
   new StringLiteralExpr({
-    segments: Arr.map(parts, (part) =>
-      P.isString(part)
+    segments: Array.map(parts, (part) =>
+      Predicate.isString(part)
         ? new StringSegment({ content: new Literal.StringLiteral({ value: part }) })
         : part instanceof ExpressionSegment
           ? part
@@ -2137,7 +2137,7 @@ export const string = (
  */
 export const typeNamed = (
   name: CoreIdentifier.Identifier | TypeKeyword,
-  genericArguments?: Arr.NonEmptyReadonlyArray<Type>
+  genericArguments?: Array.NonEmptyReadonlyArray<Type>
 ): IdentifierType =>
   genericArguments === undefined ? new IdentifierType({ name }) : new IdentifierType({ name, genericArguments })
 
@@ -2185,7 +2185,7 @@ export const call = (
   args: ReadonlyArray<Expr | readonly [CoreIdentifier.Identifier, Expr]> = [],
   trailingClosure?: ClosureExpr
 ): FunctionCallExpr => {
-  const labeled = Arr.map(args, (arg) =>
+  const labeled = Array.map(args, (arg) =>
     "_tag" in arg ? new LabeledExpr({ expression: arg }) : new LabeledExpr({ label: arg[0], expression: arg[1] })
   )
   return trailingClosure === undefined

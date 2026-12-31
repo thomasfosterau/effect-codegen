@@ -1,10 +1,10 @@
 // Checks printed source with the TypeScript compiler's parser, in-process, so
 // the check needs no external tool and runs everywhere.
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import ts from "typescript"
 
 const options: ts.CompilerOptions = {
@@ -43,16 +43,16 @@ const isGrammarError = (diagnostic: ts.Diagnostic): boolean =>
  * syntax and grammar errors as `file:line:column: TScode: message`. An empty
  * array means every file parsed.
  */
-export const errors = (sources: R.ReadonlyRecord<string, string>): ReadonlyArray<string> => {
+export const errors = (sources: Record.ReadonlyRecord<string, string>): ReadonlyArray<string> => {
   const host = ts.createCompilerHost(options)
-  const files = R.map(sources, (text, name) => ts.createSourceFile(name, text, ts.ScriptTarget.ESNext, true))
+  const files = Record.map(sources, (text, name) => ts.createSourceFile(name, text, ts.ScriptTarget.ESNext, true))
   const program = ts.createProgram({
-    rootNames: R.keys(sources),
+    rootNames: Record.keys(sources),
     options,
-    host: { ...host, getSourceFile: (name) => files[name], fileExists: (name) => R.has(files, name) }
+    host: { ...host, getSourceFile: (name) => files[name], fileExists: (name) => Record.has(files, name) }
   })
-  return Arr.map(
-    Arr.filter([...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()], isGrammarError),
+  return Array.map(
+    Array.filter([...program.getSyntacticDiagnostics(), ...program.getSemanticDiagnostics()], isGrammarError),
     describe
   )
 }
@@ -71,7 +71,9 @@ const valueOf = (node: ts.Expression): Option.Option<LiteralValue> => {
     return Option.some(BigInt(node.text.slice(0, -1)))
   }
   return ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.MinusToken
-    ? Option.flatMap(valueOf(node.operand), (operand) => (P.isString(operand) ? Option.none() : Option.some(-operand)))
+    ? Option.flatMap(valueOf(node.operand), (operand) =>
+        Predicate.isString(operand) ? Option.none() : Option.some(-operand)
+      )
     : Option.none()
 }
 
@@ -114,32 +116,32 @@ export const checkTimeout = 60_000
  * the TypeScript compiler, in strict mode against the standard library, and
  * returns every error.
  */
-export const checkErrors = (sources: R.ReadonlyRecord<string, string>): ReadonlyArray<string> => {
+export const checkErrors = (sources: Record.ReadonlyRecord<string, string>): ReadonlyArray<string> => {
   const host = ts.createCompilerHost(checkOptions)
   // Absolute paths, so relative imports between the sources resolve.
-  const files = R.fromEntries(
-    Arr.map(R.toEntries(sources), ([name, text]) => {
+  const files = Record.fromEntries(
+    Array.map(Record.toEntries(sources), ([name, text]) => {
       const path = `/virtual/${name}`
       return [path, ts.createSourceFile(path, text, ts.ScriptTarget.ESNext, true)] as const
     })
   )
   const program = ts.createProgram({
-    rootNames: R.keys(files),
+    rootNames: Record.keys(files),
     options: checkOptions,
     host: {
       ...host,
       getSourceFile: (name, languageVersion) =>
-        Option.getOrElse(R.get(files, name), () => host.getSourceFile(name, languageVersion)),
-      fileExists: (name) => R.has(files, name) || host.fileExists(name),
+        Option.getOrElse(Record.get(files, name), () => host.getSourceFile(name, languageVersion)),
+      fileExists: (name) => Record.has(files, name) || host.fileExists(name),
       directoryExists: (name) => name.startsWith("/virtual") || (host.directoryExists?.(name) ?? false)
     }
   })
-  return Arr.map(ts.getPreEmitDiagnostics(program), describe)
+  return Array.map(ts.getPreEmitDiagnostics(program), describe)
 }
 
 const jsxLineBreak = /\r\n|[\r\n\u2028\u2029]/
 const jsxEntity = /&(?:amp|lt|gt|quot|#(\d+));/g
-const namedEntities: R.ReadonlyRecord<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"' }
+const namedEntities: Record.ReadonlyRecord<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"' }
 
 const decodeEntities = (text: string): string =>
   text.replace(jsxEntity, (entity, code?: string) =>
@@ -156,13 +158,13 @@ const unparenthesized = (node: ts.Expression): ts.Expression =>
 const cleanJsxText = (raw: string): string => {
   const lines = raw.split(jsxLineBreak)
   const lastNonBlank = Option.getOrElse(
-    Arr.findLastIndex(lines, (line) => !isBlank(line)),
+    Array.findLastIndex(lines, (line) => !isBlank(line)),
     () => 0
   )
-  return Arr.map(lines, (line, i) => {
-    const start = i === 0 ? line : line.replace(/^[\s\u0085\u200B]+/u, "")
-    const trimmed = i === lines.length - 1 ? start : start.replace(/[\s\u0085\u200B]+$/u, "")
-    return trimmed === "" ? "" : i === lastNonBlank ? trimmed : `${trimmed} `
+  return Array.map(lines, (line, index) => {
+    const start = index === 0 ? line : line.replace(/^[\s\u0085\u200B]+/u, "")
+    const trimmed = index === lines.length - 1 ? start : start.replace(/[\s\u0085\u200B]+$/u, "")
+    return trimmed === "" ? "" : index === lastNonBlank ? trimmed : `${trimmed} `
   }).join("")
 }
 
@@ -178,7 +180,7 @@ export const jsxChildText = (source: string): Option.Option<string> => {
   const expression = unparenthesized(statement.expression)
   if (!ts.isJsxElement(expression)) return Option.none()
   return Option.some(
-    Arr.map(expression.children, (child) =>
+    Array.map(expression.children, (child) =>
       ts.isJsxText(child)
         ? decodeEntities(cleanJsxText(child.text))
         : ts.isJsxExpression(child) && child.expression !== undefined && ts.isStringLiteral(child.expression)

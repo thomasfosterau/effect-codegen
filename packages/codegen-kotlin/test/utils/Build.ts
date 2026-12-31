@@ -4,11 +4,11 @@ import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-kotlin/Identifier"
 import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Array from "effect/Array"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as Str from "effect/String"
+import * as String from "effect/String"
 
 /** A Kotlin identifier the test knows is valid. */
 export const id = (name: string): CoreIdentifier.Identifier =>
@@ -18,18 +18,19 @@ export const id = (name: string): CoreIdentifier.Identifier =>
 export type Arg = Ast.Type | Ast.TypeArgument
 
 const arg = (value: Arg): Ast.TypeArgument =>
-  P.isTagged(value, "TypeProjection") || P.isTagged(value, "StarProjection")
+  Predicate.isTagged(value, "TypeProjection") || Predicate.isTagged(value, "StarProjection")
     ? value
     : new Ast.TypeProjection({ variance: "invariant", type: value })
 
 /** A named type: `type("Map", string, int)` is `Map<String, Int>`; dots qualify it. */
 export const type = (name: string, ...args: ReadonlyArray<Arg>): Ast.UserType => {
-  const parts = Str.split(name, ".")
+  const parts = String.split(name, ".")
   const last = parts.length - 1
   return new Ast.UserType({
-    segments: Arr.map(
+    segments: Array.map(
       parts,
-      (part, i) => new Ast.SimpleUserType({ name: id(part), typeArguments: i === last ? Arr.map(args, arg) : [] })
+      (part, index) =>
+        new Ast.SimpleUserType({ name: id(part), typeArguments: index === last ? Array.map(args, arg) : [] })
     )
   })
 }
@@ -49,8 +50,8 @@ export const fn = (
   options?: { readonly receiver?: Ast.Type; readonly isSuspend?: boolean }
 ): Ast.FunctionType => {
   const fields = {
-    parameters: Arr.map(parameters, (parameter) =>
-      P.hasProperty(parameter, "_tag")
+    parameters: Array.map(parameters, (parameter) =>
+      Predicate.hasProperty(parameter, "_tag")
         ? new Ast.FunctionTypeParameter({ type: parameter })
         : new Ast.FunctionTypeParameter({ name: id(parameter[0]), type: parameter[1] })
     ),
@@ -64,8 +65,8 @@ export const fn = (
 
 export const annotation = (name: string): Ast.Annotation => new Ast.Annotation({ type: type(name) })
 
-export const annotated = (names: Arr.NonEmptyReadonlyArray<string>, of: Ast.Type): Ast.AnnotatedType =>
-  new Ast.AnnotatedType({ annotations: Arr.map(names, annotation), type: of })
+export const annotated = (names: Array.NonEmptyReadonlyArray<string>, of: Ast.Type): Ast.AnnotatedType =>
+  new Ast.AnnotatedType({ annotations: Array.map(names, annotation), type: of })
 
 /** A reference to a name. */
 export const name = (text: string): Ast.NameReference => new Ast.NameReference({ name: id(text) })
@@ -90,7 +91,7 @@ export const postfix = (operator: Ast.PostfixExpression["operator"], operand: As
 export type Argument = Ast.Expression | readonly [string, Ast.Expression]
 
 const argument = (value: Argument): Ast.ValueArgument =>
-  P.hasProperty(value, "_tag")
+  Predicate.hasProperty(value, "_tag")
     ? new Ast.ValueArgument({ isSpread: false, expression: value })
     : new Ast.ValueArgument({ name: id(value[0]), isSpread: false, expression: value[1] })
 
@@ -101,9 +102,9 @@ export const call = (
   trailingLambda?: Ast.LambdaExpression
 ): Ast.CallExpression => {
   const fields = {
-    callee: P.isString(callee) ? name(callee) : callee,
+    callee: Predicate.isString(callee) ? name(callee) : callee,
     typeArguments: [],
-    arguments: Arr.map(args, argument)
+    arguments: Array.map(args, argument)
   }
   return trailingLambda === undefined
     ? new Ast.CallExpression(fields)
@@ -116,7 +117,11 @@ export const dot = (
   selector: string | Ast.CallExpression,
   operator: "." | "?." = "."
 ): Ast.QualifiedExpression =>
-  new Ast.QualifiedExpression({ receiver, operator, selector: P.isString(selector) ? name(selector) : selector })
+  new Ast.QualifiedExpression({
+    receiver,
+    operator,
+    selector: Predicate.isString(selector) ? name(selector) : selector
+  })
 
 /** A lambda; parameters are names. */
 export const lambda = (
@@ -124,7 +129,7 @@ export const lambda = (
   ...statements: ReadonlyArray<Ast.Statement>
 ): Ast.LambdaExpression =>
   new Ast.LambdaExpression({
-    parameters: Arr.map(parameters, (parameter) => new Ast.LambdaParameter({ name: id(parameter) })),
+    parameters: Array.map(parameters, (parameter) => new Ast.LambdaParameter({ name: id(parameter) })),
     statements
   })
 

@@ -10,7 +10,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as SourceFile from "@thomasfosterau/effect-codegen/SourceFile"
 import * as Codegen from "effect/Codegen"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import type * as Ast from "./Ast.ts"
 import * as Identifier from "./Identifier.ts"
@@ -51,12 +51,14 @@ const resolver =
  * @category fragments
  */
 export const fromDoc = (build: Build<Doc.Doc>, options?: CorePrinter.Options): Codegen.Fragment =>
-  Codegen.deferred((render) => CorePrinter.print(P.isFunction(build) ? build(resolver(render)) : build, options))
+  Codegen.deferred((render) =>
+    CorePrinter.print(Predicate.isFunction(build) ? build(resolver(render)) : build, options)
+  )
 
 const printing =
   <A>(print: (node: A) => Doc.Doc) =>
   (build: Build<A>, options?: CorePrinter.Options): Codegen.Fragment =>
-    fromDoc((resolve) => print(P.isFunction(build) ? build(resolve) : build), options)
+    fromDoc((resolve) => print(Predicate.isFunction(build) ? build(resolve) : build), options)
 
 /**
  * Prints an expression as a `Codegen` fragment.

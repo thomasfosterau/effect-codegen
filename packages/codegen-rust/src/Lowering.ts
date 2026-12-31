@@ -11,10 +11,10 @@ import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import * as Abstract from "@thomasfosterau/effect-codegen-abstract/Ast"
 import type * as Lowerer from "@thomasfosterau/effect-codegen-abstract/Lowerer"
 import * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Ast from "./Ast.ts"
 import * as Ident from "./Ident.ts"
 
@@ -32,19 +32,19 @@ export const capabilities: Capability.CapabilitySet = Capability.allExcept(["unt
 const known = (name: string): Identifier.Identifier =>
   new Identifier.Identifier({ language: Ident.rules.language, name, text: name })
 
-const segment = (name: string, args?: Arr.NonEmptyReadonlyArray<Ast.Type>): Ast.PathSegment =>
+const segment = (name: string, args?: Array.NonEmptyReadonlyArray<Ast.Type>): Ast.PathSegment =>
   args === undefined
     ? new Ast.PathSegment({ ident: known(name) })
     : new Ast.PathSegment({ ident: known(name), arguments: new Ast.AngleBracketedGenericArguments({ args }) })
 
-const path = (...segments: Arr.NonEmptyReadonlyArray<Ast.PathSegment>): Ast.Path =>
+const path = (...segments: Array.NonEmptyReadonlyArray<Ast.PathSegment>): Ast.Path =>
   new Ast.Path({ leadingColon: false, segments })
 
-const typeNamed = (name: string, args?: Arr.NonEmptyReadonlyArray<Ast.Type>): Ast.Type =>
+const typeNamed = (name: string, args?: Array.NonEmptyReadonlyArray<Ast.Type>): Ast.Type =>
   new Ast.TypePath({ path: path(segment(name, args)) })
 
-const named = (...names: Arr.NonEmptyReadonlyArray<string>): Ast.Expr =>
-  new Ast.ExprPath({ path: path(...Arr.map(names, (name) => segment(name))) })
+const named = (...names: Array.NonEmptyReadonlyArray<string>): Ast.Expr =>
+  new Ast.ExprPath({ path: path(...Array.map(names, (name) => segment(name))) })
 
 const reference = (name: Identifier.Identifier): Ast.Expr =>
   new Ast.ExprPath({ path: path(new Ast.PathSegment({ ident: name })) })
@@ -68,7 +68,7 @@ const binding = (name: Identifier.Identifier, mutable = false): Ast.Pat =>
   mutable ? new Ast.PatIdent({ ident: name, mutable }) : new Ast.PatIdent({ ident: name })
 
 const closure = (inputs: ReadonlyArray<Ast.Pat>, body: Ast.Expr): Ast.Expr =>
-  new Ast.ExprClosure({ inputs: Arr.map(inputs, (pat) => new Ast.ClosureParam({ pat })), body })
+  new Ast.ExprClosure({ inputs: Array.map(inputs, (pat) => new Ast.ClosureParam({ pat })), body })
 
 const block = (stmts: ReadonlyArray<Ast.Stmt>): Ast.Block => new Ast.Block({ stmts })
 
@@ -76,7 +76,7 @@ const statement = (expr: Ast.Expr): Ast.Stmt => new Ast.StmtExpr({ expr, semi: t
 
 // A body that needs statements becomes a block ending in its value.
 const body = (lowered: Lowerer.Lowered<Ast.Stmt, Ast.Expr>): Ast.Expr =>
-  Arr.match(lowered.statements, {
+  Array.match(lowered.statements, {
     onEmpty: () => lowered.value,
     onNonEmpty: (statements) =>
       new Ast.ExprBlock({ block: block([...statements, new Ast.StmtExpr({ expr: lowered.value, semi: false })]) })
@@ -101,11 +101,11 @@ const intSuffix = (type: Type.Type): Option.Option<Ast.IntSuffix> =>
     Match.orElse(() => Option.none())
   )
 
-const isFloat = (type: Type.Type): boolean => P.isTagged(type, "Float32") || P.isTagged(type, "Float64")
+const isFloat = (type: Type.Type): boolean => Predicate.isTagged(type, "Float32") || Predicate.isTagged(type, "Float64")
 
 const float = (value: number, type: Type.Type): Ast.Expr => {
   const magnitude = lit(
-    P.isTagged(type, "Float32")
+    Predicate.isTagged(type, "Float32")
       ? new Ast.LitFloat({ value: new CoreLiteral.FloatLiteral({ value: Math.abs(value) }), suffix: "f32" })
       : new Ast.LitFloat({ value: new CoreLiteral.FloatLiteral({ value: Math.abs(value) }) })
   )
@@ -141,7 +141,7 @@ const lowerType = (type: Type.Type, lower: (type: Type.Type) => Ast.Type): Ast.T
       Optional: (node) => typeNamed("Option", [lower(node.element)]),
       Function: (node): Ast.Type =>
         new Ast.TypeBareFn({
-          inputs: Arr.map(node.parameters, (parameter) => new Ast.BareFnArg({ ty: lower(parameter) })),
+          inputs: Array.map(node.parameters, (parameter) => new Ast.BareFnArg({ ty: lower(parameter) })),
           output: lower(node.result)
         })
     })
@@ -184,14 +184,14 @@ const zero = (type: Type.Type, zeroOf: (type: Type.Type) => Ast.Expr): Ast.Expr 
 // A binding's type annotation, left out for closures, whose types Rust can't
 // spell.
 const annotate = (binder: Lowerer.Binder<Ast.Type>) =>
-  P.isTagged(binder.type, "Function") ? {} : { ty: binder.lowered }
+  Predicate.isTagged(binder.type, "Function") ? {} : { ty: binder.lowered }
 
 // Operations ------------------------------------------------------------------
 
 type Context = Lowerer.OperationContext<Ast.Stmt, Ast.Expr, Ast.Type>
 
 const names = (fn: Lowerer.LoweredLambda<Ast.Stmt, Ast.Expr, Ast.Type>) =>
-  Arr.map(fn.parameters, (parameter) => binding(parameter.name))
+  Array.map(fn.parameters, (parameter) => binding(parameter.name))
 
 // `[T; N]::map` keeps an array an array; a list maps through an iterator.
 const map = (node: Abstract.Map, context: Context): Option.Option<Ast.Expr> => {
@@ -202,7 +202,7 @@ const map = (node: Abstract.Map, context: Context): Option.Option<Ast.Expr> => {
   const fn = context.lambda(node.fn)
   const mapped = closure(names(fn), body(fn.body))
   return Option.some(
-    P.isTagged(Abstract.typeOf(node.source), "Array")
+    Predicate.isTagged(Abstract.typeOf(node.source), "Array")
       ? method(source, "map", [mapped])
       : method(
           method(elements(source, elementOf(node.source)), "map", [mapped]),
@@ -223,7 +223,7 @@ const filter = (node: Abstract.Filter, context: Context): Option.Option<Ast.Expr
   const source = context.lower(node.source)
   const fn = context.lambda(node.predicate)
   const predicate = closure(
-    Arr.map(fn.parameters, (parameter) => new Ast.PatReference({ mutable: false, pat: binding(parameter.name) })),
+    Array.map(fn.parameters, (parameter) => new Ast.PatReference({ mutable: false, pat: binding(parameter.name) })),
     body(fn.body)
   )
   return Option.some(
@@ -237,8 +237,10 @@ const fold = (node: Abstract.Fold, context: Context): Option.Option<Ast.Expr> =>
   }
   const [source, initial] = context.lowerAll([node.source, node.initial])
   const fn = context.lambda(node.fn)
-  return Option.map(Option.all([Option.fromUndefinedOr(source), Option.fromUndefinedOr(initial)]), ([s, i]) =>
-    method(elements(s, elementOf(node.source)), "fold", [i, closure(names(fn), body(fn.body))])
+  return Option.map(
+    Option.all([Option.fromUndefinedOr(source), Option.fromUndefinedOr(initial)]),
+    ([firstExpr, secondExpr]) =>
+      method(elements(firstExpr, elementOf(node.source)), "fold", [secondExpr, closure(names(fn), body(fn.body))])
   )
 }
 
@@ -281,7 +283,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Stmt, Ast.Expr, Ast.Type> = {
   zero: (type, zeroOf) => zero(type, zeroOf),
   lambda: (fn) =>
     new Ast.ExprClosure({
-      inputs: Arr.map(
+      inputs: Array.map(
         fn.parameters,
         (parameter) => new Ast.ClosureParam({ pat: binding(parameter.name), ...annotate(parameter) })
       ),
@@ -322,7 +324,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Stmt, Ast.Expr, Ast.Type> = {
     }),
   if: (cond, whenTrue, whenFalse) =>
     new Ast.StmtExpr({
-      expr: Arr.match(whenFalse, {
+      expr: Array.match(whenFalse, {
         onEmpty: () => new Ast.ExprIf({ cond, thenBranch: block(whenTrue) }),
         onNonEmpty: (stmts) => new Ast.ExprIf({ cond, thenBranch: block(whenTrue), elseBranch: block(stmts) })
       }),

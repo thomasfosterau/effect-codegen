@@ -4,7 +4,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Printer from "@thomasfosterau/effect-codegen-swift/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import { expectParses } from "./utils/swiftc.ts"
 
 const line = (text: string) => new Trivia.LineComment({ text })
@@ -32,7 +32,7 @@ const withComments = CorePrinter.print(
 describe("Swift comments", () => {
   it("prints each kind", () => {
     expect(
-      Arr.map(
+      Array.map(
         [
           line("a note"),
           line(""),
@@ -59,7 +59,8 @@ describe("Swift comments", () => {
   })
 
   it("prints an unbalanced block comment as line comments", () => {
-    expect(Arr.map([block("ends */ early"), block("opens /* forever"), block("*/ /*")], print)).toMatchInlineSnapshot(`
+    expect(Array.map([block("ends */ early"), block("opens /* forever"), block("*/ /*")], print))
+      .toMatchInlineSnapshot(`
       [
         "// ends */ early",
         "// opens /* forever",
@@ -91,6 +92,6 @@ layer(NodeServices.layer)("Swift comments under swiftc", (swiftc) => {
       block("*/ /*"),
       block("a /*/ b")
     ]
-    return expectParses(Arr.map(comments, (c, i) => `${print(c)}\nlet x${i} = 1`).join("\n"))
+    return expectParses(Array.map(comments, (comment, index) => `${print(comment)}\nlet x${index} = 1`).join("\n"))
   })
 })

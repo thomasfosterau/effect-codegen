@@ -1,7 +1,7 @@
 // Prettier's fits-based layout over an explicit work stack, so document depth
 // never reaches the call stack. Loops and mutation are deliberate here.
 import * as Doc from "../Doc.ts"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 
 /** @internal */
@@ -71,7 +71,7 @@ const lineBreak = /\r?\n/
 const trailingWhitespace = /[ \t]+$/
 
 // Columns are code points, so an astral character counts once.
-const stringWidth = (text: string): number => (surrogate.test(text) ? Array.from(text).length : text.length)
+const stringWidth = (text: string): number => (surrogate.test(text) ? globalThis.Array.from(text).length : text.length)
 
 const unindented = new Indentation(undefined, "", 0, 0, 0)
 
@@ -137,7 +137,7 @@ const unused: Command = { indentation: unindented, mode: "break", doc: Doc.empty
 const visit = (doc: Doc.Doc, stack: Array<Doc.Doc>): void => {
   const kids = dispatch(children, doc, unused)
   const pending = kids.filter((kid) => !breaks.has(kid))
-  if (Arr.isArrayNonEmpty(pending)) {
+  if (Array.isArrayNonEmpty(pending)) {
     stack.push(doc)
     for (const kid of pending) stack.push(kid)
     return
@@ -201,10 +201,10 @@ export const layout = (document: Doc.Doc, config: Config): string => {
     Text: (doc) => {
       const [first = "", ...rest] = doc.text.split(lineBreak)
       remaining -= stringWidth(first)
-      return Arr.isArrayNonEmpty(rest) && remaining >= 0
+      return Array.isArrayNonEmpty(rest) && remaining >= 0
     },
     Concat: (doc, command) => {
-      for (let i = doc.docs.length - 1; i >= 0; i--) push(command.mode, doc.docs[i])
+      for (let index = doc.docs.length - 1; index >= 0; index--) push(command.mode, doc.docs[index])
       return false
     },
     Indent: (doc, command) => push(command.mode, doc.doc),
@@ -241,9 +241,9 @@ export const layout = (document: Doc.Doc, config: Config): string => {
   }
 
   const breakLine = (command: Command): void => {
-    if (Arr.isArrayNonEmpty(lineSuffixes)) {
+    if (Array.isArrayNonEmpty(lineSuffixes)) {
       commands.push(command)
-      for (let i = lineSuffixes.length - 1; i >= 0; i--) commands.push(lineSuffixes[i])
+      for (let index = lineSuffixes.length - 1; index >= 0; index--) commands.push(lineSuffixes[index])
       lineSuffixes = []
       return
     }
@@ -265,11 +265,11 @@ export const layout = (document: Doc.Doc, config: Config): string => {
         current = line
         column = stringWidth(line)
       }
-      if (Arr.isArrayNonEmpty(rest) && command.mode === "flat") shouldRemeasure = true
+      if (Array.isArrayNonEmpty(rest) && command.mode === "flat") shouldRemeasure = true
     },
     Concat: (doc, command) => {
-      for (let i = doc.docs.length - 1; i >= 0; i--) {
-        commands.push({ indentation: command.indentation, mode: command.mode, doc: doc.docs[i] })
+      for (let index = doc.docs.length - 1; index >= 0; index--) {
+        commands.push({ indentation: command.indentation, mode: command.mode, doc: doc.docs[index] })
       }
     },
     Indent: (doc, command) => {
@@ -322,8 +322,8 @@ export const layout = (document: Doc.Doc, config: Config): string => {
   while (true) {
     const command = commands.pop()
     if (command === undefined) {
-      if (Arr.isArrayEmpty(lineSuffixes)) break
-      for (let i = lineSuffixes.length - 1; i >= 0; i--) commands.push(lineSuffixes[i])
+      if (Array.isArrayEmpty(lineSuffixes)) break
+      for (let index = lineSuffixes.length - 1; index >= 0; index--) commands.push(lineSuffixes[index])
       lineSuffixes = []
       continue
     }

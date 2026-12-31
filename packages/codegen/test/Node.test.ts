@@ -74,7 +74,7 @@ const operand = (parent: Binary, child: Expr, side: Precedence.Side): string => 
 }
 
 const printLet = (node: Let): string => {
-  const leading = (node.trivia?.leading ?? []).flatMap((c) => Trivia.lines(c).map((line) => `// ${line}\n`))
+  const leading = (node.trivia?.leading ?? []).flatMap((comment) => Trivia.lines(comment).map((line) => `// ${line}\n`))
   return `${leading.join("")}let ${node.name.text} = ${printExpr(node.value)};`
 }
 
@@ -85,15 +85,16 @@ const bin = (op: Binary["op"], left: Expr, right: Expr) => new Binary({ op, left
 describe("node convention", () => {
   it("builds and prints a tree, parenthesising only where grouping needs it", () => {
     const built = Result.gen(function* () {
-      const a = new Name({ id: yield* Identifier.make(rules, "a") })
-      const b = new Name({ id: yield* Identifier.make(rules, "b") })
-      const c = new Name({ id: yield* Identifier.make(rules, "c") })
+      const firstName = new Name({ id: yield* Identifier.make(rules, "a") })
+      const secondName = new Name({ id: yield* Identifier.make(rules, "b") })
+      const thirdName = new Name({ id: yield* Identifier.make(rules, "c") })
+
       return new Let({
         name: yield* Identifier.make(rules, "let"),
         value: bin(
           "-",
-          bin("-", a, bin("-", b, int(1n))),
-          bin("*", bin("+", c, str('x"y')), bin("**", bin("**", int(2n), int(3n)), int(4n)))
+          bin("-", firstName, bin("-", secondName, int(1n))),
+          bin("*", bin("+", thirdName, str('x"y')), bin("**", bin("**", int(2n), int(3n)), int(4n)))
         ),
         trivia: new Trivia.Trivia({
           leading: [new Trivia.DocComment({ text: "Shadows a keyword.\nOn purpose." })],

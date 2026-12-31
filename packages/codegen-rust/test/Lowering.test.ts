@@ -10,7 +10,7 @@ import * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
 import * as Ast from "@thomasfosterau/effect-codegen-rust/Ast"
 import * as Rust from "@thomasfosterau/effect-codegen-rust/Lowering"
 import * as RustPrinter from "@thomasfosterau/effect-codegen-rust/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { variable } from "./support/build.ts"
@@ -37,15 +37,15 @@ const lower = (
   inputs: ReadonlyArray<Input>
 ) =>
   Lowering.lower(lowerer, expr, {
-    bindings: Arr.map(inputs, (i) => [i.variable, variable(i.variable.hint)] as const),
-    reserved: Arr.map(inputs, (i) => i.variable.hint)
+    bindings: Array.map(inputs, (item) => [item.variable, variable(item.variable.hint)] as const),
+    reserved: Array.map(inputs, (item) => item.variable.hint)
   }).pipe(Effect.provideService(Capability.Capabilities, Rust.capabilities))
 
 // The lowered statements and value as one block expression.
 const print = (lowered: Lowerer.Lowered<Ast.Stmt, Ast.Expr>): string =>
   Printer.print(
     RustPrinter.expr(
-      Arr.match(lowered.statements, {
+      Array.match(lowered.statements, {
         onEmpty: () => lowered.value,
         onNonEmpty: (statements) =>
           new Ast.ExprBlock({
@@ -60,8 +60,8 @@ const xs = input("xs", Type.array(Type.float32, 4), "[f32; 4]", "[1.0, -2.0, 3.0
 const ns = input("ns", Type.list(Type.int32), "Vec<i32>", "vec![3, 1, 4, 1, 5]")
 const words = input("words", Type.list(Type.string), "Vec<String>", 'vec!["a".to_string(), "bb".to_string()]')
 
-const x = Abstract.variable("x", Type.float32)
-const n = Abstract.variable("n", Type.int32)
+const firstVariable = Abstract.variable("x", Type.float32)
+const secondVariable = Abstract.variable("n", Type.int32)
 const acc = Abstract.variable("acc", Type.float32)
 const word = Abstract.variable("word", Type.string)
 
@@ -73,19 +73,25 @@ const cases: ReadonlyArray<{
 }> = [
   {
     name: "map over an array",
-    expr: Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, Abstract.float(2, Type.float32)))),
+    expr: Abstract.map(
+      xs.variable,
+      Abstract.lambda([firstVariable], Abstract.mul(firstVariable, Abstract.float(2, Type.float32)))
+    ),
     inputs: [xs],
     expected: "[2.0, -4.0, 6.0, 1.0]"
   },
   {
     name: "map over a list",
-    expr: Abstract.map(ns.variable, Abstract.lambda([n], Abstract.add(n, Abstract.int(1)))),
+    expr: Abstract.map(ns.variable, Abstract.lambda([secondVariable], Abstract.add(secondVariable, Abstract.int(1)))),
     inputs: [ns],
     expected: "[4, 2, 5, 2, 6]"
   },
   {
     name: "filter of copied elements",
-    expr: Abstract.filter(ns.variable, Abstract.lambda([n], Abstract.binary(n, ">", Abstract.int(1)))),
+    expr: Abstract.filter(
+      ns.variable,
+      Abstract.lambda([secondVariable], Abstract.binary(secondVariable, ">", Abstract.int(1)))
+    ),
     inputs: [ns],
     expected: "[3, 4, 5]"
   },
@@ -97,16 +103,20 @@ const cases: ReadonlyArray<{
   },
   {
     name: "fold",
-    expr: Abstract.fold(xs.variable, Abstract.float(0, Type.float32), Abstract.lambda([acc, x], Abstract.add(acc, x))),
+    expr: Abstract.fold(
+      xs.variable,
+      Abstract.float(0, Type.float32),
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
+    ),
     inputs: [xs],
     expected: "2.5"
   },
   {
     name: "a fold of a map, which hoists the map's loop",
     expr: Abstract.fold(
-      Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, x))),
+      Abstract.map(xs.variable, Abstract.lambda([firstVariable], Abstract.mul(firstVariable, firstVariable))),
       Abstract.float(0, Type.float32),
-      Abstract.lambda([acc, x], Abstract.add(acc, x))
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
     ),
     inputs: [xs],
     expected: "14.25"
@@ -117,12 +127,16 @@ const log = Abstract.variable("log", Type.fn([Type.int32], Type.bool))
 
 // `iterate` calling `log` on each element, as a Rust block.
 const iterate = (lowerer: Lowerer.Lowerer<Ast.Stmt, Ast.Expr, Ast.Type>) =>
-  Lowering.lowerStatements(lowerer, [Abstract.iterate(ns.variable, Abstract.lambda([n], Abstract.call(log, [n])))], {
-    bindings: [
-      [ns.variable, variable("ns")],
-      [log, variable("log")]
-    ]
-  }).pipe(
+  Lowering.lowerStatements(
+    lowerer,
+    [Abstract.iterate(ns.variable, Abstract.lambda([secondVariable], Abstract.call(log, [secondVariable])))],
+    {
+      bindings: [
+        [ns.variable, variable("ns")],
+        [log, variable("log")]
+      ]
+    }
+  ).pipe(
     Effect.provideService(Capability.Capabilities, Rust.capabilities),
     Effect.map((statements) => Printer.print(RustPrinter.block(new Ast.Block({ stmts: statements }))))
   )
@@ -148,7 +162,7 @@ describe("Lowering", () => {
       Effect.flip,
       Effect.map((error) =>
         ctx
-          .expect(Arr.map(error.failures, (failure) => failure.message))
+          .expect(Array.map(error.failures, (failure) => failure.message))
           .toEqual(["Rust lacks growableSequences: the type List", "Rust lacks int64: the type Int64"])
       )
     )
@@ -159,12 +173,15 @@ describe("Lowering", () => {
 // with `{:?}`.
 describeRustc("Lowering output", () => {
   const program = Effect.forEach(
-    Arr.flatMap(cases, ({ expr, inputs }) =>
-      Arr.map([Rust.lowerer, declining], (lowerer) => ({ lowerer, expr, inputs }))
+    Array.flatMap(cases, ({ expr, inputs }) =>
+      Array.map([Rust.lowerer, declining], (lowerer) => ({ lowerer, expr, inputs }))
     ),
     ({ lowerer, expr, inputs }) =>
       Effect.map(lower(lowerer, expr, inputs), (lowered) => {
-        const declarations = Arr.map(inputs, (i) => `let ${i.variable.hint}: ${i.type} = ${i.init};`).join(" ")
+        const declarations = Array.map(
+          inputs,
+          (item) => `let ${item.variable.hint}: ${item.type} = ${item.init};`
+        ).join(" ")
         return `format!("{:?}", { ${declarations} ${print(lowered)} }).as_bytes()`
       }),
     { concurrency: 1 }
@@ -174,10 +191,10 @@ describeRustc("Lowering output", () => {
     Effect.gen(function* () {
       const exprs = yield* program
       const decoder = new TextDecoder()
-      const values = Arr.map(yield* Effect.tryPromise({ try: () => evaluateBytes(exprs), catch: String }), (bytes) =>
+      const values = Array.map(yield* Effect.tryPromise({ try: () => evaluateBytes(exprs), catch: String }), (bytes) =>
         decoder.decode(bytes)
       )
-      ctx.expect(values).toEqual(Arr.flatMap(cases, ({ expected }) => [expected, expected]))
+      ctx.expect(values).toEqual(Array.flatMap(cases, ({ expected }) => [expected, expected]))
     })
   )
 

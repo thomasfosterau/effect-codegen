@@ -1,7 +1,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as Identifier from "@thomasfosterau/effect-codegen-csharp/Identifier"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import type * as HashSet from "effect/HashSet"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
@@ -10,7 +10,7 @@ import * as Roslyn from "./utils/Roslyn.ts"
 const text = (name: string) =>
   Result.match(Identifier.make(name), { onSuccess: (id) => id.text, onFailure: (error) => error.reason })
 
-const sorted = (set: HashSet.HashSet<string>) => Arr.sort(Arr.fromIterable(set), Order.String)
+const sorted = (set: HashSet.HashSet<string>) => Array.sort(Array.fromIterable(set), Order.String)
 const keywords = sorted(Identifier.keywords)
 const contextual = sorted(Identifier.contextualKeywords)
 
@@ -35,19 +35,19 @@ const plain = [
 
 describe("Identifier.make", () => {
   it("accepts plain names and common contextual keywords as written", () => {
-    expect(Arr.map(plain, text)).toEqual(plain)
+    expect(Array.map(plain, text)).toEqual(plain)
   })
 
   it("prefixes every keyword with @", () => {
-    expect(Arr.map(keywords, text)).toEqual(Arr.map(keywords, (keyword) => `@${keyword}`))
+    expect(Array.map(keywords, text)).toEqual(Array.map(keywords, (keyword) => `@${keyword}`))
   })
 
   it("prefixes the contextual keywords a name could be mistaken for", () => {
-    expect(Arr.map(contextual, text)).toEqual(Arr.map(contextual, (keyword) => `@${keyword}`))
+    expect(Array.map(contextual, text)).toEqual(Array.map(contextual, (keyword) => `@${keyword}`))
   })
 
   it("refuses names it can't write", () => {
-    expect(Arr.map(["", "_", "2fast", "kebab-case", "a b", "a$b", "zero​width", "a.b"], text)).toEqual([
+    expect(Array.map(["", "_", "2fast", "kebab-case", "a b", "a$b", "zero​width", "a.b"], text)).toEqual([
       "empty",
       "reserved",
       "invalidStart",
@@ -68,9 +68,12 @@ describe("Identifier.make", () => {
 
 layer(NodeServices.layer)("identifiers under Roslyn", (roslyn) => {
   roslyn.effect("compiles every accepted name as a type, a field, a method and a local", (ctx) => {
-    const names = Arr.map([...plain, ...keywords, ...contextual], text)
-    const members = Arr.map(names, (name, i) => `    int ${name}; void ${name}${i}() { int ${name} = 0; ${name}++; }`)
-    const types = Arr.map(names, (name) => `class ${name} {}`)
+    const names = Array.map([...plain, ...keywords, ...contextual], text)
+    const members = Array.map(
+      names,
+      (name, index) => `    int ${name}; void ${name}${index}() { int ${name} = 0; ${name}++; }`
+    )
+    const types = Array.map(names, (name) => `class ${name} {}`)
     return Roslyn.expectCompiles(ctx, ["namespace N;", "class C", "{", ...members, "}", ...types].join("\n"))
   })
 })

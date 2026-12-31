@@ -4,7 +4,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Comment from "@thomasfosterau/effect-codegen-csharp/Comment"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Roslyn from "./utils/Roslyn.ts"
 
 const line = (text: string) => new Trivia.LineComment({ text })
@@ -42,7 +42,7 @@ const trivia = new Trivia.Trivia({
 
 describe("Comment.print", () => {
   it("prints each kind of comment", ({ expect }) => {
-    expect(Arr.map(comments, print)).toMatchSnapshot()
+    expect(Array.map(comments, print)).toMatchSnapshot()
   })
 
   it("keeps punctuation before a trailing line comment", ({ expect }) => {
@@ -62,7 +62,9 @@ layer(NodeServices.layer)("comments under Roslyn", (roslyn) => {
   roslyn.effect("parses every comment around code", (ctx) =>
     Roslyn.expectParses(
       ctx,
-      [annotated(trivia), ...Arr.map(comments, (comment, i) => `${print(comment)}\nclass C${i} {}`)].join("\n")
+      [annotated(trivia), ...Array.map(comments, (comment, index) => `${print(comment)}\nclass C${index} {}`)].join(
+        "\n"
+      )
     )
   )
 })

@@ -83,8 +83,8 @@ const MAX_GROUPS = 65535
  */
 export const workgroups = (invocations: number): readonly [number, number, number] => {
   const groups = Math.ceil(invocations / workgroupSize)
-  const x = Math.min(groups, MAX_GROUPS)
-  return groups === 0 ? [0, 0, 0] : [x, Math.ceil(groups / x), 1]
+  const smallest = Math.min(groups, MAX_GROUPS)
+  return groups === 0 ? [0, 0, 0] : [smallest, Math.ceil(groups / smallest), 1]
 }
 
 /**
@@ -117,6 +117,7 @@ export const plan = (
   Effect.gen(function* () {
     const emitted = yield* Emit.emit(kernel, inputs, output, Option.fromUndefinedOr(options.philoxWords))
     const linked = yield* W.compile(emitted.entry.name, [emitted.entry])
+
     return {
       source: W.print(linked),
       entry: emitted.entry.name,

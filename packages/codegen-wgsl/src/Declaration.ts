@@ -352,7 +352,8 @@ export class GlobalVar extends Schema.TaggedClass<GlobalVar, { readonly GlobalVa
     ...Trivia.fields
   }).check(
     Schema.makeFilter(
-      (v) => v.access === undefined || v.addressSpace === "storage" || "only storage variables take an access mode",
+      (value) =>
+        value.access === undefined || value.addressSpace === "storage" || "only storage variables take an access mode",
       {
         identifier: "GlobalVarAccess",
         title: "storage access mode",
@@ -360,7 +361,7 @@ export class GlobalVar extends Schema.TaggedClass<GlobalVar, { readonly GlobalVa
       }
     ),
     Schema.makeFilter(
-      (v) => v.type !== undefined || v.value !== undefined || "a var needs a type, an initializer or both",
+      (value) => value.type !== undefined || value.value !== undefined || "a var needs a type, an initializer or both",
       {
         identifier: "GlobalVarTypeOrValue",
         title: "typed or initialized var",
@@ -387,7 +388,8 @@ export class Override extends Schema.TaggedClass<Override, { readonly Override: 
     ...Trivia.fields
   }).check(
     Schema.makeFilter(
-      (o) => o.type !== undefined || o.value !== undefined || "an override needs a type, a default or both",
+      (options) =>
+        options.type !== undefined || options.value !== undefined || "an override needs a type, a default or both",
       {
         identifier: "OverrideTypeOrValue",
         title: "typed or defaulted override",

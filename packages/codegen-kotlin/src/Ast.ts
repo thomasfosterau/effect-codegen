@@ -10,9 +10,9 @@
 import * as Identifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Literal from "./Literal.ts"
 
@@ -535,8 +535,8 @@ export class QualifiedExpression extends Schema.TaggedClass<
   }).check(
     Schema.makeFilter(
       (self) =>
-        !P.isTagged(self.selector, "CallExpression") ||
-        P.isTagged(self.selector.callee, "NameReference") ||
+        !Predicate.isTagged(self.selector, "CallExpression") ||
+        Predicate.isTagged(self.selector.callee, "NameReference") ||
         "a qualified call's callee must be a name",
       {
         identifier: "KotlinQualifiedCall",
@@ -820,7 +820,7 @@ export class TryExpression extends Schema.TaggedClass<TryExpression, { readonly 
   }).check(
     Schema.makeFilter(
       (self) =>
-        Arr.isReadonlyArrayNonEmpty(self.catches) || self.finally !== undefined || "a try needs a catch or a finally",
+        Array.isReadonlyArrayNonEmpty(self.catches) || self.finally !== undefined || "a try needs a catch or a finally",
       {
         identifier: "KotlinTry",
         title: "Kotlin try",

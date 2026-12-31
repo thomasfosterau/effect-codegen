@@ -5,9 +5,9 @@ import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-csharp/Literal"
 import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import {
   args,
   array,
@@ -33,27 +33,31 @@ import * as Roslyn from "./utils/Roslyn.ts"
 
 const print = (node: Ast.Expression): string => Printer.print(CSharpPrinter.expression(node))
 const num = (value: number): Ast.Expression => Literal.integer(BigInt(value))
-const [a, b, c, x, xs] = Arr.map(["a", "b", "c", "x", "xs"], ref)
+const [firstIdentifierName, secondIdentifierName, thirdIdentifierName, fourthIdentifierName, xs] = Array.map(
+  ["a", "b", "c", "x", "xs"],
+  ref
+)
 
 // Integer operators whose results C# and JavaScript agree on for small ints.
 const arithmetic: ReadonlyArray<Ast.BinaryOperator> = ["*", "/", "%", "+", "-", "<<", ">>", "&", "^", "|"]
 
 const operations = {
-  "*": (l: number, r: number) => l * r,
-  "/": (l: number, r: number) => Math.trunc(l / r),
-  "%": (l: number, r: number) => l % r,
-  "+": (l: number, r: number) => l + r,
-  "-": (l: number, r: number) => l - r,
-  "<<": (l: number, r: number) => l << r,
-  ">>": (l: number, r: number) => l >> r,
-  "&": (l: number, r: number) => l & r,
-  "^": (l: number, r: number) => l ^ r,
-  "|": (l: number, r: number) => l | r
+  "*": (left: number, right: number) => left * right,
+  "/": (left: number, right: number) => Math.trunc(left / right),
+  "%": (left: number, right: number) => left % right,
+  "+": (left: number, right: number) => left + right,
+  "-": (left: number, right: number) => left - right,
+  "<<": (left: number, right: number) => left << right,
+  ">>": (left: number, right: number) => left >> right,
+  "&": (left: number, right: number) => left & right,
+  "^": (left: number, right: number) => left ^ right,
+  "|": (left: number, right: number) => left | right
 }
 
 type Arithmetic = keyof typeof operations
 
-const isArithmetic = (operator: Ast.BinaryOperator): operator is Arithmetic => P.hasProperty(operations, operator)
+const isArithmetic = (operator: Ast.BinaryOperator): operator is Arithmetic =>
+  Predicate.hasProperty(operations, operator)
 
 // What C# prints for an expression built from the operators above.
 const evaluate = (node: Ast.Expression): number =>
@@ -70,8 +74,8 @@ const evaluate = (node: Ast.Expression): number =>
 
 // Every pair of operators, nested both ways. No right operand is zero, which
 // C# refuses to divide by when it's constant.
-const nestings = Arr.flatMap(arithmetic, (outer) =>
-  Arr.flatMap(arithmetic, (inner) => [
+const nestings = Array.flatMap(arithmetic, (outer) =>
+  Array.flatMap(arithmetic, (inner) => [
     binary(binary(num(7), inner, num(3)), outer, num(2)),
     binary(num(7), outer, binary(num(7), inner, num(2)))
   ])
@@ -89,42 +93,62 @@ const unaryCases = [
 
 const showcase: ReadonlyArray<Ast.Expression> = [
   // Casts of operands that start with an operator that has a binary form.
-  new Ast.Cast({ type: named("A"), expression: prefix("-", b) }),
+  new Ast.Cast({ type: named("A"), expression: prefix("-", secondIdentifierName) }),
   new Ast.Cast({ type: int, expression: num(-1) }),
-  new Ast.Cast({ type: named("A"), expression: prefix("&", b) }),
-  new Ast.Cast({ type: named("A"), expression: new Ast.CollectionExpression({ elements: [b] }) }),
-  new Ast.Cast({ type: int, expression: binary(a, "+", b) }),
-  member(new Ast.Cast({ type: named("A"), expression: b }), "Length"),
+  new Ast.Cast({ type: named("A"), expression: prefix("&", secondIdentifierName) }),
+  new Ast.Cast({ type: named("A"), expression: new Ast.CollectionExpression({ elements: [secondIdentifierName] }) }),
+  new Ast.Cast({ type: int, expression: binary(firstIdentifierName, "+", secondIdentifierName) }),
+  member(new Ast.Cast({ type: named("A"), expression: secondIdentifierName }), "Length"),
   // Generic ambiguities.
-  call("F", binary(a, "<", b), binary(c, ">", new Ast.Parenthesized({ expression: x }))),
-  binary(binary(a, "<", b), ">", new Ast.Parenthesized({ expression: c })),
+  call(
+    "F",
+    binary(firstIdentifierName, "<", secondIdentifierName),
+    binary(thirdIdentifierName, ">", new Ast.Parenthesized({ expression: fourthIdentifierName }))
+  ),
+  binary(
+    binary(firstIdentifierName, "<", secondIdentifierName),
+    ">",
+    new Ast.Parenthesized({ expression: thirdIdentifierName })
+  ),
   // `is` before `?`.
   new Ast.Conditional({
-    condition: new Ast.IsPattern({ expression: x, pattern: new Ast.TypePattern({ type: int }) }),
-    whenTrue: a,
-    whenFalse: b
+    condition: new Ast.IsPattern({ expression: fourthIdentifierName, pattern: new Ast.TypePattern({ type: int }) }),
+    whenTrue: firstIdentifierName,
+    whenFalse: secondIdentifierName
   }),
   new Ast.Conditional({
-    condition: a,
-    whenTrue: b,
-    whenFalse: new Ast.Conditional({ condition: c, whenTrue: x, whenFalse: num(0) })
+    condition: firstIdentifierName,
+    whenTrue: secondIdentifierName,
+    whenFalse: new Ast.Conditional({
+      condition: thirdIdentifierName,
+      whenTrue: fourthIdentifierName,
+      whenFalse: num(0)
+    })
   }),
   new Ast.Conditional({
-    condition: new Ast.Conditional({ condition: a, whenTrue: b, whenFalse: c }),
-    whenTrue: x,
+    condition: new Ast.Conditional({
+      condition: firstIdentifierName,
+      whenTrue: secondIdentifierName,
+      whenFalse: thirdIdentifierName
+    }),
+    whenTrue: fourthIdentifierName,
     whenFalse: num(0)
   }),
-  binary(a, "??", binary(b, "??", c)),
-  binary(binary(a, "??", b), "??", c),
-  binary(a, "??", new Ast.ThrowExpression({ expression: new Ast.ObjectCreation({ type: named("System.Exception") }) })),
-  assign(a, assign(b, c)),
-  assign(member(a, "Count"), num(1), "+="),
-  assign(a, b, "??="),
-  postfix("!", member(a, "b", "?.")),
-  member(postfix("!", a), "b"),
-  member(member(a, "b", "?."), "c"),
+  binary(firstIdentifierName, "??", binary(secondIdentifierName, "??", thirdIdentifierName)),
+  binary(binary(firstIdentifierName, "??", secondIdentifierName), "??", thirdIdentifierName),
+  binary(
+    firstIdentifierName,
+    "??",
+    new Ast.ThrowExpression({ expression: new Ast.ObjectCreation({ type: named("System.Exception") }) })
+  ),
+  assign(firstIdentifierName, assign(secondIdentifierName, thirdIdentifierName)),
+  assign(member(firstIdentifierName, "Count"), num(1), "+="),
+  assign(firstIdentifierName, secondIdentifierName, "??="),
+  postfix("!", member(firstIdentifierName, "b", "?.")),
+  member(postfix("!", firstIdentifierName), "b"),
+  member(member(firstIdentifierName, "b", "?."), "c"),
   new Ast.ElementAccess({
-    expression: a,
+    expression: firstIdentifierName,
     isConditional: true,
     arguments: [new Ast.Argument({ refKind: "none", expression: num(0) })]
   }),
@@ -144,24 +168,28 @@ const showcase: ReadonlyArray<Ast.Expression> = [
   }),
   member(prefix("-", num(5)), "ToString"),
   member(new Ast.Await({ expression: call("GetAsync") }), "Result"),
-  new Ast.Await({ expression: call(member(a, "ReadAsync")) }),
+  new Ast.Await({ expression: call(member(firstIdentifierName, "ReadAsync")) }),
   new Ast.Range({ start: num(1), end: prefix("^", num(1)) }),
-  new Ast.Range({ end: binary(a, "+", num(1)) }),
+  new Ast.Range({ end: binary(firstIdentifierName, "+", num(1)) }),
   new Ast.Range({}),
   new Ast.CollectionExpression({
-    elements: [num(1), new Ast.Spread({ expression: xs }), new Ast.Spread({ expression: binary(a, "??", b) })]
+    elements: [
+      num(1),
+      new Ast.Spread({ expression: xs }),
+      new Ast.Spread({ expression: binary(firstIdentifierName, "??", secondIdentifierName) })
+    ]
   }),
   new Ast.CollectionExpression({}),
   call(member(lambda([parameter("n")], binary(ref("n"), "*", num(2))), "Invoke"), num(3)),
   lambda([parameter("n")], binary(ref("n"), "+", num(1))),
-  lambda([parameter("a", int), parameter("b", int)], binary(a, "+", b)),
+  lambda([parameter("a", int), parameter("b", int)], binary(firstIdentifierName, "+", secondIdentifierName)),
   new Ast.Lambda({
     modifiers: ["async"],
     parameters: [],
     body: block(exprStatement(new Ast.Await({ expression: call("Run") })))
   }),
-  new Ast.Lambda({ modifiers: ["static"], returnType: int, parameters: [parameter("x")], body: x }),
-  new Ast.AnonymousMethod({ parameters: [parameter("x", int)], body: block(returns(x)) }),
+  new Ast.Lambda({ modifiers: ["static"], returnType: int, parameters: [parameter("x")], body: fourthIdentifierName }),
+  new Ast.AnonymousMethod({ parameters: [parameter("x", int)], body: block(returns(fourthIdentifierName)) }),
   new Ast.AnonymousMethod({ body: block() }),
   new Ast.ObjectCreation({ type: named("List", int), arguments: [] }),
   new Ast.ObjectCreation({
@@ -183,15 +211,15 @@ const showcase: ReadonlyArray<Ast.Expression> = [
   }),
   new Ast.ImplicitObjectCreation({ arguments: [new Ast.Argument({ refKind: "none", expression: num(1) })] }),
   new Ast.With({
-    expression: a,
+    expression: firstIdentifierName,
     initializer: new Ast.Initializer({ kind: "object", expressions: [assign(ref("X"), num(1))] })
   }),
   new Ast.TypeOf({ type: named("Dictionary", new Ast.OmittedTypeArgument({}), new Ast.OmittedTypeArgument({})) }),
   new Ast.SizeOf({ type: int }),
-  new Ast.NameOf({ expression: member(a, "b") }),
+  new Ast.NameOf({ expression: member(firstIdentifierName, "b") }),
   new Ast.Default({ type: nullable(int) }),
   new Ast.Default({}),
-  new Ast.CheckedExpression({ kind: "checked", expression: binary(a, "*", b) }),
+  new Ast.CheckedExpression({ kind: "checked", expression: binary(firstIdentifierName, "*", secondIdentifierName) }),
   new Ast.Tuple({
     arguments: [
       new Ast.Argument({ refKind: "none", expression: num(1) }),
@@ -201,18 +229,18 @@ const showcase: ReadonlyArray<Ast.Expression> = [
   new Ast.Invocation({
     expression: ref("TryParse"),
     arguments: [
-      ...args([Literal.string("1"), x]),
+      ...args([Literal.string("1"), fourthIdentifierName]),
       new Ast.Argument({
         refKind: "out",
         expression: new Ast.DeclarationExpression({ type: "var", designation: id("value") })
       }),
-      new Ast.Argument({ name: id("count"), refKind: "ref", expression: c })
+      new Ast.Argument({ name: id("count"), refKind: "ref", expression: thirdIdentifierName })
     ]
   }),
-  new Ast.As({ expression: binary(a, "??", b), type: string }),
-  binary(new Ast.As({ expression: a, type: string }), "??", Literal.string("")),
+  new Ast.As({ expression: binary(firstIdentifierName, "??", secondIdentifierName), type: string }),
+  binary(new Ast.As({ expression: firstIdentifierName, type: string }), "??", Literal.string("")),
   new Ast.SwitchExpression({
-    expression: binary(a, "+", b),
+    expression: binary(firstIdentifierName, "+", secondIdentifierName),
     arms: [
       new Ast.SwitchArm({
         pattern: new Ast.RelationalPattern({ operator: "<", expression: num(0) }),
@@ -220,7 +248,7 @@ const showcase: ReadonlyArray<Ast.Expression> = [
       }),
       new Ast.SwitchArm({
         pattern: new Ast.ConstantPattern({ expression: num(0) }),
-        whenClause: c,
+        whenClause: thirdIdentifierName,
         expression: Literal.string("zero")
       }),
       new Ast.SwitchArm({ pattern: new Ast.DiscardPattern({}), expression: Literal.string("positive") })
@@ -228,8 +256,8 @@ const showcase: ReadonlyArray<Ast.Expression> = [
   }),
   member(
     new Ast.SwitchExpression({
-      expression: a,
-      arms: [new Ast.SwitchArm({ pattern: new Ast.DiscardPattern({}), expression: b })]
+      expression: firstIdentifierName,
+      arms: [new Ast.SwitchArm({ pattern: new Ast.DiscardPattern({}), expression: secondIdentifierName })]
     }),
     "Length"
   )
@@ -262,17 +290,17 @@ const interpolated = (form: Literal.StringForm, contents: ReadonlyArray<string |
 
 describe("Printer.expression", () => {
   it("parenthesises operator pairs exactly where precedence needs it", ({ expect }) => {
-    expect(Arr.map([...nestings.slice(0, 8), ...unaryCases], print)).toMatchSnapshot()
+    expect(Array.map([...nestings.slice(0, 8), ...unaryCases], print)).toMatchSnapshot()
   })
 
   it("prints the cases the grammar makes ambiguous, and every expression kind", ({ expect }) => {
-    expect(Arr.map(showcase, print)).toMatchSnapshot()
+    expect(Array.map(showcase, print)).toMatchSnapshot()
   })
 
   it("prints interpolated strings in every form", ({ expect }) => {
     expect(
-      Arr.map(Literal.StringForm.literals, (form) =>
-        Arr.map(interpolations, ([contents]) => print(interpolated(form, contents)))
+      Array.map(Literal.StringForm.literals, (form) =>
+        Array.map(interpolations, ([contents]) => print(interpolated(form, contents)))
       )
     ).toMatchSnapshot()
   })
@@ -289,18 +317,20 @@ describe("Printer.expression", () => {
 
 // The UTF-16 code units of a string, as C# prints them below.
 const units = (text: string): string =>
-  Arr.map(Arr.fromIterable(text), (char) => char.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")).join(" ")
+  Array.map(Array.fromIterable(text), (char) => char.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")).join(
+    " "
+  )
 
 // A program printing each expression on its own line.
 const program = (expressions: ReadonlyArray<Ast.Expression>): string =>
-  Arr.map(expressions, (expression) => `System.Console.WriteLine(${print(expression)});`).join("\n")
+  Array.map(expressions, (expression) => `System.Console.WriteLine(${print(expression)});`).join("\n")
 
 layer(NodeServices.layer)("expressions under Roslyn", (roslyn) => {
   roslyn.effect("evaluates every operator nesting as written", (ctx) =>
     Roslyn.expectOutput(
       ctx,
       program([...nestings, ...unaryCases]),
-      Arr.map([...nestings, ...unaryCases], (node) => `${evaluate(node)}\n`).join("")
+      Array.map([...nestings, ...unaryCases], (node) => `${evaluate(node)}\n`).join("")
     )
   )
 
@@ -309,8 +339,8 @@ layer(NodeServices.layer)("expressions under Roslyn", (roslyn) => {
       ctx,
       Printer.print(
         Doc.join(
-          Arr.map(showcase, (expression, i) =>
-            Doc.concat(Doc.text(`var v${i} = `), CSharpPrinter.expression(expression), Doc.text(";"))
+          Array.map(showcase, (expression, index) =>
+            Doc.concat(Doc.text(`var v${index} = `), CSharpPrinter.expression(expression), Doc.text(";"))
           ),
           Doc.hardline
         )
@@ -319,12 +349,12 @@ layer(NodeServices.layer)("expressions under Roslyn", (roslyn) => {
   )
 
   roslyn.effect("writes interpolated strings that print back their text in every form", (ctx) => {
-    const cases = Arr.flatMap(Literal.StringForm.literals, (form) =>
-      Arr.map(interpolations, ([contents, expected]) => [interpolated(form, contents), expected] as const)
+    const cases = Array.flatMap(Literal.StringForm.literals, (form) =>
+      Array.map(interpolations, ([contents, expected]) => [interpolated(form, contents), expected] as const)
     )
     const source = Printer.print(
       Doc.join(
-        Arr.map(cases, ([node]) =>
+        Array.map(cases, ([node]) =>
           Doc.concat(Doc.text("Show("), Doc.indent(CSharpPrinter.expression(node)), Doc.text(");"))
         ),
         Doc.hardline
@@ -335,7 +365,7 @@ layer(NodeServices.layer)("expressions under Roslyn", (roslyn) => {
     return Roslyn.expectOutput(
       ctx,
       `${source}\n${show}`,
-      Arr.map(cases, ([, expected]) => `${units(expected)}\n`).join("")
+      Array.map(cases, ([, expected]) => `${units(expected)}\n`).join("")
     )
   })
 })

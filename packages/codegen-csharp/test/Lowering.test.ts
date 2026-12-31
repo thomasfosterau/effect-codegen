@@ -12,7 +12,7 @@ import * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
 import type * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as CSharp from "@thomasfosterau/effect-codegen-csharp/Lowering"
 import * as Printer from "@thomasfosterau/effect-codegen-csharp/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import { ref } from "./utils/Build.ts"
 import * as Roslyn from "./utils/Roslyn.ts"
@@ -35,8 +35,8 @@ const input = (name: string, type: Type.Type, csharpType: string, init: string):
 })
 
 const options = (inputs: ReadonlyArray<Input>) => ({
-  bindings: Arr.map(inputs, (i) => [i.variable, ref(i.variable.hint)] as const),
-  reserved: Arr.map(inputs, (i) => i.variable.hint)
+  bindings: Array.map(inputs, (item) => [item.variable, ref(item.variable.hint)] as const),
+  reserved: Array.map(inputs, (item) => item.variable.hint)
 })
 
 const lower = (lowerer: CSharpLowerer, expr: Abstract.Expr, inputs: ReadonlyArray<Input>) =>
@@ -45,7 +45,7 @@ const lower = (lowerer: CSharpLowerer, expr: Abstract.Expr, inputs: ReadonlyArra
   )
 
 const printStatements = (statements: ReadonlyArray<Ast.Statement>): string =>
-  CorePrinter.print(Doc.join(Arr.map(statements, Printer.statement), Doc.hardline), { width: 100 })
+  CorePrinter.print(Doc.join(Array.map(statements, Printer.statement), Doc.hardline), { width: 100 })
 
 const printExpression = (expression: Ast.Expression): string =>
   CorePrinter.print(Printer.expression(expression), { width: 100 })
@@ -58,8 +58,8 @@ const xs = input("xs", Type.array(Type.float32, 4), "float[]", "[1.0f, -2.0f, 3.
 const ns = input("ns", Type.list(Type.int32), "List<int>", "[3, 1, 4, 1, 5]")
 const words = input("words", Type.list(Type.string), "List<string>", '["a", "bb"]')
 
-const x = Abstract.variable("x", Type.float32)
-const n = Abstract.variable("n", Type.int32)
+const firstVariable = Abstract.variable("x", Type.float32)
+const secondVariable = Abstract.variable("n", Type.int32)
 const acc = Abstract.variable("acc", Type.float32)
 const word = Abstract.variable("word", Type.string)
 const total = Abstract.variable("total", Type.int32)
@@ -72,13 +72,16 @@ const cases: ReadonlyArray<{
 }> = [
   {
     name: "map over an array",
-    expr: Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, Abstract.float(2, Type.float32)))),
+    expr: Abstract.map(
+      xs.variable,
+      Abstract.lambda([firstVariable], Abstract.mul(firstVariable, Abstract.float(2, Type.float32)))
+    ),
     inputs: [xs],
     expected: "float[] [2, -4, 6, 1]"
   },
   {
     name: "map over a list",
-    expr: Abstract.map(ns.variable, Abstract.lambda([n], Abstract.add(n, Abstract.int(1)))),
+    expr: Abstract.map(ns.variable, Abstract.lambda([secondVariable], Abstract.add(secondVariable, Abstract.int(1)))),
     inputs: [ns],
     expected: "List`1 [4, 2, 5, 2, 6]"
   },
@@ -90,16 +93,20 @@ const cases: ReadonlyArray<{
   },
   {
     name: "fold",
-    expr: Abstract.fold(xs.variable, Abstract.float(0, Type.float32), Abstract.lambda([acc, x], Abstract.add(acc, x))),
+    expr: Abstract.fold(
+      xs.variable,
+      Abstract.float(0, Type.float32),
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
+    ),
     inputs: [xs],
     expected: "Single 2.5"
   },
   {
     name: "a fold of a map, which hoists the map's loop",
     expr: Abstract.fold(
-      Abstract.map(xs.variable, Abstract.lambda([x], Abstract.mul(x, x))),
+      Abstract.map(xs.variable, Abstract.lambda([firstVariable], Abstract.mul(firstVariable, firstVariable))),
       Abstract.float(0, Type.float32),
-      Abstract.lambda([acc, x], Abstract.add(acc, x))
+      Abstract.lambda([acc, firstVariable], Abstract.add(acc, firstVariable))
     ),
     inputs: [xs],
     expected: "Single 14.25"
@@ -109,10 +116,10 @@ const cases: ReadonlyArray<{
     expr: Abstract.map(
       ns.variable,
       Abstract.lambda(
-        [n],
+        [secondVariable],
         Abstract.fold(
           Abstract.filter(words.variable, Abstract.lambda([word], Abstract.binary(word, "==", Abstract.string("bb")))),
-          n,
+          secondVariable,
           Abstract.lambda([total, word], Abstract.mul(total, Abstract.int(2)))
         )
       )
@@ -123,7 +130,7 @@ const cases: ReadonlyArray<{
 ]
 
 const log = Abstract.variable("log", Type.fn([Type.int32], Type.bool))
-const each = Abstract.iterate(ns.variable, Abstract.lambda([n], Abstract.call(log, [n])))
+const each = Abstract.iterate(ns.variable, Abstract.lambda([secondVariable], Abstract.call(log, [secondVariable])))
 
 const iterate = (lowerer: CSharpLowerer) =>
   Lowering.lowerStatements(lowerer, [each], {
@@ -167,14 +174,14 @@ const show = [
 // printing its value.
 const program = Effect.fn("program")(function* () {
   const values = yield* Effect.forEach(
-    Arr.flatMap(cases, ({ expr, inputs }) =>
-      Arr.map([CSharp.lowerer, declining], (lowerer) => ({ lowerer, expr, inputs }))
+    Array.flatMap(cases, ({ expr, inputs }) =>
+      Array.map([CSharp.lowerer, declining], (lowerer) => ({ lowerer, expr, inputs }))
     ),
     ({ lowerer, expr, inputs }) =>
       Effect.map(lower(lowerer, expr, inputs), (lowered) =>
         [
           "{",
-          ...Arr.map(inputs, (i) => `${i.type} ${i.variable.hint} = ${i.init};`),
+          ...Array.map(inputs, (item) => `${item.type} ${item.variable.hint} = ${item.init};`),
           printStatements(lowered.statements),
           `var value = ${printExpression(lowered.value)};`,
           'Console.WriteLine(value.GetType().Name.Replace("Single[]", "float[]") + " " + Show(value));',
@@ -197,6 +204,7 @@ const program = Effect.fn("program")(function* () {
       ),
     { concurrency: 1 }
   )
+
   return ["using System;", "using System.Collections.Generic;", "using System.Linq;", ...values, ...effects, show].join(
     "\n"
   )
@@ -208,7 +216,7 @@ layer(NodeServices.layer)("Lowering under Roslyn", (roslyn) => {
       Roslyn.expectOutput(
         ctx,
         source,
-        [...Arr.flatMap(cases, ({ expected }) => [expected, expected]), "logged 7", "logged 7", ""].join("\n")
+        [...Array.flatMap(cases, ({ expected }) => [expected, expected]), "logged 7", "logged 7", ""].join("\n")
       )
     )
   )

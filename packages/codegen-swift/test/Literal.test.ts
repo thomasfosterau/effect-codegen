@@ -5,7 +5,7 @@ import * as CorePrinter from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-swift/Ast"
 import * as Identifier from "@thomasfosterau/effect-codegen-swift/Identifier"
 import * as Printer from "@thomasfosterau/effect-codegen-swift/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Result from "effect/Result"
 import { expectOutput, expectParses } from "./utils/swiftc.ts"
 
@@ -17,7 +17,7 @@ const id = (name: string) =>
 const bindings = (exprs: ReadonlyArray<Ast.Expr>): string =>
   CorePrinter.print(
     Doc.join(
-      Arr.map(exprs, (expr, i) => Doc.concat(Doc.text(`let v${i} = `), Printer.expr(expr))),
+      Array.map(exprs, (expr, index) => Doc.concat(Doc.text(`let v${index} = `), Printer.expr(expr))),
       Doc.hardline
     )
   )
@@ -65,7 +65,7 @@ const indented = CorePrinter.print(
 describe("Swift literals", () => {
   it("prints numbers, booleans and nil", () => {
     expect(
-      Arr.map(
+      Array.map(
         [
           Ast.integer(0n),
           Ast.integer(42n),
@@ -137,7 +137,9 @@ describe("Swift literals", () => {
 
   it("uses as few raw delimiters as the content allows", () => {
     expect(
-      Arr.map(["plain", 'a "quote"', 'a "# b', "a \\## b", "\\(x)\n"], (s) => print(Ast.string([s], { raw: true })))
+      Array.map(["plain", 'a "quote"', 'a "# b', "a \\## b", "\\(x)\n"], (text) =>
+        print(Ast.string([text], { raw: true }))
+      )
     ).toMatchInlineSnapshot(`
       [
         "#"plain"#",
@@ -158,7 +160,7 @@ describe("Swift literals", () => {
       ]
     })
     expect(
-      Arr.map(
+      Array.map(
         [
           Ast.string(["Total: ", price, "!"]),
           Ast.string(['"', labeled, '"']),
@@ -237,15 +239,15 @@ layer(NodeServices.layer)("Swift literals under swiftc", (swiftc) => {
 
   swiftc.effect("parses every string in every form", () => {
     const price = Ast.reference(id("price"))
-    const strings = Arr.flatMap(forms, (form) => [
-      ...Arr.map(tricky, (s) => Ast.string([s], form)),
+    const strings = Array.flatMap(forms, (form) => [
+      ...Array.map(tricky, (text) => Ast.string([text], form)),
       Ast.string([...tricky.slice(0, 4), price, ...tricky.slice(4)], form)
     ])
     return expectParses(`let price = 1\n${bindings(strings)}`)
   })
 
   swiftc.effect("round-trips every string in every form through the compiler", () => {
-    const cases = Arr.flatMap(forms, (form) => Arr.map(tricky, (s) => [s, Ast.string([s], form)] as const))
+    const cases = Array.flatMap(forms, (form) => Array.map(tricky, (text) => [text, Ast.string([text], form)] as const))
     const program = CorePrinter.print(
       Doc.concat(
         Doc.text("let values: [String] = ["),
@@ -253,7 +255,7 @@ layer(NodeServices.layer)("Swift literals under swiftc", (swiftc) => {
           Doc.concat(
             Doc.hardline,
             Doc.join(
-              Arr.map(cases, ([, expr]) => Printer.expr(expr)),
+              Array.map(cases, ([, expr]) => Printer.expr(expr)),
               Doc.concat(Doc.text(","), Doc.hardline)
             )
           )
@@ -266,9 +268,9 @@ layer(NodeServices.layer)("Swift literals under swiftc", (swiftc) => {
         )
       )
     )
-    const expected = Arr.map(cases, ([s]) =>
-      Arr.map(Arr.fromIterable(s), (char) => (char.codePointAt(0) ?? 0).toString(16)).join(" ")
+    const expected = Array.map(cases, ([text]) =>
+      Array.map(Array.fromIterable(text), (char) => (char.codePointAt(0) ?? 0).toString(16)).join(" ")
     )
-    return expectOutput(program, Arr.map(expected, (line) => `${line}\n`).join(""))
+    return expectOutput(program, Array.map(expected, (line) => `${line}\n`).join(""))
   })
 })

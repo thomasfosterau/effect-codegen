@@ -5,12 +5,12 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
-import * as Eq from "effect/Equal"
+import * as Array from "effect/Array"
+import * as Equal from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
 import * as Pipeable from "effect/Pipeable"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 
 const TypeId = "~@thomasfosterau/effect-codegen/Doc"
 
@@ -209,11 +209,11 @@ const make = <A extends Doc>(props: Omit<A, keyof Proto>): A => Object.assign(Ob
  * @since 0.0.0
  * @category guards
  */
-export const isDoc = (u: unknown): u is Doc => P.hasProperty(u, TypeId)
+export const isDoc = (input: unknown): input is Doc => Predicate.hasProperty(input, TypeId)
 
-const isEmpty = P.isTagged("Empty")
-const isConcat = P.isTagged("Concat")
-const isNest = P.isTagged("Nest")
+const isEmpty = Predicate.isTagged("Empty")
+const isConcat = Predicate.isTagged("Concat")
+const isNest = Predicate.isTagged("Nest")
 
 /**
  * The document with no content. Combinators drop it, so `concat(doc, empty)`
@@ -270,8 +270,8 @@ export const breakParent: Doc = make<BreakParent>({ _tag: "BreakParent" })
 // Takes an array rather than spread arguments, which overflow the call stack
 // for long lists.
 const concatAll = (docs: ReadonlyArray<Doc>): Doc =>
-  Arr.match(
-    Arr.flatMap(docs, (doc): ReadonlyArray<Doc> => (isConcat(doc) ? doc.docs : isEmpty(doc) ? [] : [doc])),
+  Array.match(
+    Array.flatMap(docs, (doc): ReadonlyArray<Doc> => (isConcat(doc) ? doc.docs : isEmpty(doc) ? [] : [doc])),
     {
       onEmpty: () => empty,
       onNonEmpty: (flat) => (flat.length === 1 ? flat[0] : make<Concat>({ _tag: "Concat", docs: flat }))
@@ -410,7 +410,7 @@ export interface IfBreakOptions {
  */
 export const ifBreak = (broken: Doc, flat: Doc = empty, options?: IfBreakOptions): Doc => {
   const target = Option.fromUndefinedOr(options?.groupId)
-  if (Option.isNone(target) && Eq.equals(broken, flat)) return broken
+  if (Option.isNone(target) && Equal.equals(broken, flat)) return broken
   return make<IfBreak>({ _tag: "IfBreak", broken, flat, groupId: target })
 }
 
@@ -434,7 +434,7 @@ export const lineSuffix = (self: Doc): Doc =>
 export const join: {
   (separator: Doc): (self: Iterable<Doc>) => Doc
   (self: Iterable<Doc>, separator: Doc): Doc
-} = dual(2, (self: Iterable<Doc>, separator: Doc): Doc => concatAll(Arr.intersperse(self, separator)))
+} = dual(2, (self: Iterable<Doc>, separator: Doc): Doc => concatAll(Array.intersperse(self, separator)))
 
 /**
  * Prints `left` before and `right` after a document, with no layout of its

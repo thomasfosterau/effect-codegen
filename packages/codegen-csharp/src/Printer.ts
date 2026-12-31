@@ -7,10 +7,10 @@
  */
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Order from "effect/Order"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 import * as Ast from "./Ast.ts"
 import * as Comment from "./Comment.ts"
@@ -28,7 +28,7 @@ import * as Literal from "./Literal.ts"
  * most lists, so there is none.
  */
 const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
+  Array.isReadonlyArrayNonEmpty(items)
     ? Doc.group(
         Doc.concat(
           Doc.text(open),
@@ -44,13 +44,13 @@ const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string): Doc.D
 // ---------------------------------------------------------------------------
 
 const typeArgument = (node: Ast.TypeArgument): Doc.Doc =>
-  P.isTagged(node, "OmittedTypeArgument") ? Doc.empty : type(node)
+  Predicate.isTagged(node, "OmittedTypeArgument") ? Doc.empty : type(node)
 
 // `Dictionary<,>`: omitted arguments print as bare commas.
 const typeArgumentList = (nodes: ReadonlyArray<Ast.TypeArgument>): Doc.Doc =>
-  Arr.every(nodes, P.isTagged("OmittedTypeArgument"))
+  Array.every(nodes, Predicate.isTagged("OmittedTypeArgument"))
     ? Doc.text(`<${",".repeat(nodes.length - 1)}>`)
-    : list("<", Arr.map(nodes, typeArgument), ">")
+    : list("<", Array.map(nodes, typeArgument), ">")
 
 /**
  * Prints a name: `x`, `List<int>`, `global::System.Console`.
@@ -64,7 +64,7 @@ export const name = (node: Ast.Name): Doc.Doc =>
     GenericName: (generic) => Doc.concat(Identifier.print(generic.identifier), typeArgumentList(generic.typeArguments)),
     AliasQualifiedName: (qualified) =>
       Doc.concat(
-        P.isString(qualified.alias) ? Doc.text(qualified.alias) : Identifier.print(qualified.alias),
+        Predicate.isString(qualified.alias) ? Doc.text(qualified.alias) : Identifier.print(qualified.alias),
         Doc.text("::"),
         name(qualified.name)
       ),
@@ -84,7 +84,7 @@ const arrayParts = (node: Ast.Type, ranks: ReadonlyArray<number>): readonly [Ast
 
 const printArrayType = (node: Ast.ArrayType): Doc.Doc => {
   const [element, ranks] = arrayParts(node, [])
-  return Doc.concat(type(element), Doc.text(Arr.map(ranks, rank).join("")))
+  return Doc.concat(type(element), Doc.text(Array.map(ranks, rank).join("")))
 }
 
 const refKind = (kind: Ast.FunctionPointerRefKind): Doc.Doc => (kind === "none" ? Doc.empty : Doc.text(`${kind} `))
@@ -96,8 +96,8 @@ const callingConvention = (node: Ast.FunctionPointerType): Doc.Doc =>
     Match.orElse(() =>
       Doc.concat(
         Doc.text(" unmanaged"),
-        Arr.isReadonlyArrayNonEmpty(node.unmanagedConventions)
-          ? list("[", Arr.map(node.unmanagedConventions, Identifier.print), "]")
+        Array.isReadonlyArrayNonEmpty(node.unmanagedConventions)
+          ? list("[", Array.map(node.unmanagedConventions, Identifier.print), "]")
           : Doc.empty
       )
     )
@@ -109,7 +109,7 @@ const functionPointerType = (node: Ast.FunctionPointerType): Doc.Doc =>
     callingConvention(node),
     list(
       "<",
-      Arr.map(node.parameters, (parameter) => Doc.concat(refKind(parameter.refKind), type(parameter.type))),
+      Array.map(node.parameters, (parameter) => Doc.concat(refKind(parameter.refKind), type(parameter.type))),
       ">"
     )
   )
@@ -117,7 +117,7 @@ const functionPointerType = (node: Ast.FunctionPointerType): Doc.Doc =>
 const tupleType = (node: Ast.TupleType): Doc.Doc =>
   list(
     "(",
-    Arr.map(node.elements, (element) =>
+    Array.map(node.elements, (element) =>
       element.identifier === undefined
         ? type(element.type)
         : Doc.concat(type(element.type), Doc.text(" "), Identifier.print(element.identifier))
@@ -161,7 +161,7 @@ const attributeArgument = (node: Ast.AttributeArgument): Doc.Doc =>
 const attribute = (node: Ast.Attribute): Doc.Doc =>
   Doc.concat(
     name(node.name),
-    node.arguments === undefined ? Doc.empty : list("(", Arr.map(node.arguments, attributeArgument), ")")
+    node.arguments === undefined ? Doc.empty : list("(", Array.map(node.arguments, attributeArgument), ")")
   )
 
 /**
@@ -174,17 +174,17 @@ export const attributeList = (node: Ast.AttributeList): Doc.Doc =>
   Doc.concat(
     Doc.text("["),
     node.target === undefined ? Doc.empty : Doc.text(`${node.target}: `),
-    Doc.join(Arr.map(node.attributes, attribute), Doc.text(", ")),
+    Doc.join(Array.map(node.attributes, attribute), Doc.text(", ")),
     Doc.text("]")
   )
 
 // Attribute lists on a parameter, or anything else that stays on one line.
 const inlineAttributes = (nodes: ReadonlyArray<Ast.AttributeList>): Doc.Doc =>
-  Doc.concat(...Arr.map(nodes, (node) => Doc.concat(attributeList(node), Doc.text(" "))))
+  Doc.concat(...Array.map(nodes, (node) => Doc.concat(attributeList(node), Doc.text(" "))))
 
 // Attribute lists on a declaration, each on its own line.
 const attributeLines = (nodes: ReadonlyArray<Ast.AttributeList>): Doc.Doc =>
-  Doc.concat(...Arr.map(nodes, (node) => Doc.concat(attributeList(node), Doc.hardline)))
+  Doc.concat(...Array.map(nodes, (node) => Doc.concat(attributeList(node), Doc.hardline)))
 
 /**
  * Prints a type parameter list, `<T, out TResult>`, or nothing when there
@@ -194,10 +194,10 @@ const attributeLines = (nodes: ReadonlyArray<Ast.AttributeList>): Doc.Doc =>
  * @category type parameters
  */
 export const typeParameterList = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
+  Array.isReadonlyArrayNonEmpty(nodes)
     ? list(
         "<",
-        Arr.map(nodes, (node) =>
+        Array.map(nodes, (node) =>
           Doc.concat(
             inlineAttributes(node.attributes),
             Doc.text(node.variance === "none" ? "" : `${node.variance} `),
@@ -234,7 +234,7 @@ const constraintClause = (node: Ast.TypeParameterConstraintClause): Doc.Doc =>
     Doc.text("where "),
     Identifier.print(node.name),
     Doc.text(" : "),
-    Doc.join(Arr.map(Arr.sort(node.constraints, byRank), constraint), Doc.text(", "))
+    Doc.join(Array.map(Array.sort(node.constraints, byRank), constraint), Doc.text(", "))
   )
 
 /**
@@ -245,8 +245,8 @@ const constraintClause = (node: Ast.TypeParameterConstraintClause): Doc.Doc =>
  * @category type parameters
  */
 export const constraintClauses = (nodes: ReadonlyArray<Ast.TypeParameterConstraintClause>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
-    ? Doc.indent(Doc.concat(...Arr.map(nodes, (node) => Doc.concat(Doc.line, constraintClause(node)))))
+  Array.isReadonlyArrayNonEmpty(nodes)
+    ? Doc.indent(Doc.concat(...Array.map(nodes, (node) => Doc.concat(Doc.line, constraintClause(node)))))
     : Doc.empty
 
 // ---------------------------------------------------------------------------
@@ -268,7 +268,7 @@ const byParameterModifier = Order.mapInput(
   (modifier: Ast.ParameterModifier) => parameterModifierOrder[modifier]
 )
 
-const words = (items: ReadonlyArray<string>): Doc.Doc => Doc.concat(...Arr.map(items, (item) => Doc.text(`${item} `)))
+const words = (items: ReadonlyArray<string>): Doc.Doc => Doc.concat(...Array.map(items, (item) => Doc.text(`${item} `)))
 
 /**
  * Prints a parameter: `ref int x`, `this string s`, `int count = 0`.
@@ -279,7 +279,7 @@ const words = (items: ReadonlyArray<string>): Doc.Doc => Doc.concat(...Arr.map(i
 export const parameter = (node: Ast.Parameter): Doc.Doc =>
   Doc.concat(
     inlineAttributes(node.attributes),
-    words(Arr.sort(node.modifiers, byParameterModifier)),
+    words(Array.sort(node.modifiers, byParameterModifier)),
     node.type === undefined ? Doc.empty : Doc.concat(type(node.type), Doc.text(" ")),
     Identifier.print(node.identifier),
     node.default === undefined ? Doc.empty : Doc.concat(Doc.text(" = "), expression(node.default))
@@ -291,7 +291,8 @@ export const parameter = (node: Ast.Parameter): Doc.Doc =>
  * @since 0.0.0
  * @category parameters
  */
-export const parameterList = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc => list("(", Arr.map(nodes, parameter), ")")
+export const parameterList = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc =>
+  list("(", Array.map(nodes, parameter), ")")
 
 // ---------------------------------------------------------------------------
 // Expressions
@@ -330,9 +331,9 @@ const binaryLevels: Record<Ast.BinaryOperator, Precedence.Operator> = {
 }
 
 const isNegativeNumber = (node: Ast.Expression): boolean =>
-  (P.isTagged(node, "IntegerConstant") && node.value.value < 0n) ||
-  (P.isTagged(node, "RealConstant") && (node.value.value < 0 || Object.is(node.value.value, -0))) ||
-  (P.isTagged(node, "DecimalConstant") && node.value.value < 0n)
+  (Predicate.isTagged(node, "IntegerConstant") && node.value.value < 0n) ||
+  (Predicate.isTagged(node, "RealConstant") && (node.value.value < 0 || Object.is(node.value.value, -0))) ||
+  (Predicate.isTagged(node, "DecimalConstant") && node.value.value < 0n)
 
 const levelOf = (node: Ast.Expression): Precedence.Operator =>
   Match.value(node).pipe(
@@ -363,7 +364,8 @@ const parenthesized = (doc: Doc.Doc): Doc.Doc => Doc.concat(Doc.text("("), doc, 
 const operand = (node: Ast.Expression, parent: Precedence.Operator, side: Precedence.Side): Doc.Doc =>
   Precedence.needsParens(parent, levelOf(node), side) ? parenthesized(expression(node)) : expression(node)
 
-const isGenericAmbiguous = (node: Ast.Expression): boolean => P.isTagged(node, "Binary") && node.operator === "<"
+const isGenericAmbiguous = (node: Ast.Expression): boolean =>
+  Predicate.isTagged(node, "Binary") && node.operator === "<"
 
 // `a < b > (c)` and `f(a < b, c > (d))` read as generic invocations, so a `<`
 // comparison next to a `>` one gets parentheses.
@@ -374,14 +376,14 @@ const binary = (node: Ast.Binary): Doc.Doc => {
     closes && isGenericAmbiguous(node.left) ? parenthesized(expression(node.left)) : operand(node.left, level, "left")
   // C# allows a throw expression after `??`, but never in parentheses.
   const right =
-    node.operator === "??" && P.isTagged(node.right, "ThrowExpression")
+    node.operator === "??" && Predicate.isTagged(node.right, "ThrowExpression")
       ? expression(node.right)
       : operand(node.right, level, "right")
   return Doc.group(Doc.concat(left, Doc.text(` ${node.operator}`), Doc.indent(Doc.concat(Doc.line, right))))
 }
 
 const closesGeneric = (node: Ast.Expression): boolean =>
-  P.isTagged(node, "Binary") && (node.operator === ">" || node.operator === ">>" || node.operator === ">>>")
+  Predicate.isTagged(node, "Binary") && (node.operator === ">" || node.operator === ">>" || node.operator === ">>>")
 
 // Elements of a comma-separated list, with a `<` comparison parenthesised
 // when a `>` one follows it.
@@ -389,8 +391,8 @@ const listElements = (
   nodes: ReadonlyArray<Ast.Expression>,
   print: (node: Ast.Expression) => Doc.Doc
 ): ReadonlyArray<Doc.Doc> => {
-  const hasClose = Arr.some(nodes, closesGeneric)
-  return Arr.map(nodes, (node) =>
+  const hasClose = Array.some(nodes, closesGeneric)
+  return Array.map(nodes, (node) =>
     hasClose && isGenericAmbiguous(node) ? parenthesized(expression(node)) : print(node)
   )
 }
@@ -403,10 +405,10 @@ const argument = (node: Ast.Argument): Doc.Doc =>
   )
 
 const argumentList = (open: string, nodes: ReadonlyArray<Ast.Argument>, close: string): Doc.Doc => {
-  const hasClose = Arr.some(nodes, (node) => closesGeneric(node.expression))
+  const hasClose = Array.some(nodes, (node) => closesGeneric(node.expression))
   return list(
     open,
-    Arr.map(nodes, (node) =>
+    Array.map(nodes, (node) =>
       hasClose && isGenericAmbiguous(node.expression) && node.name === undefined && node.refKind === "none"
         ? parenthesized(expression(node.expression))
         : argument(node)
@@ -425,18 +427,18 @@ const postfixOperand = (node: Ast.Expression): Doc.Doc => operand(node, primary,
  * @category patterns
  */
 export const designation = (node: Ast.Designation): Doc.Doc =>
-  P.isString(node)
+  Predicate.isString(node)
     ? Doc.text(node)
-    : P.isTagged(node, "ParenthesizedDesignation")
-      ? list("(", Arr.map(node.variables, designation), ")")
+    : Predicate.isTagged(node, "ParenthesizedDesignation")
+      ? list("(", Array.map(node.variables, designation), ")")
       : Identifier.print(node)
 
-const varOrType = (node: "var" | Ast.Type): Doc.Doc => (P.isString(node) ? Doc.text(node) : type(node))
+const varOrType = (node: "var" | Ast.Type): Doc.Doc => (Predicate.isString(node) ? Doc.text(node) : type(node))
 
 // Braces holding a comma-separated list: on one line when it fits,
 // otherwise one item per line with a trailing comma.
 const braces = (items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
+  Array.isReadonlyArrayNonEmpty(items)
     ? Doc.group(
         Doc.concat(
           Doc.text("{"),
@@ -462,7 +464,7 @@ const creation = (head: Doc.Doc, node: Initialized & { readonly arguments: Reado
   withInitializer(
     Doc.concat(
       head,
-      node.initializer !== undefined && Arr.isReadonlyArrayEmpty(node.arguments)
+      node.initializer !== undefined && Array.isReadonlyArrayEmpty(node.arguments)
         ? Doc.empty
         : argumentList("(", node.arguments, ")")
     ),
@@ -471,25 +473,25 @@ const creation = (head: Doc.Doc, node: Initialized & { readonly arguments: Reado
 
 // `new int[3][]`: the sizes fill the first rank, and the rest follow.
 const sizedArray = (array: Ast.ArrayType, sizes: ReadonlyArray<Ast.Expression>): Doc.Doc => {
-  if (Arr.isReadonlyArrayEmpty(sizes)) {
+  if (Array.isReadonlyArrayEmpty(sizes)) {
     return type(array)
   }
   const [element, ranks] = arrayParts(array, [])
   return Doc.concat(
     type(element),
-    list("[", Arr.map(sizes, expression), "]"),
-    Doc.text(Arr.map(Arr.drop(ranks, 1), rank).join(""))
+    list("[", Array.map(sizes, expression), "]"),
+    Doc.text(Array.map(Array.drop(ranks, 1), rank).join(""))
   )
 }
 
 const lambdaModifiers = (modifiers: ReadonlyArray<"async" | "static">): Doc.Doc => words(modifiers)
 
 const isSimpleParameter = (node: Ast.Parameter): boolean =>
-  node.type === undefined && Arr.isReadonlyArrayEmpty(node.modifiers) && node.default === undefined
+  node.type === undefined && Array.isReadonlyArrayEmpty(node.modifiers) && node.default === undefined
 
 // A body after `=>`: a block on the next lines, or an expression.
 const arrowBody = (body: Ast.Block | Ast.Expression): Doc.Doc =>
-  P.isTagged(body, "Block")
+  Predicate.isTagged(body, "Block")
     ? Doc.concat(Doc.text(" =>"), Doc.hardline, block(body))
     : Doc.group(Doc.concat(Doc.text(" =>"), Doc.indent(Doc.concat(Doc.line, expression(body)))))
 
@@ -520,12 +522,12 @@ const hole = (node: Ast.Interpolation, braceCount: number): Doc.Doc =>
     Doc.text("}".repeat(braceCount))
   )
 
-const texts = (node: Ast.InterpolatedString): ReadonlyArray<string> => Arr.filter(node.contents, P.isString)
+const texts = (node: Ast.InterpolatedString): ReadonlyArray<string> => Array.filter(node.contents, Predicate.isString)
 
 // The literal text with each hole as one character, to decide how a raw
 // string must be written.
 const rawTemplate = (node: Ast.InterpolatedString): string =>
-  Arr.map(node.contents, (part) => (P.isString(part) ? part : "x")).join("")
+  Array.map(node.contents, (part) => (Predicate.isString(part) ? part : "x")).join("")
 
 /**
  * The form an interpolated string is actually written in: its preferred
@@ -536,7 +538,7 @@ const rawTemplate = (node: Ast.InterpolatedString): string =>
  */
 export const interpolatedStringForm = (node: Ast.InterpolatedString): Literal.StringForm =>
   Match.value(node.form).pipe(
-    Match.when("verbatim", (form) => (Arr.every(texts(node), Strings.verbatimWritable) ? form : "regular")),
+    Match.when("verbatim", (form) => (Array.every(texts(node), Strings.verbatimWritable) ? form : "regular")),
     Match.when("raw", (form) => (Strings.rawWritable(rawTemplate(node)) ? form : "regular")),
     Match.orElse((form) => form)
   )
@@ -547,8 +549,8 @@ const interpolatedString = (node: Ast.InterpolatedString): Doc.Doc =>
       const text = texts(node).join("")
       const braceCount = Strings.rawBraces(text)
       const quotes = Doc.text(Strings.rawQuotes(text))
-      const parts = Arr.map(node.contents, (part) =>
-        P.isString(part) ? Strings.rawLines(part) : hole(part, braceCount)
+      const parts = Array.map(node.contents, (part) =>
+        Predicate.isString(part) ? Strings.rawLines(part) : hole(part, braceCount)
       )
       return Doc.concat(
         Doc.text("$".repeat(braceCount)),
@@ -560,8 +562,8 @@ const interpolatedString = (node: Ast.InterpolatedString): Doc.Doc =>
     Match.when("verbatim", () =>
       Doc.concat(
         Doc.text('$@"'),
-        ...Arr.map(node.contents, (part) =>
-          P.isString(part) ? Doc.text(Strings.verbatim(part, true)) : hole(part, 1)
+        ...Array.map(node.contents, (part) =>
+          Predicate.isString(part) ? Doc.text(Strings.verbatim(part, true)) : hole(part, 1)
         ),
         Doc.text('"')
       )
@@ -569,7 +571,9 @@ const interpolatedString = (node: Ast.InterpolatedString): Doc.Doc =>
     Match.orElse(() =>
       Doc.concat(
         Doc.text('$"'),
-        ...Arr.map(node.contents, (part) => (P.isString(part) ? Doc.text(Strings.regular(part, true)) : hole(part, 1))),
+        ...Array.map(node.contents, (part) =>
+          Predicate.isString(part) ? Doc.text(Strings.regular(part, true)) : hole(part, 1)
+        ),
         Doc.text('"')
       )
     )
@@ -580,8 +584,8 @@ const interpolatedString = (node: Ast.InterpolatedString): Doc.Doc =>
 // binary form, or with `[`, gets parentheses.
 const startsWithBinaryOperator = (node: Ast.Expression): boolean =>
   isNegativeNumber(node) ||
-  P.isTagged(node, "CollectionExpression") ||
-  (P.isTagged(node, "PrefixUnary") && ["+", "-", "++", "--", "&", "*", "^"].includes(node.operator))
+  Predicate.isTagged(node, "CollectionExpression") ||
+  (Predicate.isTagged(node, "PrefixUnary") && ["+", "-", "++", "--", "&", "*", "^"].includes(node.operator))
 
 const cast = (node: Ast.Cast): Doc.Doc =>
   Doc.concat(
@@ -596,19 +600,19 @@ const prefixUnary = (node: Ast.PrefixUnary): Doc.Doc => {
   const inner = node.operand
   const merges =
     (node.operator === "-" &&
-      (isNegativeNumber(inner) || (P.isTagged(inner, "PrefixUnary") && inner.operator.startsWith("-")))) ||
-    (node.operator === "+" && P.isTagged(inner, "PrefixUnary") && inner.operator.startsWith("+")) ||
-    (node.operator === "&" && P.isTagged(inner, "PrefixUnary") && inner.operator === "&")
+      (isNegativeNumber(inner) || (Predicate.isTagged(inner, "PrefixUnary") && inner.operator.startsWith("-")))) ||
+    (node.operator === "+" && Predicate.isTagged(inner, "PrefixUnary") && inner.operator.startsWith("+")) ||
+    (node.operator === "&" && Predicate.isTagged(inner, "PrefixUnary") && inner.operator === "&")
   return Doc.concat(Doc.text(node.operator), merges ? parenthesized(expression(inner)) : operand(inner, unary, "right"))
 }
 
 const conditionalExpression = (node: Ast.Conditional): Doc.Doc => {
   // `x is T ? a : b` could read `T?` as a nullable type.
   const condition =
-    P.isTagged(node.condition, "IsPattern") || P.isTagged(node.condition, "As")
+    Predicate.isTagged(node.condition, "IsPattern") || Predicate.isTagged(node.condition, "As")
       ? parenthesized(expression(node.condition))
       : operand(node.condition, conditional, "left")
-  const whenTrue = P.isTagged(node.whenTrue, "Lambda")
+  const whenTrue = Predicate.isTagged(node.whenTrue, "Lambda")
     ? parenthesized(expression(node.whenTrue))
     : expression(node.whenTrue)
   return Doc.group(
@@ -627,7 +631,7 @@ const switchExpression = (node: Ast.SwitchExpression): Doc.Doc =>
     Doc.text("{"),
     Doc.indent(
       Doc.concat(
-        ...Arr.map(node.arms, (arm) =>
+        ...Array.map(node.arms, (arm) =>
           Doc.concat(
             Doc.hardline,
             pattern(arm.pattern),
@@ -645,7 +649,8 @@ const switchExpression = (node: Ast.SwitchExpression): Doc.Doc =>
 
 // `new int[3][0]` would create a jagged array, not index one.
 const indexedOperand = (node: Ast.Expression): Doc.Doc =>
-  (P.isTagged(node, "ArrayCreation") || P.isTagged(node, "StackAlloc")) && node.initializer === undefined
+  (Predicate.isTagged(node, "ArrayCreation") || Predicate.isTagged(node, "StackAlloc")) &&
+  node.initializer === undefined
     ? parenthesized(expression(node))
     : postfixOperand(node)
 
@@ -722,8 +727,8 @@ export const expression = (node: Ast.Expression): Doc.Doc =>
     CollectionExpression: (collection) =>
       list(
         "[",
-        Arr.map(collection.elements, (element) =>
-          P.isTagged(element, "Spread")
+        Array.map(collection.elements, (element) =>
+          Predicate.isTagged(element, "Spread")
             ? Doc.concat(Doc.text(".."), operand(element.expression, rangeLevel, "right"))
             : expression(element)
         ),
@@ -782,7 +787,7 @@ const subpattern = (node: Ast.Subpattern): Doc.Doc =>
   Doc.concat(
     node.name === undefined
       ? Doc.empty
-      : Doc.concat(Doc.join(Arr.map(node.name, Identifier.print), Doc.text(".")), Doc.text(": ")),
+      : Doc.concat(Doc.join(Array.map(node.name, Identifier.print), Doc.text(".")), Doc.text(": ")),
     pattern(node.pattern)
   )
 
@@ -790,7 +795,7 @@ const optionalDesignation = (node: { readonly designation?: Ast.Designation }): 
   node.designation === undefined ? Doc.empty : Doc.concat(Doc.text(" "), designation(node.designation))
 
 const recursivePattern = (node: Ast.RecursivePattern): Doc.Doc => {
-  const positional = node.positional === undefined ? undefined : list("(", Arr.map(node.positional, subpattern), ")")
+  const positional = node.positional === undefined ? undefined : list("(", Array.map(node.positional, subpattern), ")")
   // `(p)` alone is a parenthesised pattern: an empty property clause keeps it positional.
   const lonePositional =
     node.type === undefined &&
@@ -802,7 +807,7 @@ const recursivePattern = (node: Ast.RecursivePattern): Doc.Doc => {
       ? lonePositional || (positional === undefined && node.type === undefined)
         ? Doc.text("{ }")
         : undefined
-      : braces(Arr.map(node.properties, subpattern))
+      : braces(Array.map(node.properties, subpattern))
   const head =
     node.type === undefined && positional === undefined
       ? []
@@ -847,7 +852,7 @@ export const pattern = (node: Ast.Pattern): Doc.Doc =>
     SlicePattern: (slice) =>
       slice.pattern === undefined ? Doc.text("..") : Doc.concat(Doc.text(".."), patternOperand(slice.pattern, 4)),
     ListPattern: (listPattern) =>
-      Doc.concat(list("[", Arr.map(listPattern.patterns, pattern), "]"), optionalDesignation(listPattern))
+      Doc.concat(list("[", Array.map(listPattern.patterns, pattern), "]"), optionalDesignation(listPattern))
   })
 
 // ---------------------------------------------------------------------------
@@ -855,7 +860,7 @@ export const pattern = (node: Ast.Pattern): Doc.Doc =>
 // ---------------------------------------------------------------------------
 
 const statementList = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
-  Doc.join(Arr.map(statements, statement), Doc.hardline)
+  Doc.join(Array.map(statements, statement), Doc.hardline)
 
 /**
  * Prints a block with its braces on their own lines, or `{ }` when it is
@@ -865,7 +870,7 @@ const statementList = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
  * @category statements
  */
 export const block = (node: Ast.Block): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(node.statements)
+  Array.isReadonlyArrayNonEmpty(node.statements)
     ? Doc.concat(
         Doc.text("{"),
         Doc.indent(Doc.concat(Doc.hardline, statementList(node.statements))),
@@ -877,7 +882,7 @@ export const block = (node: Ast.Block): Doc.Doc =>
 // A statement in an `if`, loop or `using`: a block on the next line, or an
 // indented statement.
 const embedded = (node: Ast.Statement): Doc.Doc =>
-  P.isTagged(node, "Block")
+  Predicate.isTagged(node, "Block")
     ? Doc.concat(Doc.hardline, block(node))
     : Doc.indent(Doc.concat(Doc.hardline, statement(node)))
 
@@ -912,7 +917,7 @@ const ifStatement = (node: Ast.If): Doc.Doc => {
       : Doc.concat(
           Doc.hardline,
           Doc.text("else"),
-          P.isTagged(node.else, "If") ? Doc.concat(Doc.text(" "), ifStatement(node.else)) : embedded(node.else)
+          Predicate.isTagged(node.else, "If") ? Doc.concat(Doc.text(" "), ifStatement(node.else)) : embedded(node.else)
         )
   )
 }
@@ -935,10 +940,10 @@ const switchStatement = (node: Ast.Switch): Doc.Doc =>
     Doc.text("{"),
     Doc.indent(
       Doc.concat(
-        ...Arr.map(node.sections, (section) =>
+        ...Array.map(node.sections, (section) =>
           Doc.concat(
             Doc.hardline,
-            Doc.join(Arr.map(section.labels, switchLabel), Doc.hardline),
+            Doc.join(Array.map(section.labels, switchLabel), Doc.hardline),
             Doc.indent(Doc.concat(Doc.hardline, statementList(section.statements)))
           )
         )
@@ -953,7 +958,7 @@ const variableDeclaration = (node: Ast.VariableDeclaration): Doc.Doc =>
     varOrType(node.type),
     Doc.text(" "),
     Doc.join(
-      Arr.map(node.variables, (variable) =>
+      Array.map(node.variables, (variable) =>
         variable.initializer === undefined
           ? Identifier.print(variable.identifier)
           : Doc.group(
@@ -974,15 +979,15 @@ const forStatement = (node: Ast.For): Doc.Doc => {
       ? Doc.empty
       : Schema.is(Ast.VariableDeclaration)(node.initializer)
         ? variableDeclaration(node.initializer)
-        : Doc.join(Arr.map(node.initializer, expression), Doc.text(", "))
+        : Doc.join(Array.map(node.initializer, expression), Doc.text(", "))
   return Doc.concat(
     Doc.text("for ("),
     init,
     Doc.text(";"),
     node.condition === undefined ? Doc.empty : Doc.concat(Doc.text(" "), expression(node.condition)),
     Doc.text(";"),
-    Arr.isReadonlyArrayNonEmpty(node.incrementors)
-      ? Doc.concat(Doc.text(" "), Doc.join(Arr.map(node.incrementors, expression), Doc.text(", ")))
+    Array.isReadonlyArrayNonEmpty(node.incrementors)
+      ? Doc.concat(Doc.text(" "), Doc.join(Array.map(node.incrementors, expression), Doc.text(", ")))
       : Doc.empty,
     Doc.text(")"),
     embedded(node.statement)
@@ -1006,9 +1011,9 @@ const catchClause = (node: Ast.Catch): Doc.Doc =>
   )
 
 const gotoTarget = (target: Ast.Goto["target"]): Doc.Doc =>
-  P.isString(target)
+  Predicate.isString(target)
     ? Doc.text(target)
-    : P.isTagged(target, "Identifier")
+    : Predicate.isTagged(target, "Identifier")
       ? Identifier.print(target)
       : Doc.concat(Doc.text("case "), expression(target.case))
 
@@ -1022,14 +1027,14 @@ const localFunctionModifierOrder = ["static", "extern", "unsafe", "async"] as co
  */
 export const localFunction = (node: Ast.LocalFunction): Doc.Doc =>
   Doc.concat(
-    words(Arr.filter(localFunctionModifierOrder, (modifier) => node.modifiers.includes(modifier))),
+    words(Array.filter(localFunctionModifierOrder, (modifier) => node.modifiers.includes(modifier))),
     type(node.returnType),
     Doc.text(" "),
     Identifier.print(node.identifier),
     typeParameterList(node.typeParameters),
     parameterList(node.parameters),
     constraintClauses(node.constraints),
-    P.isTagged(node.body, "Block")
+    Predicate.isTagged(node.body, "Block")
       ? Doc.concat(Doc.hardline, block(node.body))
       : Doc.concat(arrowBody(node.body), Doc.text(";"))
   )
@@ -1098,7 +1103,7 @@ const statementBody = (node: Ast.Statement): Doc.Doc =>
         Doc.text("try"),
         Doc.hardline,
         block(tryNode.block),
-        ...Arr.map(tryNode.catches, (catchNode) => Doc.concat(Doc.hardline, catchClause(catchNode))),
+        ...Array.map(tryNode.catches, (catchNode) => Doc.concat(Doc.hardline, catchClause(catchNode))),
         tryNode.finally === undefined
           ? Doc.empty
           : Doc.concat(Doc.hardline, Doc.text("finally"), Doc.hardline, block(tryNode.finally))
@@ -1128,7 +1133,7 @@ const statementBody = (node: Ast.Statement): Doc.Doc =>
 const modifierRank = (modifier: Ast.Modifier): number => Ast.Modifier.literals.indexOf(modifier)
 
 const modifiers = (nodes: ReadonlyArray<Ast.Modifier>): Doc.Doc =>
-  words(Arr.sort(nodes, Order.mapInput(Order.Number, modifierRank)))
+  words(Array.sort(nodes, Order.mapInput(Order.Number, modifierRank)))
 
 // Attributes on their own lines, then modifiers.
 const memberHead = (node: {
@@ -1138,7 +1143,7 @@ const memberHead = (node: {
 
 // `{`, the items on their own lines, `}`, starting on a new line.
 const bracedLines = (items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
+  Array.isReadonlyArrayNonEmpty(items)
     ? Doc.concat(
         Doc.hardline,
         Doc.text("{"),
@@ -1152,7 +1157,7 @@ const bracedLines = (items: ReadonlyArray<Doc.Doc>): Doc.Doc =>
 const body = (node: { readonly body?: Ast.Body }): Doc.Doc =>
   node.body === undefined
     ? Doc.text(";")
-    : P.isTagged(node.body, "Block")
+    : Predicate.isTagged(node.body, "Block")
       ? Doc.concat(Doc.hardline, block(node.body))
       : Doc.concat(arrowBody(node.body), Doc.text(";"))
 
@@ -1162,11 +1167,11 @@ const explicitInterface = (node: { readonly explicitInterface?: Ast.Name }): Doc
 const argumentsOf = (nodes: ReadonlyArray<Ast.Argument>): Doc.Doc => argumentList("(", nodes, ")")
 
 const baseList = (nodes: ReadonlyArray<Ast.BaseType>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
+  Array.isReadonlyArrayNonEmpty(nodes)
     ? Doc.concat(
         Doc.text(" : "),
         Doc.join(
-          Arr.map(nodes, (node) =>
+          Array.map(nodes, (node) =>
             Doc.concat(type(node.type), node.arguments === undefined ? Doc.empty : argumentsOf(node.arguments))
           ),
           Doc.text(", ")
@@ -1175,7 +1180,7 @@ const baseList = (nodes: ReadonlyArray<Ast.BaseType>): Doc.Doc =>
     : Doc.empty
 
 const isAutoAccessor = (node: Ast.Accessor): boolean =>
-  node.body === undefined && Arr.isReadonlyArrayEmpty(node.attributes) && node.trivia === undefined
+  node.body === undefined && Array.isReadonlyArrayEmpty(node.attributes) && node.trivia === undefined
 
 const accessor = (node: Ast.Accessor): Doc.Doc =>
   Comment.withTrivia(Doc.concat(memberHead(node), Doc.text(node.kind), body(node)), node)
@@ -1183,9 +1188,9 @@ const accessor = (node: Ast.Accessor): Doc.Doc =>
 // `{ get; set; }` on the signature's line when every accessor is automatic,
 // otherwise a block of accessors.
 const accessorList = (nodes: ReadonlyArray<Ast.Accessor>): Doc.Doc =>
-  Arr.every(nodes, isAutoAccessor)
-    ? Doc.concat(Doc.text(" { "), Doc.join(Arr.map(nodes, accessor), Doc.text(" ")), Doc.text(" }"))
-    : bracedLines(Arr.map(nodes, accessor))
+  Array.every(nodes, isAutoAccessor)
+    ? Doc.concat(Doc.text(" { "), Doc.join(Array.map(nodes, accessor), Doc.text(" ")), Doc.text(" }"))
+    : bracedLines(Array.map(nodes, accessor))
 
 // A property or indexer: accessors (with an initializer) or an expression body.
 const propertyBody = (node: {
@@ -1214,7 +1219,7 @@ const enumMember = (node: Ast.EnumMember): Doc.Doc =>
 // Fields and field-like events sit together; every other member gets a
 // blank line around it.
 const isFieldLike = (node: Ast.Member): boolean =>
-  P.isTagged(node, "FieldDeclaration") || P.isTagged(node, "EventFieldDeclaration")
+  Predicate.isTagged(node, "FieldDeclaration") || Predicate.isTagged(node, "EventFieldDeclaration")
 
 /**
  * Prints members one after another, with a blank line between them except
@@ -1225,8 +1230,8 @@ const isFieldLike = (node: Ast.Member): boolean =>
  */
 export const members = (nodes: ReadonlyArray<Ast.Member>): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(nodes, (node, i) => {
-      const previous = nodes[i - 1]
+    ...Array.map(nodes, (node, index) => {
+      const previous = nodes[index - 1]
       const separator =
         previous === undefined
           ? Doc.empty
@@ -1238,7 +1243,7 @@ export const members = (nodes: ReadonlyArray<Ast.Member>): Doc.Doc =>
   )
 
 const memberBlock = (nodes: ReadonlyArray<Ast.Member>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? bracedLines([members(nodes)]) : bracedLines([])
+  Array.isReadonlyArrayNonEmpty(nodes) ? bracedLines([members(nodes)]) : bracedLines([])
 
 const typeDeclaration = (node: Ast.TypeDeclaration): Doc.Doc =>
   Doc.concat(
@@ -1257,10 +1262,10 @@ const usings = (
   directives: ReadonlyArray<Ast.UsingDirective>
 ): ReadonlyArray<Doc.Doc> => {
   const ordered = [
-    ...Arr.filter(directives, (node) => node.isGlobal),
-    ...Arr.filter(directives, (node) => !node.isGlobal)
+    ...Array.filter(directives, (node) => node.isGlobal),
+    ...Array.filter(directives, (node) => !node.isGlobal)
   ]
-  return [...Arr.map(externs, externAlias), ...Arr.map(ordered, usingDirective)]
+  return [...Array.map(externs, externAlias), ...Array.map(ordered, usingDirective)]
 }
 
 const externAlias = (node: Ast.ExternAlias): Doc.Doc =>
@@ -1287,8 +1292,8 @@ export const usingDirective = (node: Ast.UsingDirective): Doc.Doc =>
 // Sections of a file or namespace body, a blank line apart.
 const sections = (parts: ReadonlyArray<ReadonlyArray<Doc.Doc>>): Doc.Doc =>
   Doc.join(
-    Arr.map(
-      Arr.filter(parts, (part) => Arr.isReadonlyArrayNonEmpty(part)),
+    Array.map(
+      Array.filter(parts, (part) => Array.isReadonlyArrayNonEmpty(part)),
       (part) => Doc.join(part, Doc.hardline)
     ),
     Doc.concat(Doc.hardline, Doc.hardline)
@@ -1297,9 +1302,9 @@ const sections = (parts: ReadonlyArray<ReadonlyArray<Doc.Doc>>): Doc.Doc =>
 const namespaceDeclaration = (node: Ast.NamespaceDeclaration): Doc.Doc => {
   const inside = [
     usings(node.externs, node.usings),
-    Arr.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
+    Array.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
   ]
-  const hasContent = Arr.some(inside, Arr.isReadonlyArrayNonEmpty)
+  const hasContent = Array.some(inside, Array.isReadonlyArrayNonEmpty)
   return Doc.concat(
     Doc.text("namespace "),
     name(node.name),
@@ -1326,7 +1331,7 @@ export const member = (node: Ast.Member): Doc.Doc =>
           Doc.text("enum "),
           Identifier.print(enumNode.identifier),
           enumNode.baseType === undefined ? Doc.empty : Doc.concat(Doc.text(" : "), type(enumNode.baseType)),
-          bracedLines(Arr.map(enumNode.members, (entry) => Doc.concat(enumMember(entry), Doc.text(","))))
+          bracedLines(Array.map(enumNode.members, (entry) => Doc.concat(enumMember(entry), Doc.text(","))))
         ),
       DelegateDeclaration: (delegate) =>
         Doc.concat(
@@ -1399,7 +1404,7 @@ export const member = (node: Ast.Member): Doc.Doc =>
           Doc.text(" "),
           explicitInterface(indexer),
           Doc.text("this"),
-          list("[", Arr.map(indexer.parameters, parameter), "]"),
+          list("[", Array.map(indexer.parameters, parameter), "]"),
           propertyBody(indexer)
         ),
       EventDeclaration: (event) =>
@@ -1410,7 +1415,7 @@ export const member = (node: Ast.Member): Doc.Doc =>
           Doc.text(" "),
           explicitInterface(event),
           Identifier.print(event.identifier),
-          bracedLines(Arr.map(event.accessors, accessor))
+          bracedLines(Array.map(event.accessors, accessor))
         ),
       OperatorDeclaration: (operator) =>
         Doc.concat(
@@ -1438,7 +1443,7 @@ export const member = (node: Ast.Member): Doc.Doc =>
           Doc.text("extension"),
           typeParameterList(extension.typeParameters),
           Doc.text("("),
-          words(Arr.sort(extension.receiverModifiers, byParameterModifier)),
+          words(Array.sort(extension.receiverModifiers, byParameterModifier)),
           type(extension.receiverType),
           extension.receiver === undefined
             ? Doc.empty
@@ -1464,10 +1469,10 @@ export const compilationUnit = (node: Ast.CompilationUnit): Doc.Doc =>
       sections([
         node.nullable === undefined ? [] : [Doc.text(`#nullable ${node.nullable}`)],
         usings(node.externs, node.usings),
-        Arr.map(node.attributes, attributeList),
-        Arr.isReadonlyArrayNonEmpty(node.statements) ? [statementList(node.statements)] : [],
+        Array.map(node.attributes, attributeList),
+        Array.isReadonlyArrayNonEmpty(node.statements) ? [statementList(node.statements)] : [],
         node.namespace === undefined ? [] : [Doc.concat(Doc.text("namespace "), name(node.namespace), Doc.text(";"))],
-        Arr.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
+        Array.isReadonlyArrayNonEmpty(node.members) ? [members(node.members)] : []
       ]),
       Doc.hardline
     ),

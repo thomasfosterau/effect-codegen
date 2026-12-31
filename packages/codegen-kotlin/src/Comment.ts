@@ -5,22 +5,22 @@
  */
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 
 const delimiter = /\/\*|\*\//g
 
 // Kotlin block comments nest, so a comment is safe exactly when its
 // delimiters balance.
 const isBalanced = (text: string): boolean => {
-  const depths = Arr.scan(text.match(delimiter) ?? [], 0, (depth, token) => depth + (token === "/*" ? 1 : -1))
-  return Arr.every(depths, (depth) => depth >= 0) && Arr.lastNonEmpty(depths) === 0
+  const depths = Array.scan(text.match(delimiter) ?? [], 0, (depth, token) => depth + (token === "/*" ? 1 : -1))
+  return Array.every(depths, (depth) => depth >= 0) && Array.lastNonEmpty(depths) === 0
 }
 
 const lineComments = (lines: ReadonlyArray<string>): Doc.Doc =>
   Doc.join(
-    Arr.map(lines, (line) => Doc.text(line === "" ? "//" : `// ${line}`)),
+    Array.map(lines, (line) => Doc.text(line === "" ? "//" : `// ${line}`)),
     Doc.hardline
   )
 
@@ -34,7 +34,7 @@ const kdoc = (lines: ReadonlyArray<string>): Doc.Doc =>
         Doc.text("/**"),
         Doc.hardline,
         Doc.join(
-          Arr.map(lines, (line) => Doc.text(line === "" ? " *" : ` * ${kdocText(line)}`)),
+          Array.map(lines, (line) => Doc.text(line === "" ? " *" : ` * ${kdocText(line)}`)),
           Doc.hardline
         ),
         Doc.hardline,
@@ -57,7 +57,8 @@ export const print = (self: Trivia.Comment): Doc.Doc =>
     DocComment: (comment) => kdoc(Trivia.lines(comment))
   })
 
-const isInline = (comment: Trivia.Comment): boolean => P.isTagged(comment, "BlockComment") && isBalanced(comment.text)
+const isInline = (comment: Trivia.Comment): boolean =>
+  Predicate.isTagged(comment, "BlockComment") && isBalanced(comment.text)
 
 /**
  * Wraps the document printed for `node` in the node's comments: leading ones each on their own
@@ -73,8 +74,8 @@ export const withTrivia = (doc: Doc.Doc, node: { readonly trivia?: Trivia.Trivia
   if (trivia === undefined) {
     return doc
   }
-  const leading = Arr.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
-  const trailing = Arr.map(trivia.trailing, (comment) =>
+  const leading = Array.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
+  const trailing = Array.map(trivia.trailing, (comment) =>
     isInline(comment)
       ? Doc.concat(Doc.text(" "), print(comment))
       : Doc.concat(Doc.lineSuffix(Doc.concat(Doc.text(" "), print(comment))), Doc.breakParent)

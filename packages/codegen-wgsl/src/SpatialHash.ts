@@ -60,10 +60,10 @@ export const Params = W.struct("SpatialHashParams", {
   cellSize: W.f32
 })
 
-const spread = (n: number): readonly [number, number, number] => {
-  const groups = Math.ceil(n / workgroupSize)
-  const x = Math.min(groups, 65535)
-  return groups === 0 ? [0, 0, 0] : [x, Math.ceil(groups / x), 1]
+const spread = (total: number): readonly [number, number, number] => {
+  const groups = Math.ceil(total / workgroupSize)
+  const smallest = Math.min(groups, 65535)
+  return groups === 0 ? [0, 0, 0] : [smallest, Math.ceil(groups / smallest), 1]
 }
 
 /**
@@ -100,7 +100,7 @@ const cellOf = W.fn(
     ["size", W.f32]
   ],
   W.vec3i,
-  (p, size) => W.vec3i(W.floor(p.xyz.div(size)))
+  (expr, size) => W.vec3i(W.floor(expr.xyz.div(size)))
 )
 
 /** The bucket of cell `c`, as `Broadphase`'s `bucketOf`. */
@@ -111,11 +111,11 @@ const bucketOf = W.fn(
     ["mask", W.u32]
   ],
   W.u32,
-  (c: V3, mask: U) =>
-    W.bitcast(W.u32, c.x)
+  (current: V3, mask: U) =>
+    W.bitcast(W.u32, current.x)
       .mul(73856093)
-      .xor(W.bitcast(W.u32, c.y).mul(19349663))
-      .xor(W.bitcast(W.u32, c.z).mul(83492791))
+      .xor(W.bitcast(W.u32, current.y).mul(19349663))
+      .xor(W.bitcast(W.u32, current.z).mul(83492791))
       .and(mask)
 )
 
@@ -134,14 +134,14 @@ const countIo = W.group(0, {
  */
 export const count = W.compute("spatialHashCount", { workgroupSize, builtins }, function* ({ gid, groups }) {
   const { params, lower, upper, counts } = countIo.$
-  const i = yield* W.let("i", flat(gid, groups))
-  yield* W.if(i.lt(params.$.count), function* () {
-    const lo = yield* W.let("lo", cellOf(lower.at(i), params.$.cellSize))
-    const hi = yield* W.let("hi", cellOf(upper.at(i), params.$.cellSize))
-    yield* W.for("x", lo.x, hi.x.add(1), function* (x) {
-      yield* W.for("y", lo.y, hi.y.add(1), function* (y) {
-        yield* W.for("z", lo.z, hi.z.add(1), function* (z) {
-          yield* W.exec(W.atomicAdd(counts.at(bucketOf(W.vec3i(x, y, z), params.$.mask)), 1))
+  const expr = yield* W.let("i", flat(gid, groups))
+  yield* W.if(expr.lt(params.$.count), function* () {
+    const lo = yield* W.let("lo", cellOf(lower.at(expr), params.$.cellSize))
+    const hi = yield* W.let("hi", cellOf(upper.at(expr), params.$.cellSize))
+    yield* W.for("x", lo.x, hi.x.add(1), function* (item) {
+      yield* W.for("y", lo.y, hi.y.add(1), function* (other) {
+        yield* W.for("z", lo.z, hi.z.add(1), function* (last) {
+          yield* W.exec(W.atomicAdd(counts.at(bucketOf(W.vec3i(item, other, last), params.$.mask)), 1))
         })
       })
     })
@@ -174,8 +174,8 @@ export const scan = W.compute(
     const start = yield* W.let("start", W.min(lid.mul(chunk), total))
     const end = yield* W.let("end", W.min(start.add(chunk), total))
     const sum = yield* W.var("sum", W.u32(0))
-    yield* W.for("j", start, end, function* (j) {
-      yield* W.compound(sum, "+=", counts.at(j))
+    yield* W.for("j", start, end, function* (expr) {
+      yield* W.compound(sum, "+=", counts.at(expr))
     })
     yield* W.assign(partials.at(lid), sum)
     yield* W.workgroupBarrier
@@ -191,10 +191,10 @@ export const scan = W.compute(
       yield* W.compound(offset, "<<=", 1)
     })
     const running = yield* W.var("running", partials.at(lid).sub(sum))
-    yield* W.for("j", start, end, function* (j) {
-      yield* W.assign(starts.at(j), running)
-      yield* W.assign(cursors.at(j), running)
-      yield* W.compound(running, "+=", counts.at(j))
+    yield* W.for("j", start, end, function* (expr) {
+      yield* W.assign(starts.at(expr), running)
+      yield* W.assign(cursors.at(expr), running)
+      yield* W.compound(running, "+=", counts.at(expr))
     })
     yield* W.if(lid.eq(scanSize - 1), function* () {
       yield* W.assign(starts.at(total), partials.at(lid))
@@ -219,18 +219,18 @@ const fillIo = W.group(0, {
  */
 export const fill = W.compute("spatialHashFill", { workgroupSize, builtins }, function* ({ gid, groups }) {
   const { params, lower, upper, cursors, objects, cells } = fillIo.$
-  const i = yield* W.let("i", flat(gid, groups))
-  yield* W.if(i.lt(params.$.count), function* () {
-    const lo = yield* W.let("lo", cellOf(lower.at(i), params.$.cellSize))
-    const hi = yield* W.let("hi", cellOf(upper.at(i), params.$.cellSize))
-    yield* W.for("x", lo.x, hi.x.add(1), function* (x) {
-      yield* W.for("y", lo.y, hi.y.add(1), function* (y) {
-        yield* W.for("z", lo.z, hi.z.add(1), function* (z) {
-          const cell = yield* W.let("cell", W.vec3i(x, y, z))
-          const e = yield* W.let("e", W.atomicAdd(cursors.at(bucketOf(cell, params.$.mask)), 1))
-          yield* W.if(e.lt(params.$.entryCapacity), function* () {
-            yield* W.assign(objects.at(e), i)
-            yield* W.assign(cells.at(e), W.vec4i(cell, 0))
+  const expr = yield* W.let("i", flat(gid, groups))
+  yield* W.if(expr.lt(params.$.count), function* () {
+    const lo = yield* W.let("lo", cellOf(lower.at(expr), params.$.cellSize))
+    const hi = yield* W.let("hi", cellOf(upper.at(expr), params.$.cellSize))
+    yield* W.for("x", lo.x, hi.x.add(1), function* (item) {
+      yield* W.for("y", lo.y, hi.y.add(1), function* (other) {
+        yield* W.for("z", lo.z, hi.z.add(1), function* (last) {
+          const cell = yield* W.let("cell", W.vec3i(item, other, last))
+          const letResult = yield* W.let("e", W.atomicAdd(cursors.at(bucketOf(cell, params.$.mask)), 1))
+          yield* W.if(letResult.lt(params.$.entryCapacity), function* () {
+            yield* W.assign(objects.at(letResult), expr)
+            yield* W.assign(cells.at(letResult), W.vec4i(cell, 0))
           })
         })
       })
@@ -259,22 +259,22 @@ const collectIo = W.group(0, {
  */
 export const collect = W.compute("spatialHashCollect", { workgroupSize, builtins }, function* ({ gid, groups }) {
   const { params, lower, upper, starts, objects, cells, pairs, pairCount } = collectIo.$
-  const e = yield* W.let("e", flat(gid, groups))
+  const expr = yield* W.let("e", flat(gid, groups))
   const used = yield* W.let("used", W.min(starts.at(params.$.mask.add(1)), params.$.entryCapacity))
-  yield* W.if(e.lt(used), function* () {
-    const i = yield* W.let("i", objects.at(e))
-    const cell = yield* W.let("cell", cells.at(e))
+  yield* W.if(expr.lt(used), function* () {
+    const letResult = yield* W.let("i", objects.at(expr))
+    const cell = yield* W.let("cell", cells.at(expr))
     const bucket = yield* W.let("bucket", bucketOf(cell.xyz, params.$.mask))
-    const loI = yield* W.let("loI", lower.at(i))
-    const hiI = yield* W.let("hiI", upper.at(i))
-    yield* W.for("f", starts.at(bucket), W.min(starts.at(bucket.add(1)), used), function* (f) {
-      const j = yield* W.let("j", objects.at(f))
-      const other = yield* W.let("other", cells.at(f))
-      yield* W.if(j.le(i).or(W.any(other.ne(cell))), function* () {
+    const loI = yield* W.let("loI", lower.at(letResult))
+    const hiI = yield* W.let("hiI", upper.at(letResult))
+    yield* W.for("f", starts.at(bucket), W.min(starts.at(bucket.add(1)), used), function* (callback) {
+      const value = yield* W.let("j", objects.at(callback))
+      const other = yield* W.let("other", cells.at(callback))
+      yield* W.if(value.le(letResult).or(W.any(other.ne(cell))), function* () {
         yield* W.continue
       })
-      const loJ = yield* W.let("loJ", lower.at(j))
-      const hiJ = yield* W.let("hiJ", upper.at(j))
+      const loJ = yield* W.let("loJ", lower.at(value))
+      const hiJ = yield* W.let("hiJ", upper.at(value))
       const apart = loI.x
         .gt(hiJ.x)
         .or(loJ.x.gt(hiI.x))
@@ -289,7 +289,7 @@ export const collect = W.compute("spatialHashCollect", { workgroupSize, builtins
       yield* W.if(W.all(first.eq(cell.xyz)), function* () {
         const slot = yield* W.let("slot", W.atomicAdd(pairCount.at(0), 1))
         yield* W.if(slot.lt(params.$.pairCapacity), function* () {
-          yield* W.assign(pairs.at(slot), W.vec2u(i, j))
+          yield* W.assign(pairs.at(slot), W.vec2u(letResult, value))
         })
       })
     })

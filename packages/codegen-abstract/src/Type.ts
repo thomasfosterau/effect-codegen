@@ -4,8 +4,7 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Schema from "effect/Schema"
 
 /**
@@ -212,7 +211,7 @@ export const fn = (parameters: ReadonlyArray<Type>, result: Type): Function => F
  * @category predicates
  */
 export const isScalar = (type: Type): boolean =>
-  !Arr.contains(["String", "Array", "List", "Optional", "Function"], type._tag)
+  !["String", "Array", "List", "Optional", "Function"].includes(type._tag)
 
 /**
  * Whether `type` is a sequence an operation can iterate over.
@@ -220,4 +219,5 @@ export const isScalar = (type: Type): boolean =>
  * @since 0.0.0
  * @category predicates
  */
-export const isSequence = (type: Type): type is Sequence => P.isTagged(type, "Array") || P.isTagged(type, "List")
+export const isSequence = (type: Type): type is Sequence =>
+  Predicate.isTagged(type, "Array") || Predicate.isTagged(type, "List")

@@ -1,6 +1,6 @@
 // Literal text for Rust's quoted literals, raw forms and number bases.
 import * as Literal from "@thomasfosterau/effect-codegen/Literal"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 
@@ -26,7 +26,7 @@ export const str = (value: string): string => Literal.quote(stringEscaper, value
 
 export const charLit = (value: string): string => Literal.quote(charEscaper, value)
 
-const hex2 = (n: number): string => n.toString(16).toUpperCase().padStart(2, "0")
+const hex2 = (count: number): string => count.toString(16).toUpperCase().padStart(2, "0")
 
 const byteText = (quote: string) => {
   const escapes = HashMap.make([quote, `\\${quote}`], ...shortEscapes)
@@ -40,7 +40,7 @@ const byteText = (quote: string) => {
 
 const byteInString = byteText('"')
 
-export const byteStr = (bytes: ReadonlyArray<number>): string => `b"${Arr.map(bytes, byteInString).join("")}"`
+export const byteStr = (bytes: ReadonlyArray<number>): string => `b"${Array.map(bytes, byteInString).join("")}"`
 
 export const byte = (value: number): string => `b'${byteText("'")(value)}'`
 
@@ -58,9 +58,9 @@ const rawSafe = (char: string): boolean =>
  * be written raw.
  */
 export const raw = (prefix: string, value: string): Option.Option<string> => {
-  if (!Arr.every(Arr.fromIterable(value), rawSafe)) return Option.none()
-  const runs = Arr.map(Array.from(value.matchAll(/"(#*)/g)), (match) => (match[1] ?? "").length + 1)
-  const hashes = Arr.reduce(runs, 0, (max, run) => Math.max(max, run))
+  if (!Array.every(Array.fromIterable(value), rawSafe)) return Option.none()
+  const runs = Array.map(globalThis.Array.from(value.matchAll(/"(#*)/g)), (match) => (match[1] ?? "").length + 1)
+  const hashes = Array.reduce(runs, 0, (max, run) => Math.max(max, run))
   return hashes > maxHashes
     ? Option.none()
     : Option.some(`${prefix}${"#".repeat(hashes)}"${value}"${"#".repeat(hashes)}`)

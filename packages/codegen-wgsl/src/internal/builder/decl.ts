@@ -1,11 +1,11 @@
 // Module-scope declarations: structures, constants, overrides, variables,
 // bindings, functions and compute entry points.
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
-import * as R from "effect/Record"
+import * as Predicate from "effect/Predicate"
+import * as Record from "effect/Record"
 import * as Ast from "../../Ast.ts"
 import * as Declaration from "../../Declaration.ts"
 import { Block, type BlockState, attempt, emit, fresh, newScope, run, use } from "./block.ts"
@@ -55,16 +55,16 @@ export interface StructType<F extends Fields> extends StructT<F> {
 /** A structure. Members keep the order they are given in. */
 export const struct = <F extends Fields>(name: string, fields: F): StructType<F> => {
   const ident = identifier(name, name)
-  const entries = R.toEntries(fields)
-  const members = Arr.map(
+  const entries = Record.toEntries(fields)
+  const members = Array.map(
     entries,
     ([key, type]) =>
       new Declaration.StructMember({ attributes: [], name: identifier(key, `${name}.${key}`), type: type.ast })
   )
-  if (!Arr.isArrayNonEmpty(members)) {
+  if (!Array.isArrayNonEmpty(members)) {
     return fail(name, "a structure needs at least one member")
   }
-  const refs = mergeRefs(Arr.map(entries, ([, type]) => ({ refs: declsOf(type) })))
+  const refs = mergeRefs(Array.map(entries, ([, type]) => ({ refs: declsOf(type) })))
   const decl: Decl = {
     name,
     kind: "struct",
@@ -72,17 +72,17 @@ export const struct = <F extends Fields>(name: string, fields: F): StructType<F>
   }
   const ast = new Ast.TypeName({ name: ident })
   const construct = (values: Readonly<Record<string, ExprInfo | number | boolean>>): AnyExpr => {
-    const parts = Arr.map(entries, ([key, type]) => {
-      const lifted = Option.match(R.get(values, key), {
+    const parts = Array.map(entries, ([key, type]) => {
+      const lifted = Option.match(Record.get(values, key), {
         onNone: () => fail(`${name}.make`, `no ${key}`),
-        onSome: (v) => lift(v, type, `${name}.${key}`)
+        onSome: (value) => lift(value, type, `${name}.${key}`)
       })
       return sameType(lifted.type, type)
         ? lifted
         : fail(`${name}.make`, `${key} is a ${type.wgsl}, not a ${lifted.type.wgsl}`)
     })
     return make(
-      new Ast.Construct({ type: ast, args: Arr.map(parts, (p) => p.node) }),
+      new Ast.Construct({ type: ast, args: Array.map(parts, (part) => part.node) }),
       self,
       mergeRefs([...parts, { refs: [decl] }])
     )
@@ -117,9 +117,9 @@ export const constant = <T extends WType>(name: string, value: Expr<T>): Expr<T>
 }
 
 const overrideAttributes = (id: Option.Option<number>, name: string): ReadonlyArray<Declaration.Attribute> =>
-  Arr.map(
-    Arr.fromOption(id),
-    (n) => new Declaration.ValueAttribute({ name: "id", value: abstractInt(nonNegativeInteger(n, name)) })
+  Array.map(
+    Array.fromOption(id),
+    (count) => new Declaration.ValueAttribute({ name: "id", value: abstractInt(nonNegativeInteger(count, name)) })
   )
 
 /**
@@ -139,15 +139,18 @@ export const override = <T extends WType>(
     name: identifier(name, name),
     type: type.ast
   }
-  const value = Option.map(Option.fromUndefinedOr(options.default), (v) => lift(v, type, name))
+  const value = Option.map(Option.fromUndefinedOr(options.default), (amount) => lift(amount, type, name))
   const declaration = Option.match(value, {
     onNone: () => new Declaration.Override(fields),
-    onSome: (v) => new Declaration.Override({ ...fields, value: v.node })
+    onSome: (exprInfo) => new Declaration.Override({ ...fields, value: exprInfo.node })
   })
   const decl: Decl = {
     name,
     kind: "override",
-    build: Effect.succeed({ declaration, refs: Option.match(value, { onNone: () => [], onSome: (v) => v.refs }) })
+    build: Effect.succeed({
+      declaration,
+      refs: Option.match(value, { onNone: () => [], onSome: (exprInfo) => exprInfo.refs })
+    })
   }
   return named(name, type, [decl]) as Expr<T>
 }
@@ -182,10 +185,10 @@ export const privateVar = <T extends WType>(name: string, type: T): Expr<T> =>
 // Bindings
 // ---------------------------------------------------------------------------
 
-const containsAtomic = (t: WType): boolean =>
-  t.kind === "atomic" ||
-  (t.kind === "array" && containsAtomic(t.element)) ||
-  (t.kind === "struct" && Arr.some(R.values(t.fields), containsAtomic))
+const containsAtomic = (wType: WType): boolean =>
+  wType.kind === "atomic" ||
+  (wType.kind === "array" && containsAtomic(wType.element)) ||
+  (wType.kind === "struct" && Array.some(Record.values(wType.fields), containsAtomic))
 
 /** A resource a binding holds, before it has a slot. */
 export interface Resource<T extends WType = WType> {
@@ -232,14 +235,14 @@ const bindingVar = (info: BindingInfo): Declaration.GlobalVar => {
  */
 export const group = <R extends Record<string, Resource>>(index: number, resources: R): Group<R> => {
   nonNegativeInteger(index, "group")
-  const bindings = Arr.map(R.toEntries(resources), ([name, { resource, type }], binding): BindingInfo => ({
+  const bindings = Array.map(Record.toEntries(resources), ([name, { resource, type }], binding): BindingInfo => ({
     group: index,
     binding,
     name,
     resource,
     type
   }))
-  const exprs = Arr.map(bindings, (info) => {
+  const exprs = Array.map(bindings, (info) => {
     const decl: Decl = {
       name: info.name,
       kind: "binding",
@@ -248,7 +251,7 @@ export const group = <R extends Record<string, Resource>>(index: number, resourc
     }
     return [info.name, named(info.name, info.type, [decl], info.resource === "storage")] as const
   })
-  return { index, bindings, $: R.fromEntries(exprs) as Group<R>["$"] }
+  return { index, bindings, $: Record.fromEntries(exprs) as Group<R>["$"] }
 }
 
 // ---------------------------------------------------------------------------
@@ -297,6 +300,7 @@ const give = (label: string, state: BlockState, result: AnyExpr) =>
     if (!sameType(value.type, returns)) {
       return yield* new BuilderError({ where: label, reason: `gives a ${value.type.wgsl}, not a ${returns.wgsl}` })
     }
+
     use(state.scope, [value])
     state.statements.push(new Ast.Return({ value: value.node }))
     return value
@@ -304,7 +308,7 @@ const give = (label: string, state: BlockState, result: AnyExpr) =>
 
 const endsByReturning = (label: string, state: BlockState) => {
   const { returns } = state.scope
-  const returned = Option.exists(Arr.last(state.statements), (last) => last instanceof Ast.Return)
+  const returned = Option.exists(Array.last(state.statements), (last) => last instanceof Ast.Return)
   return returns.kind === "nothing" || returned
     ? Effect.void
     : Effect.fail(new BuilderError({ where: label, reason: `must end by returning a ${returns.wgsl}` }))
@@ -321,27 +325,30 @@ const finish = (label: string, state: BlockState, result: AnyExpr | void) =>
 const buildBody = (label: string, params: Params, returns: WType | Nothing, body: AnyBody) =>
   Effect.gen(function* () {
     const scope = newScope(label, returns)
-    const locals = Arr.map(params, ([name, type]) => ({ name: fresh(scope, name), type }))
+    const locals = Array.map(params, ([name, type]) => ({ name: fresh(scope, name), type }))
     const state: BlockState = { statements: [], scope }
-    const result = yield* run<AnyExpr | void>(() => body(...Arr.map(locals, (p) => named(p.name, p.type)))).pipe(
-      Effect.provideService(Block, state)
-    )
+    const result = yield* run<AnyExpr | void>(() =>
+      body(...Array.map(locals, (local) => named(local.name, local.type)))
+    ).pipe(Effect.provideService(Block, state))
     yield* finish(label, state, result)
     const signature =
-      returns.kind === "nothing" ? Arr.map(params, ([, t]) => t) : [...Arr.map(params, ([, t]) => t), returns]
+      returns.kind === "nothing"
+        ? Array.map(params, ([, wType]) => wType)
+        : [...Array.map(params, ([, wType]) => wType), returns]
     use(
       scope,
-      Arr.map(signature, (t) => ({ refs: declsOf(t) }))
+      Array.map(signature, (wType) => ({ refs: declsOf(wType) }))
     )
-    const refs = Arr.fromIterable(scope.refs)
+    const refs = Array.fromIterable(scope.refs)
     // A local shadowing a module-scope name would make later uses of that name mean the local.
-    const shadowed = Arr.findFirst(refs, (r) => MutableHashMap.has(scope.names, r.name))
+    const shadowed = Array.findFirst(refs, (ref) => MutableHashMap.has(scope.names, ref.name))
     if (Option.isSome(shadowed)) {
       return yield* new BuilderError({
         where: label,
         reason: `a local name shadows the module-scope ${shadowed.value.name} it uses`
       })
     }
+
     return { params: locals, statements: state.statements, refs } satisfies BuiltBody
   })
 
@@ -349,9 +356,9 @@ const fnDeclaration = (name: string, returns: WType | Nothing, built: BuiltBody)
   const fields = {
     attributes: [],
     name: identifier(name, name),
-    params: Arr.map(
+    params: Array.map(
       built.params,
-      (p) => new Declaration.Param({ attributes: [], name: identifier(p.name, name), type: p.type.ast })
+      (param) => new Declaration.Param({ attributes: [], name: identifier(param.name, name), type: param.type.ast })
     ),
     body: built.statements
   }
@@ -381,24 +388,26 @@ export const fn = <const P extends Params, R extends WType | Nothing>(
   }
   const checkedArgs = (args: ReadonlyArray<ExprInfo | number | boolean>) =>
     args.length === params.length
-      ? Arr.map(params, ([param, type], i) => {
-          const a = lift(args[i] ?? 0, type, `${name}(${param})`)
-          return sameType(a.type, type) ? a : fail(name, `${param} is a ${type.wgsl}, not a ${a.type.wgsl}`)
+      ? Array.map(params, ([param, type], index) => {
+          const exprInfo = lift(args[index] ?? 0, type, `${name}(${param})`)
+          return sameType(exprInfo.type, type)
+            ? exprInfo
+            : fail(name, `${param} is a ${type.wgsl}, not a ${exprInfo.type.wgsl}`)
         })
       : fail(name, `takes ${params.length} arguments, not ${args.length}`)
   const self = (...args: ReadonlyArray<ExprInfo | number | boolean>) =>
     returns.kind === "nothing"
       ? Effect.flatMap(
           attempt(() => call(name, checkedArgs(args), u32, { refs: [decl] })),
-          (c) => emitCall(c)
+          (anyExpr) => emitCall(anyExpr)
         )
       : call(name, checkedArgs(args), returns, { refs: [decl] })
   return Object.assign(self, { decl }) as unknown as Fn<P, R>
 }
 
-const emitCall = (c: ExprInfo) =>
-  c.node instanceof Ast.Call
-    ? Effect.asVoid(emit(new Ast.CallStatement({ call: c.node }), [c]))
+const emitCall = (exprInfo: ExprInfo) =>
+  exprInfo.node instanceof Ast.Call
+    ? Effect.asVoid(emit(new Ast.CallStatement({ call: exprInfo.node }), [exprInfo]))
     : Effect.die("a function call is always a call")
 
 // ---------------------------------------------------------------------------
@@ -425,18 +434,22 @@ export interface Entry extends EntryInfo {
 }
 
 const workgroupSize = (name: string, size: number | readonly [number, number?, number?]) => {
-  const [x, y = 1, z = 1] = P.isNumber(size) ? [size] : size
-  return Arr.every([x, y, z], (n) => Number.isInteger(n) && n >= 1) && x * y * z <= 256
-    ? ([x, y, z] as const)
-    : fail(name, `workgroup size ${[x, y, z].join("×")} must be positive and hold at most 256 invocations`)
+  const [xValue, yValue = 1, zValue = 1] = Predicate.isNumber(size) ? [size] : size
+  return Array.every([xValue, yValue, zValue], (count) => Number.isInteger(count) && count >= 1) &&
+    xValue * yValue * zValue <= 256
+    ? ([xValue, yValue, zValue] as const)
+    : fail(
+        name,
+        `workgroup size ${[xValue, yValue, zValue].join("×")} must be positive and hold at most 256 invocations`
+      )
 }
 
-const sizeAttribute = ([x, y, z]: readonly [number, number, number]) =>
-  z !== 1
-    ? new Declaration.WorkgroupSize({ x: abstractInt(x), y: abstractInt(y), z: abstractInt(z) })
-    : y !== 1
-      ? new Declaration.WorkgroupSize({ x: abstractInt(x), y: abstractInt(y) })
-      : new Declaration.WorkgroupSize({ x: abstractInt(x) })
+const sizeAttribute = ([xValue, yValue, zValue]: readonly [number, number, number]) =>
+  zValue !== 1
+    ? new Declaration.WorkgroupSize({ x: abstractInt(xValue), y: abstractInt(yValue), z: abstractInt(zValue) })
+    : yValue !== 1
+      ? new Declaration.WorkgroupSize({ x: abstractInt(xValue), y: abstractInt(yValue) })
+      : new Declaration.WorkgroupSize({ x: abstractInt(xValue) })
 
 /**
  * A compute entry point: `@compute @workgroup_size(x, y, z) fn name(…)`.
@@ -453,10 +466,10 @@ export const compute = <const B extends Record<string, ComputeBuiltin>>(
   ) => Effect.gen.Return<void, BuilderError, Block> | Effect.Effect<void, BuilderError, Block>
 ): Entry => {
   const size = workgroupSize(name, options.workgroupSize)
-  const builtins = R.toEntries<string, ComputeBuiltin>(options.builtins ?? {})
-  const params: Params = Arr.map(builtins, ([key, builtin]) => [key, computeBuiltins[builtin]] as const)
+  const builtins = Record.toEntries<string, ComputeBuiltin>(options.builtins ?? {})
+  const params: Params = Array.map(builtins, ([key, builtin]) => [key, computeBuiltins[builtin]] as const)
   const withBuiltins: AnyBody = (...args) =>
-    body(R.fromEntries(Arr.map(builtins, ([key], i) => [key, args[i]] as const)) as BuiltinExprs<B>)
+    body(Record.fromEntries(Array.map(builtins, ([key], index) => [key, args[index]] as const)) as BuiltinExprs<B>)
   const decl: Decl = {
     name,
     kind: "entry",
@@ -464,13 +477,13 @@ export const compute = <const B extends Record<string, ComputeBuiltin>>(
       declaration: new Declaration.Fn({
         attributes: [new Declaration.FlagAttribute({ name: "compute" }), sizeAttribute(size)],
         name: identifier(name, name),
-        params: Arr.map(
-          Arr.zip(built.params, builtins),
-          ([p, [, builtin]]) =>
+        params: Array.map(
+          Array.zip(built.params, builtins),
+          ([part, [, builtin]]) =>
             new Declaration.Param({
               attributes: [new Declaration.Builtin({ value: builtin })],
-              name: identifier(p.name, name),
-              type: p.type.ast
+              name: identifier(part.name, name),
+              type: part.type.ast
             })
         ),
         body: built.statements

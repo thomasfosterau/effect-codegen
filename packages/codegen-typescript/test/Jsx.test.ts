@@ -2,7 +2,7 @@ import { describe, it } from "@effect/vitest"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Ast from "@thomasfosterau/effect-codegen-typescript/Ast"
 import * as TypeScriptPrinter from "@thomasfosterau/effect-codegen-typescript/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 import { arrow, binary, call, dot, id, ident, name, num, ref, ret, str, string } from "./utils/Build.ts"
@@ -14,7 +14,7 @@ const printStatement = (node: Ast.Statement, width = 80): string =>
   Printer.print(TypeScriptPrinter.statement(node), { width })
 
 const parses = (sources: ReadonlyArray<string>): ReadonlyArray<string> =>
-  TypeScriptSyntax.errors({ "elements.tsx": Arr.map(sources, (source) => `(${source});`).join("\n") })
+  TypeScriptSyntax.errors({ "elements.tsx": Array.map(sources, (source) => `(${source});`).join("\n") })
 
 const tag = (text: string): Ast.JsxIdentifier => new Ast.JsxIdentifier({ name: text })
 
@@ -56,11 +56,11 @@ const everyJsx: ReadonlyArray<Ast.Expression> = [
 
 describe("jsx", () => {
   it("prints every JSX node", ({ expect }) => {
-    expect(Arr.map(everyJsx, (node) => print(node))).toMatchSnapshot()
+    expect(Array.map(everyJsx, (node) => print(node))).toMatchSnapshot()
   })
 
   it("parses every JSX node as TSX", ({ expect }) => {
-    expect(parses(Arr.map(everyJsx, (node) => print(node)))).toEqual([])
+    expect(parses(Array.map(everyJsx, (node) => print(node)))).toEqual([])
   })
 
   it("refuses names and attributes JSX can't write", ({ expect }) => {
@@ -88,8 +88,8 @@ describe("text", () => {
     // A sibling element makes the parent break, so the text is laid out
     // across lines.
     const node = element(tag("p"), [], text(value), element(tag("br"), []), text(value))
-    expect(Arr.map([20, 40, 80], (width) => TypeScriptSyntax.jsxChildText(print(node, width)))).toEqual(
-      Arr.replicate(Option.some(`${value}<>${value}`), 3)
+    expect(Array.map([20, 40, 80], (width) => TypeScriptSyntax.jsxChildText(print(node, width)))).toEqual(
+      Array.replicate(Option.some(`${value}<>${value}`), 3)
     )
   })
 
@@ -98,7 +98,7 @@ describe("text", () => {
     [Schema.String, Schema.String],
     ([before, after]) => {
       const node = element(tag("p"), [], text(before), braced(ident("x")), text(after))
-      return Arr.every([20, 80], (width) =>
+      return Array.every([20, 80], (width) =>
         Option.contains(TypeScriptSyntax.jsxChildText(print(node, width)), `${before}<>${after}`)
       )
     },

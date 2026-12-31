@@ -6,13 +6,13 @@
  */
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 
 const prefixed = (prefix: string, lines: ReadonlyArray<string>): Doc.Doc =>
   Doc.join(
-    Arr.map(lines, (line) => Doc.text(line === "" ? prefix : `${prefix} ${line}`)),
+    Array.map(lines, (line) => Doc.text(line === "" ? prefix : `${prefix} ${line}`)),
     Doc.hardline
   )
 
@@ -38,7 +38,7 @@ export const print = (self: Trivia.Comment): Doc.Doc =>
 
 // A block comment on one line can sit inside a line of code.
 const isInline = (comment: Trivia.Comment): boolean =>
-  P.isTagged(comment, "BlockComment") && isBlockSafe(comment.text) && Trivia.lines(comment).length === 1
+  Predicate.isTagged(comment, "BlockComment") && isBlockSafe(comment.text) && Trivia.lines(comment).length === 1
 
 /**
  * Wraps the document printed for `node` in the node's comments: leading ones
@@ -55,8 +55,8 @@ export const withTrivia = (doc: Doc.Doc, node: { readonly trivia?: Trivia.Trivia
   if (trivia === undefined) {
     return doc
   }
-  const leading = Arr.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
-  const trailing = Arr.map(trivia.trailing, (comment) =>
+  const leading = Array.map(trivia.leading, (comment) => Doc.concat(print(comment), Doc.hardline))
+  const trailing = Array.map(trivia.trailing, (comment) =>
     isInline(comment)
       ? Doc.concat(Doc.text(" "), print(comment))
       : Doc.concat(Doc.lineSuffix(Doc.concat(Doc.text(" "), print(comment))), Doc.breakParent)

@@ -5,8 +5,8 @@ import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-kotlin/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-kotlin/Literal"
 import * as Printer from "@thomasfosterau/effect-codegen-kotlin/Printer"
-import * as Arr from "effect/Array"
-import * as Str from "effect/String"
+import * as Array from "effect/Array"
+import * as String from "effect/String"
 import { binary, block, call, dot, fn, id, int, lambda, name, nullable, returns, type, val } from "./utils/Build.ts"
 import * as KotlinSyntax from "./utils/KotlinSyntax.ts"
 
@@ -20,12 +20,13 @@ const parameter = (
   options?: Omit<ConstructorParameters<typeof Ast.Parameter>[0], "name" | "type">
 ): Ast.Parameter => new Ast.Parameter({ ...options, name: id(text), type: of })
 
-const path = (dotted: string): Arr.NonEmptyReadonlyArray<ReturnType<typeof id>> => Arr.map(Str.split(dotted, "."), id)
+const path = (dotted: string): Array.NonEmptyReadonlyArray<ReturnType<typeof id>> =>
+  Array.map(String.split(dotted, "."), id)
 
 const annotation = (text: string, ...args: ReadonlyArray<Ast.Expression>): Ast.Annotation =>
   new Ast.Annotation({
     type: type(text),
-    arguments: Arr.map(args, (expression) => new Ast.ValueArgument({ isSpread: false, expression }))
+    arguments: Array.map(args, (expression) => new Ast.ValueArgument({ isSpread: false, expression }))
   })
 
 const declarations: ReadonlyArray<readonly [Ast.Declaration, string]> = [
@@ -374,7 +375,7 @@ const screen = new Ast.SourceFile({
 
 describe("declarations", () => {
   it("prints each declaration", ({ expect }) => {
-    expect(Arr.map(declarations, ([node]) => print(node))).toEqual(Arr.map(declarations, ([, printed]) => printed))
+    expect(Array.map(declarations, ([node]) => print(node))).toEqual(Array.map(declarations, ([, printed]) => printed))
   })
 
   it("prints a whole source file", ({ expect }) => {
@@ -400,7 +401,7 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
     "parses every declaration and the source file",
     (ctx) =>
       KotlinSyntax.check(ctx, {
-        "declarations.kt": `${Arr.map(declarations, ([node]) => print(node)).join("\n\n")}\n`,
+        "declarations.kt": `${Array.map(declarations, ([node]) => print(node)).join("\n\n")}\n`,
         "Counter.kt": CorePrinter.print(Printer.sourceFile(screen))
       }),
     KotlinSyntax.timeout

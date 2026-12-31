@@ -4,7 +4,7 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import * as Printer from "@thomasfosterau/effect-codegen/Printer"
 import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Comment from "@thomasfosterau/effect-codegen-kotlin/Comment"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as KotlinSyntax from "./utils/KotlinSyntax.ts"
 
 const line = (text: string) => new Trivia.LineComment({ text })
@@ -32,7 +32,7 @@ const comments: ReadonlyArray<Trivia.Comment> = [
 
 describe("Comment.print", () => {
   it("prints line, block and KDoc comments", () => {
-    expect(Arr.map(comments, print)).toEqual([
+    expect(Array.map(comments, print)).toEqual([
       "// a line comment",
       "//",
       "// closes */ and opens /*",
@@ -98,8 +98,8 @@ layer(NodeServices.layer)("Kotlin syntax", (syntax) => {
   syntax.effect(
     "prints comments Kotlin parses",
     (ctx) => {
-      const source = Arr.map(comments, (comment, i) =>
-        Printer.print(Comment.withTrivia(Doc.text(`val v${i} = 0`), { trivia: trivia([comment], [comment]) }))
+      const source = Array.map(comments, (comment, index) =>
+        Printer.print(Comment.withTrivia(Doc.text(`val v${index} = 0`), { trivia: trivia([comment], [comment]) }))
       ).join("\n")
       return KotlinSyntax.check(ctx, { "comments.kt": `${source}\n` })
     },

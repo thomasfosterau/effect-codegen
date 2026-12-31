@@ -1,5 +1,5 @@
 import * as Doc from "@thomasfosterau/effect-codegen/Doc"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
 
@@ -14,7 +14,7 @@ export const flatten = (doc: Doc.Doc): Option.Option<Doc.Doc> =>
     Text: (text) => (text.text.includes("\n") ? Option.none() : Option.some(text)),
     Line: (line) => Option.some(line.soft ? Doc.empty : Doc.text(" ")),
     HardLine: () => Option.none(),
-    Concat: (concat) => Option.map(Option.all(Arr.map(concat.docs, flatten)), (docs) => Doc.concat(...docs)),
+    Concat: (concat) => Option.map(Option.all(Array.map(concat.docs, flatten)), (docs) => Doc.concat(...docs)),
     Indent: (indent) => flatten(indent.doc),
     Nest: (nest) => flatten(nest.doc),
     Align: (align) => flatten(align.doc),

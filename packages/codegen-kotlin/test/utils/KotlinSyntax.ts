@@ -4,14 +4,14 @@
 // still checks. Point `KTFMT_JAR` at ktfmt's `-with-dependencies` jar; without
 // it the check skips the test locally and fails in CI.
 import type { TestContext } from "@effect/vitest"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Option from "effect/Option"
 import * as Path from "effect/Path"
 import * as ChildProcess from "effect/process/ChildProcess"
-import * as R from "effect/Record"
+import * as Record from "effect/Record"
 import * as Schema from "effect/Schema"
 import * as Stream from "effect/Stream"
 
@@ -23,7 +23,7 @@ class KotlinSyntaxError extends Schema.TaggedError<KotlinSyntaxError>()("KotlinS
   errors: Schema.Record(Schema.String, Schema.Array(Schema.String))
 }) {
   override get message(): string {
-    return R.collect(this.errors, (file, errors) => `${file}:\n  ${errors.join("\n  ")}`).join("\n")
+    return Record.collect(this.errors, (file, errors) => `${file}:\n  ${errors.join("\n  ")}`).join("\n")
   }
 }
 
@@ -35,7 +35,7 @@ class KtfmtError extends Schema.TaggedError<KtfmtError>()("KtfmtError", {
 const errorLine = /^(?<file>[^:]+\.kts?):(?<line>\d+):(?<column>\d+): error: (?<message>.*)$/
 
 const parseErrors = (stderr: string): Record<string, Array<string>> =>
-  Arr.reduce(stderr.split(/\r?\n/), R.empty<string, Array<string>>(), (errors, line) => {
+  Array.reduce(stderr.split(/\r?\n/), Record.empty<string, Array<string>>(), (errors, line) => {
     const groups = errorLine.exec(line)?.groups
     if (groups === undefined) {
       return errors
@@ -52,17 +52,21 @@ const ktfmt = (jar: string, sources: Record<string, string>) =>
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const dir = yield* fs.makeTempDirectoryScoped({ prefix: "kotlin-syntax-" })
-    yield* Effect.forEach(R.toEntries(sources), ([name, source]) => fs.writeFileString(path.join(dir, name), source), {
-      concurrency: "unbounded"
-    })
+    yield* Effect.forEach(
+      Record.toEntries(sources),
+      ([name, source]) => fs.writeFileString(path.join(dir, name), source),
+      {
+        concurrency: "unbounded"
+      }
+    )
     // `--dry-run` only reports: it writes nothing and exits 1 on a syntax error.
-    const handle = yield* ChildProcess.make("java", ["-jar", jar, "--dry-run", ...R.keys(sources)], { cwd: dir })
+    const handle = yield* ChildProcess.make("java", ["-jar", jar, "--dry-run", ...Record.keys(sources)], { cwd: dir })
     const [stderr, exitCode] = yield* Effect.all(
       [handle.stderr.pipe(Stream.decodeText(), Stream.mkString), handle.exitCode],
       { concurrency: 2 }
     )
     const errors = parseErrors(stderr)
-    return yield* !R.isEmptyRecord(errors)
+    return yield* !Record.isEmptyRecord(errors)
       ? Effect.fail(new KotlinSyntaxError({ errors }))
       : exitCode === 0
         ? Effect.void

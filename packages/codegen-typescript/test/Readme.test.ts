@@ -12,6 +12,7 @@ import * as Result from "effect/Result"
 // README: start
 const greet = Result.gen(function* () {
   const name = yield* Identifier.make("name")
+
   const string = new Ast.KeywordType({ keyword: "string" })
   return new Ast.FunctionDeclaration({
     modifiers: ["export"],

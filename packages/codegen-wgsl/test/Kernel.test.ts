@@ -1,6 +1,6 @@
 import { describe, it } from "@effect/vitest"
 import * as Kernel from "@thomasfosterau/effect-codegen-wgsl/Kernel"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Option from "effect/Option"
 import { hasValidator, invalid } from "./validate.ts"
@@ -33,10 +33,10 @@ const planned = Effect.forEach(
 )
 
 const refused = (kernel: Kernel.Kernel, inputs: ReadonlyArray<Kernel.Spec>, output: Kernel.Spec) =>
-  Effect.flip(Kernel.plan(kernel, inputs, output)).pipe(Effect.map((e) => e.reason))
+  Effect.flip(Kernel.plan(kernel, inputs, output)).pipe(Effect.map((entry) => entry.reason))
 
 describe("Kernel.plan", () => {
-  Arr.forEach(cases, ([label, kernel, inputs, output]) =>
+  Array.forEach(cases, ([label, kernel, inputs, output]) =>
     it.effect(`prints the ${label} kernel`, (ctx) =>
       Effect.gen(function* () {
         const plan = yield* Kernel.plan(kernel, inputs, output, { philoxWords: words })
@@ -51,20 +51,22 @@ describe("Kernel.plan", () => {
   it.effect.skipIf(!hasValidator)("prints valid WGSL", (ctx) =>
     Effect.gen(function* () {
       const plans = yield* planned
-      ctx.expect(invalid(Arr.map(plans, ([, plan]) => plan.source))).toEqual([])
+      ctx.expect(invalid(Array.map(plans, ([, plan]) => plan.source))).toEqual([])
     })
   )
 
   it.effect("dispatches enough workgroups, packing bools four to a word", (ctx) =>
     Effect.gen(function* () {
       const all = yield* planned
-      const plans = { get: (label: string) => Option.getOrUndefined(Arr.findFirst(all, ([l]) => l === label))?.[1] }
+      const plans = {
+        get: (label: string) => Option.getOrUndefined(Array.findFirst(all, ([line]) => line === label))?.[1]
+      }
       ctx.expect(plans.get("binary-less-packed")?.workgroups).toEqual([1, 1, 1])
       ctx.expect(plans.get("reduce-argmax")?.workgroups).toEqual([1, 1, 1])
       ctx.expect(Kernel.workgroups(64 * 65536)).toEqual([65535, 2, 1])
       ctx.expect(Kernel.workgroups(0)).toEqual([0, 0, 0])
       ctx
-        .expect(Option.map(plans.get("kernel-philox")?.uniform ?? Option.none(), (w) => [...w]))
+        .expect(Option.map(plans.get("kernel-philox")?.uniform ?? Option.none(), (weights) => [...weights]))
         .toEqual(Option.some([1, 2, 3, 4, 5, 1000]))
     })
   )

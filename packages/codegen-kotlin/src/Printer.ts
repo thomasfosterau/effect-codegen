@@ -9,10 +9,10 @@ import * as Doc from "@thomasfosterau/effect-codegen/Doc"
 import type * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import * as Precedence from "@thomasfosterau/effect-codegen/Precedence"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Ast from "./Ast.ts"
 import * as Comment from "./Comment.ts"
@@ -28,7 +28,7 @@ import * as Literal from "./Literal.ts"
  * otherwise puts each item on its own line with a trailing comma.
  */
 const list = (open: string, items: ReadonlyArray<Doc.Doc>, close: string): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(items)
+  Array.isReadonlyArrayNonEmpty(items)
     ? Doc.group(
         Doc.concat(
           Doc.text(open),
@@ -55,11 +55,11 @@ const annotationFor = (target: Option.Option<Ast.AnnotationTarget>, node: Ast.An
   Doc.concat(
     Doc.text(Option.match(target, { onNone: () => "@", onSome: (name) => `@${name}:` })),
     userType(node.type),
-    Arr.isReadonlyArrayNonEmpty(node.arguments) ? list("(", Arr.map(node.arguments, valueArgument), ")") : Doc.empty
+    Array.isReadonlyArrayNonEmpty(node.arguments) ? list("(", Array.map(node.arguments, valueArgument), ")") : Doc.empty
   )
 
 const annotations = (nodes: ReadonlyArray<Ast.Annotation>): Doc.Doc =>
-  Doc.concat(...Arr.map(nodes, (node) => Doc.concat(annotation(node), Doc.text(" "))))
+  Doc.concat(...Array.map(nodes, (node) => Doc.concat(annotation(node), Doc.text(" "))))
 
 // ---------------------------------------------------------------------------
 // Types
@@ -78,11 +78,11 @@ export const typeArgument = (node: Ast.TypeArgument): Doc.Doc =>
   })
 
 const typeArguments = (nodes: ReadonlyArray<Ast.TypeArgument>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? list("<", Arr.map(nodes, typeArgument), ">") : Doc.empty
+  Array.isReadonlyArrayNonEmpty(nodes) ? list("<", Array.map(nodes, typeArgument), ">") : Doc.empty
 
 const userType = (node: Ast.UserType): Doc.Doc =>
   Doc.join(
-    Arr.map(node.segments, (segment) =>
+    Array.map(node.segments, (segment) =>
       Doc.concat(Identifier.print(segment.name), typeArguments(segment.typeArguments))
     ),
     Doc.text(".")
@@ -93,7 +93,9 @@ const parenthesized = (doc: Doc.Doc): Doc.Doc => Doc.concat(Doc.text("("), doc, 
 // A function, annotated or definitely non-nullable type can't be followed by
 // `?` or `.`: the suffix would bind to its last part, or not parse.
 const needsParensBeforeSuffix = (node: Ast.Type): boolean =>
-  P.isTagged(node, "FunctionType") || P.isTagged(node, "AnnotatedType") || P.isTagged(node, "DefinitelyNonNullableType")
+  Predicate.isTagged(node, "FunctionType") ||
+  Predicate.isTagged(node, "AnnotatedType") ||
+  Predicate.isTagged(node, "DefinitelyNonNullableType")
 
 const operand = (node: Ast.Type): Doc.Doc => (needsParensBeforeSuffix(node) ? parenthesized(type(node)) : type(node))
 
@@ -104,7 +106,7 @@ const functionType = (node: Ast.FunctionType): Doc.Doc =>
   Doc.concat(
     node.isSuspend ? Doc.text("suspend ") : Doc.empty,
     node.receiver === undefined ? Doc.empty : Doc.concat(operand(node.receiver), Doc.text(".")),
-    list("(", Arr.map(node.parameters, functionTypeParameter), ")"),
+    list("(", Array.map(node.parameters, functionTypeParameter), ")"),
     Doc.text(" -> "),
     type(node.returnType)
   )
@@ -153,7 +155,7 @@ export const typeParameter = (node: Ast.TypeParameter): Doc.Doc =>
  * @category type parameters
  */
 export const typeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? list("<", Arr.map(nodes, typeParameter), ">") : Doc.empty
+  Array.isReadonlyArrayNonEmpty(nodes) ? list("<", Array.map(nodes, typeParameter), ">") : Doc.empty
 
 /**
  * Prints a `where` clause, starting with a space, or nothing when there are
@@ -163,7 +165,7 @@ export const typeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc
  * @category type parameters
  */
 export const typeConstraints = (nodes: ReadonlyArray<Ast.TypeConstraint>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
+  Array.isReadonlyArrayNonEmpty(nodes)
     ? Doc.group(
         Doc.concat(
           Doc.text(" where"),
@@ -171,7 +173,7 @@ export const typeConstraints = (nodes: ReadonlyArray<Ast.TypeConstraint>): Doc.D
             Doc.concat(
               Doc.line,
               Doc.join(
-                Arr.map(nodes, (node) =>
+                Array.map(nodes, (node) =>
                   Doc.concat(annotations(node.annotations), Identifier.print(node.name), bound(node))
                 ),
                 Doc.concat(Doc.text(","), Doc.line)
@@ -219,11 +221,11 @@ const binaryLevels: Record<Ast.BinaryOperator, Precedence.Operator> = {
 }
 
 const binaryLevel = (node: Ast.BinaryExpression): Precedence.Operator =>
-  P.isString(node.operator) ? binaryLevels[node.operator] : infix
+  Predicate.isString(node.operator) ? binaryLevels[node.operator] : infix
 
 const isNegativeNumber = (node: Ast.Expression): boolean =>
-  (P.isTagged(node, "IntegerConstant") && node.value.value < 0n) ||
-  (P.isTagged(node, "FloatConstant") && (node.value.value < 0 || Object.is(node.value.value, -0)))
+  (Predicate.isTagged(node, "IntegerConstant") && node.value.value < 0n) ||
+  (Predicate.isTagged(node, "FloatConstant") && (node.value.value < 0 || Object.is(node.value.value, -0)))
 
 const levelOf = (node: Ast.Expression): Precedence.Operator =>
   Match.value(node).pipe(
@@ -279,7 +281,7 @@ const jump = (keyword: string, node: Labeled): Doc.Doc =>
   )
 
 const blockOf = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(statements)
+  Array.isReadonlyArrayNonEmpty(statements)
     ? Doc.concat(
         Doc.text("{"),
         Doc.indent(Doc.concat(Doc.hardline, statementList(statements))),
@@ -290,7 +292,7 @@ const blockOf = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
 
 const statementList = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
   Doc.join(
-    Arr.map(statements, (node) => statementIn(node, "end")),
+    Array.map(statements, (node) => statementIn(node, "end")),
     Doc.hardline
   )
 
@@ -303,7 +305,7 @@ const statementList = (statements: ReadonlyArray<Ast.Statement>): Doc.Doc =>
 export const block = (node: Ast.Block): Doc.Doc => blockOf(node.statements)
 
 const identifierOrUnderscore = (name: CoreIdentifier.Identifier | "_"): Doc.Doc =>
-  P.isString(name) ? Doc.text(name) : Identifier.print(name)
+  Predicate.isString(name) ? Doc.text(name) : Identifier.print(name)
 
 const lambdaParameter = (node: Ast.LambdaParameter): Doc.Doc =>
   Doc.concat(
@@ -312,11 +314,11 @@ const lambdaParameter = (node: Ast.LambdaParameter): Doc.Doc =>
   )
 
 const lambda = (node: Ast.LambdaExpression): Doc.Doc => {
-  const parameters = Arr.isReadonlyArrayNonEmpty(node.parameters)
-    ? Doc.concat(Doc.text(" "), Doc.join(Arr.map(node.parameters, lambdaParameter), Doc.text(", ")), Doc.text(" ->"))
+  const parameters = Array.isReadonlyArrayNonEmpty(node.parameters)
+    ? Doc.concat(Doc.text(" "), Doc.join(Array.map(node.parameters, lambdaParameter), Doc.text(", ")), Doc.text(" ->"))
     : Doc.empty
-  if (!Arr.isReadonlyArrayNonEmpty(node.statements)) {
-    return Arr.isReadonlyArrayNonEmpty(node.parameters)
+  if (!Array.isReadonlyArrayNonEmpty(node.statements)) {
+    return Array.isReadonlyArrayNonEmpty(node.parameters)
       ? Doc.concat(Doc.text("{"), parameters, Doc.text(" }"))
       : Doc.text("{}")
   }
@@ -332,7 +334,7 @@ const lambda = (node: Ast.LambdaExpression): Doc.Doc => {
 }
 
 const trailingLambda = (node: Ast.LambdaExpression | Ast.LabeledExpression): Doc.Doc =>
-  P.isTagged(node, "LambdaExpression") ? lambda(node) : labeled(node)
+  Predicate.isTagged(node, "LambdaExpression") ? lambda(node) : labeled(node)
 
 const labeled = (node: Ast.LabeledExpression): Doc.Doc =>
   Doc.concat(Identifier.print(node.label), Doc.text("@"), lambda(node.expression))
@@ -347,34 +349,34 @@ const valueArgument = (node: Ast.ValueArgument): Doc.Doc =>
 const callSuffix = (node: Ast.CallExpression): Doc.Doc =>
   Doc.concat(
     typeArguments(node.typeArguments),
-    node.trailingLambda !== undefined && !Arr.isReadonlyArrayNonEmpty(node.arguments)
+    node.trailingLambda !== undefined && !Array.isReadonlyArrayNonEmpty(node.arguments)
       ? Doc.empty
-      : list("(", Arr.map(node.arguments, valueArgument), ")"),
+      : list("(", Array.map(node.arguments, valueArgument), ")"),
     node.trailingLambda === undefined ? Doc.empty : Doc.concat(Doc.text(" "), trailingLambda(node.trailingLambda))
   )
 
 const call = (node: Ast.CallExpression): Doc.Doc => Doc.concat(postfixOperand(node.callee), callSuffix(node))
 
 const selector = (node: Ast.NameReference | Ast.CallExpression): Doc.Doc =>
-  P.isTagged(node, "NameReference") ? Identifier.print(node.name) : call(node)
+  Predicate.isTagged(node, "NameReference") ? Identifier.print(node.name) : call(node)
 
 // `a.b().c()`: the receivers of a chain, innermost first.
 const chainOf = (node: Ast.QualifiedExpression): readonly [Ast.Expression, ReadonlyArray<Ast.QualifiedExpression>] =>
-  P.isTagged(node.receiver, "QualifiedExpression")
+  Predicate.isTagged(node.receiver, "QualifiedExpression")
     ? ((inner) => [inner[0], [...inner[1], node]] as const)(chainOf(node.receiver))
     : [node.receiver, [node]]
 
 // A chain of two or more calls breaks before each `.` when it doesn't fit.
 const qualified = (node: Ast.QualifiedExpression): Doc.Doc => {
   const [head, links] = chainOf(node)
-  const parts = Arr.map(links, (link) => Doc.concat(Doc.text(link.operator), selector(link.selector)))
-  const calls = Arr.filter(links, (link) => P.isTagged(link.selector, "CallExpression")).length
+  const parts = Array.map(links, (link) => Doc.concat(Doc.text(link.operator), selector(link.selector)))
+  const calls = Array.filter(links, (link) => Predicate.isTagged(link.selector, "CallExpression")).length
   return calls < 2
     ? Doc.concat(postfixOperand(head), ...parts)
     : Doc.group(
         Doc.concat(
           postfixOperand(head),
-          Doc.indent(Doc.concat(...Arr.map(parts, (part) => Doc.concat(Doc.softline, part))))
+          Doc.indent(Doc.concat(...Array.map(parts, (part) => Doc.concat(Doc.softline, part))))
         )
       )
 }
@@ -388,19 +390,19 @@ const prefixExpression = (node: Ast.PrefixExpression, tail: Tail): Doc.Doc =>
       node.operand,
       tail,
       levelOf(node.operand).precedence < prefix.precedence ||
-        P.isTagged(node.operand, "PrefixExpression") ||
+        Predicate.isTagged(node.operand, "PrefixExpression") ||
         isNegativeNumber(node.operand)
     )
   )
 
 // A cast or type check right before `<` would read the `<` as type arguments.
 const typeTestBefore = (node: Ast.Expression, operator: Ast.BinaryExpression["operator"]): boolean =>
-  operator === "<" && (P.isTagged(node, "AsExpression") || P.isTagged(node, "IsExpression"))
+  operator === "<" && (Predicate.isTagged(node, "AsExpression") || Predicate.isTagged(node, "IsExpression"))
 
 const isRange = (operator: string): boolean => operator === ".." || operator === "..<"
 
 const operatorText = (node: Ast.BinaryExpression): string =>
-  P.isString(node.operator) ? node.operator : node.operator.text
+  Predicate.isString(node.operator) ? node.operator : node.operator.text
 
 // `a + b - c` is one chain: its operands and, after the first, each operator
 // with the operand that follows it.
@@ -411,13 +413,13 @@ const chain = (node: Ast.BinaryExpression, tail: Tail): readonly [Doc.Doc, Reado
     Precedence.needsParens(level, levelOf(node.left), "left") || typeTestBefore(node.left, node.operator)
   const [head, rest] =
     !leftNeedsParens &&
-    P.isTagged(node.left, "BinaryExpression") &&
+    Predicate.isTagged(node.left, "BinaryExpression") &&
     binaryLevel(node.left).precedence === level.precedence &&
     !isRange(operatorText(node.left))
       ? chain(node.left, "operator")
       : [child(node.left, "operator", leftNeedsParens), []]
   const right = child(node.right, tail, Precedence.needsParens(level, levelOf(node.right), "right"))
-  return [head, Arr.append(rest, Doc.concat(Doc.text(` ${operator}`), Doc.line, right))]
+  return [head, Array.append(rest, Doc.concat(Doc.text(` ${operator}`), Doc.line, right))]
 }
 
 // Ranges are written tight. Any other chain breaks after every operator once
@@ -448,14 +450,14 @@ const ifExpression = (node: Ast.IfExpression, tail: Tail): Doc.Doc => {
     return Doc.group(Doc.concat(head, controlBody(node.thenBranch, tail)))
   }
   const elseBranch = node.elseBranch
-  const elseDoc = P.isTagged(elseBranch, "IfExpression")
+  const elseDoc = Predicate.isTagged(elseBranch, "IfExpression")
     ? Doc.concat(Doc.text(" "), ifExpressionOrParens(elseBranch, tail))
     : controlBody(elseBranch, tail)
   return Doc.group(
     Doc.concat(
       head,
       controlBody(node.thenBranch, "else"),
-      P.isTagged(node.thenBranch, "Block") ? Doc.text(" ") : Doc.line,
+      Predicate.isTagged(node.thenBranch, "Block") ? Doc.text(" ") : Doc.line,
       Doc.text("else"),
       elseDoc
     )
@@ -469,7 +471,7 @@ const ifExpressionOrParens = (node: Ast.IfExpression, tail: Tail): Doc.Doc =>
 // A block follows on the same line; a single statement goes on the next line
 // when the whole construct doesn't fit.
 const controlBody = (node: Ast.ControlStructureBody, tail: Tail): Doc.Doc =>
-  P.isTagged(node, "Block")
+  Predicate.isTagged(node, "Block")
     ? Doc.concat(Doc.text(" "), block(node))
     : Doc.indent(Doc.concat(Doc.line, statementIn(node, tail)))
 
@@ -486,15 +488,15 @@ const whenBranch = (conditions: Doc.Doc, body: Ast.ControlStructureBody): Doc.Do
   Doc.concat(
     conditions,
     Doc.text(" ->"),
-    P.isTagged(body, "Block")
+    Predicate.isTagged(body, "Block")
       ? Doc.concat(Doc.text(" "), block(body))
       : Doc.group(Doc.indent(Doc.concat(Doc.line, statementIn(body, "end"))))
   )
 
 const whenExpression = (node: Ast.WhenExpression): Doc.Doc => {
-  const entries = Arr.map(node.entries, (entry) =>
+  const entries = Array.map(node.entries, (entry) =>
     Comment.withTrivia(
-      whenBranch(Doc.join(Arr.map(entry.conditions, whenCondition), Doc.text(", ")), entry.body),
+      whenBranch(Doc.join(Array.map(entry.conditions, whenCondition), Doc.text(", ")), entry.body),
       entry
     )
   )
@@ -503,7 +505,7 @@ const whenExpression = (node: Ast.WhenExpression): Doc.Doc => {
     Doc.text("when"),
     node.subject === undefined ? Doc.empty : Doc.concat(Doc.text(" ("), expression(node.subject), Doc.text(")")),
     Doc.text(" "),
-    Arr.isReadonlyArrayNonEmpty(branches)
+    Array.isReadonlyArrayNonEmpty(branches)
       ? Doc.concat(
           Doc.text("{"),
           Doc.indent(Doc.concat(Doc.hardline, Doc.join(branches, Doc.hardline))),
@@ -518,7 +520,7 @@ const tryExpression = (node: Ast.TryExpression): Doc.Doc =>
   Doc.concat(
     Doc.text("try "),
     block(node.block),
-    ...Arr.map(node.catches, (clause) =>
+    ...Array.map(node.catches, (clause) =>
       Doc.concat(
         Doc.text(" catch ("),
         Identifier.print(clause.name),
@@ -535,25 +537,32 @@ const isIdentifierPart = /^[\p{L}\p{Nd}_]/u
 
 // Adjacent text entries print as one, so escaping sees the whole run.
 const mergeText = (entries: ReadonlyArray<Ast.StringTemplateEntry>): ReadonlyArray<Ast.StringTemplateEntry> =>
-  Arr.reduce(entries, Arr.empty<Ast.StringTemplateEntry>(), (merged, entry) => {
-    const last = Arr.last(merged)
-    return P.isTagged(entry, "StringLiteral") && Option.isSome(last) && P.isTagged(last.value, "StringLiteral")
-      ? Arr.append(Arr.dropRight(merged, 1), new CoreLiteral.StringLiteral({ value: last.value.value + entry.value }))
-      : Arr.append(merged, entry)
+  Array.reduce(entries, Array.empty<Ast.StringTemplateEntry>(), (merged, entry) => {
+    const last = Array.last(merged)
+    return Predicate.isTagged(entry, "StringLiteral") &&
+      Option.isSome(last) &&
+      Predicate.isTagged(last.value, "StringLiteral")
+      ? Array.append(
+          Array.dropRight(merged, 1),
+          new CoreLiteral.StringLiteral({ value: last.value.value + entry.value })
+        )
+      : Array.append(merged, entry)
   })
 
 const stringTemplate = (node: Ast.StringTemplate): Doc.Doc => {
   const entries = mergeText(node.entries)
   const quote = node.raw ? '"""' : '"'
-  const parts = Arr.map(entries, (entry, i) => {
-    const next = entries[i + 1]
+  const parts = Array.map(entries, (entry, index) => {
+    const next = entries[index + 1]
     return Match.valueTags(entry, {
       StringLiteral: (text) =>
-        Doc.text(node.raw ? Literal.rawText(text.value, i === entries.length - 1) : Literal.escapedText(text.value)),
+        Doc.text(
+          node.raw ? Literal.rawText(text.value, index === entries.length - 1) : Literal.escapedText(text.value)
+        ),
       // `$name` would run into identifier characters after it, and can't hold a backticked name.
       SimpleNameStringTemplateEntry: (simple) =>
         simple.name.text !== simple.name.name ||
-        (next !== undefined && P.isTagged(next, "StringLiteral") && isIdentifierPart.test(next.value))
+        (next !== undefined && Predicate.isTagged(next, "StringLiteral") && isIdentifierPart.test(next.value))
           ? Doc.text(`\${${simple.name.text}}`)
           : Doc.text(`$${simple.name.text}`),
       BlockStringTemplateEntry: (blockEntry) =>
@@ -579,7 +588,7 @@ const expressionIn = (node: Ast.Expression, tail: Tail): Doc.Doc =>
     CallExpression: call,
     QualifiedExpression: qualified,
     ArrayAccessExpression: (access) =>
-      Doc.concat(postfixOperand(access.array), list("[", Arr.map(access.indices, expression), "]")),
+      Doc.concat(postfixOperand(access.array), list("[", Array.map(access.indices, expression), "]")),
     PostfixExpression: (operation) => Doc.concat(postfixOperand(operation.operand), Doc.text(operation.operator)),
     PrefixExpression: (operation) => prefixExpression(operation, tail),
     BinaryExpression: (operation) => binary(operation, tail),
@@ -630,7 +639,7 @@ const leftmost = (node: Ast.Expression): Ast.Expression =>
 // the statement before it.
 const expressionStatement = (node: Ast.Expression, tail: Tail): Doc.Doc => {
   const first = leftmost(node)
-  return P.isTagged(first, "LambdaExpression") || P.isTagged(first, "LabeledExpression")
+  return Predicate.isTagged(first, "LambdaExpression") || Predicate.isTagged(first, "LabeledExpression")
     ? parenthesized(expression(node))
     : child(node, tail, false)
 }
@@ -640,7 +649,7 @@ const loopLabel = (node: Labeled): Doc.Doc =>
   node.label === undefined ? Doc.empty : Doc.concat(Identifier.print(node.label), Doc.text("@ "))
 
 const loopVariables = (node: Ast.ForStatement): Doc.Doc => {
-  const names = Arr.map(node.variables, identifierOrUnderscore)
+  const names = Array.map(node.variables, identifierOrUnderscore)
   return Doc.concat(
     node.variables.length === 1 ? names[0] : parenthesized(Doc.join(names, Doc.text(", "))),
     node.type === undefined ? Doc.empty : Doc.concat(Doc.text(": "), type(node.type))
@@ -698,7 +707,7 @@ const statementIn = (node: Ast.Statement, tail: Tail): Doc.Doc =>
               loopLabel(loop),
               Doc.text("do"),
               controlBody(loop.body, "operator"),
-              P.isTagged(loop.body, "Block") ? Doc.text(" ") : Doc.line,
+              Predicate.isTagged(loop.body, "Block") ? Doc.text(" ") : Doc.line,
               Doc.text("while ("),
               expression(loop.condition),
               Doc.text(")")
@@ -729,8 +738,8 @@ const modifierOrder: ReadonlyArray<Ast.Modifier> = Ast.Modifier.literals
 
 const modifiers = (values: ReadonlyArray<Ast.Modifier>): Doc.Doc =>
   Doc.concat(
-    ...Arr.filterMap(modifierOrder, (modifier) =>
-      Arr.contains(values, modifier) ? Result.succeed(Doc.text(`${modifier} `)) : Result.failVoid
+    ...Array.filterMap(modifierOrder, (modifier) =>
+      Array.contains(values, modifier) ? Result.succeed(Doc.text(`${modifier} `)) : Result.failVoid
     )
   )
 
@@ -740,7 +749,7 @@ const declarationHead = (node: {
   readonly modifiers: ReadonlyArray<Ast.Modifier>
 }): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(node.annotations, (item) => Doc.concat(annotation(item), Doc.hardline)),
+    ...Array.map(node.annotations, (item) => Doc.concat(annotation(item), Doc.hardline)),
     modifiers(node.modifiers)
   )
 
@@ -757,7 +766,7 @@ const receiverType = (node: { readonly receiver?: Ast.Type }): Doc.Doc =>
 
 // `<T> ` before a function or property name.
 const leadingTypeParameters = (nodes: ReadonlyArray<Ast.TypeParameter>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes) ? Doc.concat(typeParameters(nodes), Doc.text(" ")) : Doc.empty
+  Array.isReadonlyArrayNonEmpty(nodes) ? Doc.concat(typeParameters(nodes), Doc.text(" ")) : Doc.empty
 
 const parameter = (node: Ast.Parameter): Doc.Doc =>
   Comment.withTrivia(
@@ -773,12 +782,12 @@ const parameter = (node: Ast.Parameter): Doc.Doc =>
     node
   )
 
-const parameters = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc => list("(", Arr.map(nodes, parameter), ")")
+const parameters = (nodes: ReadonlyArray<Ast.Parameter>): Doc.Doc => list("(", Array.map(nodes, parameter), ")")
 
 // `= value` or ` { … }`; an expression body moves to the next line when it
 // doesn't fit.
 const functionBody = suffix((body: Ast.Block | Ast.Expression) =>
-  P.isTagged(body, "Block")
+  Predicate.isTagged(body, "Block")
     ? Doc.concat(Doc.text(" "), block(body))
     : Doc.concat(Doc.text(" ="), Doc.group(Doc.indent(Doc.concat(Doc.line, expression(body)))))
 )
@@ -847,18 +856,19 @@ const property = (node: Ast.Property, tail: Tail): Doc.Doc =>
 const superTypeEntry = (node: Ast.SuperTypeEntry): Doc.Doc =>
   Match.valueTags(node, {
     SuperType: (entry) => userType(entry.type),
-    SuperTypeCall: (entry) => Doc.concat(userType(entry.type), list("(", Arr.map(entry.arguments, valueArgument), ")")),
+    SuperTypeCall: (entry) =>
+      Doc.concat(userType(entry.type), list("(", Array.map(entry.arguments, valueArgument), ")")),
     DelegatedSuperType: (entry) => Doc.concat(userType(entry.type), Doc.text(" by "), expression(entry.delegate))
   })
 
 // A long supertype list moves to the following lines, one entry per line.
 const superTypes = (nodes: ReadonlyArray<Ast.SuperTypeEntry>): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(nodes)
+  Array.isReadonlyArrayNonEmpty(nodes)
     ? Doc.concat(
         Doc.text(" :"),
         Doc.group(
           Doc.indent(
-            Doc.concat(Doc.line, Doc.join(Arr.map(nodes, superTypeEntry), Doc.concat(Doc.text(","), Doc.line)))
+            Doc.concat(Doc.line, Doc.join(Array.map(nodes, superTypeEntry), Doc.concat(Doc.text(","), Doc.line)))
           )
         )
       )
@@ -869,7 +879,7 @@ const enumEntry = (node: Ast.EnumEntry): Doc.Doc =>
     Doc.concat(
       annotations(node.annotations),
       Identifier.print(node.name),
-      node.arguments === undefined ? Doc.empty : list("(", Arr.map(node.arguments, valueArgument), ")"),
+      node.arguments === undefined ? Doc.empty : list("(", Array.map(node.arguments, valueArgument), ")"),
       node.body === undefined ? Doc.empty : Doc.concat(Doc.text(" "), classBody(node.body))
     ),
     node
@@ -877,12 +887,12 @@ const enumEntry = (node: Ast.EnumEntry): Doc.Doc =>
 
 // Properties sit on consecutive lines; anything else gets a blank line around it.
 const isCompact = (node: Ast.Declaration): boolean =>
-  P.isTagged(node, "Property") && node.getter === undefined && node.setter === undefined
+  Predicate.isTagged(node, "Property") && node.getter === undefined && node.setter === undefined
 
 const declarationList = (nodes: ReadonlyArray<Ast.Declaration>): Doc.Doc =>
   Doc.concat(
-    ...Arr.map(nodes, (node, i) => {
-      const previous = nodes[i - 1]
+    ...Array.map(nodes, (node, index) => {
+      const previous = nodes[index - 1]
       return Doc.concat(
         previous === undefined
           ? Doc.empty
@@ -895,14 +905,14 @@ const declarationList = (nodes: ReadonlyArray<Ast.Declaration>): Doc.Doc =>
   )
 
 const classBody = (node: Ast.ClassBody): Doc.Doc => {
-  const entries = Arr.isReadonlyArrayNonEmpty(node.enumEntries)
+  const entries = Array.isReadonlyArrayNonEmpty(node.enumEntries)
     ? Doc.concat(
-        Doc.join(Arr.map(node.enumEntries, enumEntry), Doc.concat(Doc.text(","), Doc.hardline)),
-        Arr.isReadonlyArrayNonEmpty(node.members) ? Doc.text(";") : Doc.empty
+        Doc.join(Array.map(node.enumEntries, enumEntry), Doc.concat(Doc.text(","), Doc.hardline)),
+        Array.isReadonlyArrayNonEmpty(node.members) ? Doc.text(";") : Doc.empty
       )
     : Doc.empty
   const members = declarationList(node.members)
-  if (!Arr.isReadonlyArrayNonEmpty(node.enumEntries) && !Arr.isReadonlyArrayNonEmpty(node.members)) {
+  if (!Array.isReadonlyArrayNonEmpty(node.enumEntries) && !Array.isReadonlyArrayNonEmpty(node.members)) {
     return Doc.text("{}")
   }
   return Doc.concat(
@@ -911,7 +921,7 @@ const classBody = (node: Ast.ClassBody): Doc.Doc => {
       Doc.concat(
         Doc.hardline,
         entries,
-        Arr.isReadonlyArrayNonEmpty(node.enumEntries) && Arr.isReadonlyArrayNonEmpty(node.members)
+        Array.isReadonlyArrayNonEmpty(node.enumEntries) && Array.isReadonlyArrayNonEmpty(node.members)
           ? Doc.concat(Doc.hardline, Doc.hardline)
           : Doc.empty,
         members
@@ -925,7 +935,7 @@ const classBody = (node: Ast.ClassBody): Doc.Doc => {
 const optionalClassBody = suffix((node: Ast.ClassBody) => Doc.concat(Doc.text(" "), classBody(node)))
 
 const primaryConstructor = (node: Ast.PrimaryConstructor): Doc.Doc =>
-  Arr.isReadonlyArrayNonEmpty(node.annotations) || Arr.isReadonlyArrayNonEmpty(node.modifiers)
+  Array.isReadonlyArrayNonEmpty(node.annotations) || Array.isReadonlyArrayNonEmpty(node.modifiers)
     ? Doc.concat(
         Doc.text(" "),
         annotations(node.annotations),
@@ -984,7 +994,7 @@ const secondaryConstructor = (node: Ast.SecondaryConstructor): Doc.Doc =>
         ? Doc.empty
         : Doc.concat(
             Doc.text(` : ${node.delegation.target}`),
-            list("(", Arr.map(node.delegation.arguments, valueArgument), ")")
+            list("(", Array.map(node.delegation.arguments, valueArgument), ")")
           ),
       node.body === undefined ? Doc.empty : Doc.concat(Doc.text(" "), block(node.body))
     ),
@@ -1021,7 +1031,7 @@ export const declaration = (node: Ast.Declaration): Doc.Doc =>
   })
 
 const dotted = (names: ReadonlyArray<CoreIdentifier.Identifier>): Doc.Doc =>
-  Doc.join(Arr.map(names, Identifier.print), Doc.text("."))
+  Doc.join(Array.map(names, Identifier.print), Doc.text("."))
 
 const importDirective = (node: Ast.ImportDirective): Doc.Doc =>
   Doc.concat(
@@ -1039,19 +1049,19 @@ const importDirective = (node: Ast.ImportDirective): Doc.Doc =>
  * @category files
  */
 export const sourceFile = (node: Ast.SourceFile): Doc.Doc => {
-  const sections = Arr.filter(
+  const sections = Array.filter(
     [
-      Arr.isReadonlyArrayNonEmpty(node.annotations)
+      Array.isReadonlyArrayNonEmpty(node.annotations)
         ? Doc.join(
-            Arr.map(node.annotations, (fileAnnotation) => annotationFor(Option.some("file"), fileAnnotation)),
+            Array.map(node.annotations, (fileAnnotation) => annotationFor(Option.some("file"), fileAnnotation)),
             Doc.hardline
           )
         : Doc.empty,
       node.packageName === undefined ? Doc.empty : Doc.concat(Doc.text("package "), dotted(node.packageName)),
-      Doc.join(Arr.map(node.imports, importDirective), Doc.hardline),
+      Doc.join(Array.map(node.imports, importDirective), Doc.hardline),
       declarationList(node.declarations)
     ],
-    (section) => !P.isTagged(section, "Empty")
+    (section) => !Predicate.isTagged(section, "Empty")
   )
   return Comment.withTrivia(Doc.concat(Doc.join(sections, Doc.concat(Doc.hardline, Doc.hardline)), Doc.hardline), node)
 }

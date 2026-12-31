@@ -2,12 +2,12 @@
 // names given so far and the failures found so far. Hoisted statements go to
 // the buffer each call is handed, so the caller decides where they land.
 import * as Capability from "@thomasfosterau/effect-codegen/Capability"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Ast from "../Ast.ts"
 import type * as Lowerer from "../Lowerer.ts"
@@ -27,8 +27,8 @@ const typeCapability = (type: Type.Type): Option.Option<Capability.Capability> =
 
 const children = (type: Type.Type): ReadonlyArray<Type.Type> =>
   Match.value(type).pipe(
-    Match.tag("Array", "List", "Optional", (t) => [t.element]),
-    Match.tag("Function", (t) => [...t.parameters, t.result]),
+    Match.tag("Array", "List", "Optional", (target) => [target.element]),
+    Match.tag("Function", (target) => [...target.parameters, target.result]),
     Match.orElse(() => [])
   )
 
@@ -57,7 +57,7 @@ export class Driver<Stmt, Expr, Ty, F> {
     this.lowerer = lowerer
     this.capabilities = capabilities
     this.unbound = unbound
-    this.bindings = HashMap.fromIterable(Arr.map(bindings, ([variable, expr]) => [variable.id, expr] as const))
+    this.bindings = HashMap.fromIterable(Array.map(bindings, ([variable, expr]) => [variable.id, expr] as const))
     this.used = HashSet.fromIterable(reserved)
   }
 
@@ -65,7 +65,12 @@ export class Driver<Stmt, Expr, Ty, F> {
 
   private fail(failure: Capability.Unsupported | F): void {
     const key = failure instanceof Capability.Unsupported ? failure.message : String(failure)
-    if (!Arr.some(this.failures, (f) => (f instanceof Capability.Unsupported ? f.message : String(f)) === key)) {
+    if (
+      !Array.some(
+        this.failures,
+        (candidate) => (candidate instanceof Capability.Unsupported ? candidate.message : String(candidate)) === key
+      )
+    ) {
       this.failures.push(failure)
     }
   }
@@ -109,14 +114,14 @@ export class Driver<Stmt, Expr, Ty, F> {
 
   private readonly check = (type: Type.Type): void => {
     Option.map(typeCapability(type), (capability) => this.require(capability, `the type ${type._tag}`))
-    Arr.map(children(type), this.check)
+    Array.map(children(type), this.check)
   }
 
   private readonly lowerType = (type: Type.Type): Ty => this.lowerer.type(type, this.lowerType)
 
   private readonly zero = (type: Type.Type): Expr => {
     this.type(type)
-    if (P.isTagged(type, "Function")) {
+    if (Predicate.isTagged(type, "Function")) {
       this.require("closures", "a function type has no zero value")
     }
     return this.lowerer.zero(type, this.zero, this.lowerType)
@@ -151,7 +156,7 @@ export class Driver<Stmt, Expr, Ty, F> {
         },
         Call: (node) => {
           const lowered = this.all([node.callee, ...node.args], out)
-          return { value: this.lowerer.call(Arr.headNonEmpty(lowered), Arr.tailNonEmpty(lowered)) }
+          return { value: this.lowerer.call(Array.headNonEmpty(lowered), Array.tailNonEmpty(lowered)) }
         },
         Index: (node) => {
           const [sequence, index] = this.two(node.sequence, node.index, out)
@@ -159,7 +164,7 @@ export class Driver<Stmt, Expr, Ty, F> {
         },
         Unary: (node) => ({ value: this.lowerer.unary(node.operator, this.expr(node.operand, out)) }),
         Binary: (node) => ({
-          value: Arr.contains(["&&", "||"], node.operator) ? this.logical(node, out) : this.arithmetic(node, out)
+          value: Array.contains(["&&", "||"], node.operator) ? this.logical(node, out) : this.arithmetic(node, out)
         }),
         Conditional: (node) => ({ value: this.conditional(node, out) }),
         Zero: (node) => ({ value: this.zero(node.type) }),
@@ -172,15 +177,17 @@ export class Driver<Stmt, Expr, Ty, F> {
   // Lowers operands evaluated left to right. When a later operand hoists
   // statements, an earlier one with effects is bound to a temporary first,
   // so the hoisted statements can't run before it.
-  readonly all = (exprs: Arr.NonEmptyReadonlyArray<Ast.Expr>, out: Array<Stmt>): Arr.NonEmptyArray<Expr> => {
-    const lowered = Arr.map(exprs, (expr) => {
+  readonly all = (exprs: Array.NonEmptyReadonlyArray<Ast.Expr>, out: Array<Stmt>): Array.NonEmptyArray<Expr> => {
+    const lowered = Array.map(exprs, (expr) => {
       const statements: Array<Stmt> = []
       const value = this.expr(expr, statements)
       return { expr, statements, value }
     })
-    return Arr.map(lowered, ({ expr, statements, value }, i) => {
+    return Array.map(lowered, ({ expr, statements, value }, index) => {
       out.push(...statements)
-      const laterHoists = Arr.some(Arr.drop(lowered, i + 1), (later) => Arr.isReadonlyArrayNonEmpty(later.statements))
+      const laterHoists = Array.some(Array.drop(lowered, index + 1), (later) =>
+        Array.isReadonlyArrayNonEmpty(later.statements)
+      )
       if (!laterHoists || !Ast.hasEffects(expr)) {
         return value
       }
@@ -192,7 +199,7 @@ export class Driver<Stmt, Expr, Ty, F> {
 
   private two(first: Ast.Expr, second: Ast.Expr, out: Array<Stmt>): readonly [Expr, Expr] {
     const lowered = this.all([first, second], out)
-    return [Arr.headNonEmpty(lowered), Arr.lastNonEmpty(lowered)]
+    return [Array.headNonEmpty(lowered), Array.lastNonEmpty(lowered)]
   }
 
   private arithmetic(node: Ast.Binary, out: Array<Stmt>): Expr {
@@ -206,7 +213,7 @@ export class Driver<Stmt, Expr, Ty, F> {
     const left = this.expr(node.left, out)
     const statements: Array<Stmt> = []
     const right = this.expr(node.right, statements)
-    if (Arr.isReadonlyArrayEmpty(statements)) {
+    if (Array.isReadonlyArrayEmpty(statements)) {
       return this.lowerer.binary(node.operator, left, right, Type.bool)
     }
     const result = this.fresh("result", Type.bool)
@@ -228,7 +235,7 @@ export class Driver<Stmt, Expr, Ty, F> {
     const whenFalse: Array<Stmt> = []
     const yes = this.expr(node.whenTrue, whenTrue)
     const no = this.expr(node.whenFalse, whenFalse)
-    if (Arr.isReadonlyArrayEmpty(whenTrue) && Arr.isReadonlyArrayEmpty(whenFalse)) {
+    if (Array.isReadonlyArrayEmpty(whenTrue) && Array.isReadonlyArrayEmpty(whenFalse)) {
       return this.lowerer.conditional(condition, yes, no)
     }
     const result = this.fresh("result", Ast.typeOf(node))
@@ -245,7 +252,7 @@ export class Driver<Stmt, Expr, Ty, F> {
   }
 
   lambda(fn: Ast.Lambda): Lowerer.LoweredLambda<Stmt, Expr, Ty> {
-    const parameters = Arr.map(fn.parameters, (parameter) => this.bind(parameter))
+    const parameters = Array.map(fn.parameters, (parameter) => this.bind(parameter))
     const statements: Array<Stmt> = []
     const value = this.expr(fn.body, statements)
     return { parameters, body: { statements, value }, result: this.type(Ast.typeOf(fn.body)) }
@@ -264,7 +271,7 @@ export class Driver<Stmt, Expr, Ty, F> {
     const result = handler({
       capabilities: this.capabilities,
       lower: (expr) => this.expr(expr, statements),
-      lowerAll: (exprs) => Arr.match(exprs, { onEmpty: () => [], onNonEmpty: (some) => this.all(some, statements) }),
+      lowerAll: (exprs) => Array.match(exprs, { onEmpty: () => [], onNonEmpty: (some) => this.all(some, statements) }),
       lambda: (fn) => this.lambda(fn),
       type: this.type
     })
@@ -286,7 +293,7 @@ export class Driver<Stmt, Expr, Ty, F> {
       this.attempt((context) => handler(node, context), out),
       () => {
         const { statements, value } = desugar(node)
-        Arr.map(statements, (statement) => this.stmt(statement, out))
+        Array.map(statements, (statement) => this.stmt(statement, out))
         return this.expr(value, out)
       }
     )
@@ -296,7 +303,7 @@ export class Driver<Stmt, Expr, Ty, F> {
 
   readonly block = (statements: ReadonlyArray<Ast.Stmt>): Array<Stmt> => {
     const out: Array<Stmt> = []
-    Arr.map(statements, (statement) => this.stmt(statement, out))
+    Array.map(statements, (statement) => this.stmt(statement, out))
     return out
   }
 
@@ -342,7 +349,7 @@ export class Driver<Stmt, Expr, Ty, F> {
           const lowered = this.attempt((context) => handler(node, context), out)
           Option.match(lowered, {
             onSome: (statements) => out.push(...statements),
-            onNone: () => Arr.map(Desugar.iterate(node), (s) => this.stmt(s, out))
+            onNone: () => Array.map(Desugar.iterate(node), (stmt) => this.stmt(stmt, out))
           })
         }
       })

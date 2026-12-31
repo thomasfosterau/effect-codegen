@@ -1,20 +1,20 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, it, layer } from "@effect/vitest"
 import * as Ast from "@thomasfosterau/effect-codegen-swift/Ast"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import { id, inFunction, named, ref } from "./utils/build.ts"
 import { expectParses } from "./utils/swiftc.ts"
 
 const ident = (name: string) => new Ast.IdentifierPattern({ identifier: id(name) })
-const letP = (p: Ast.Pattern) => new Ast.ValueBindingPattern({ bindingSpecifier: "let", pattern: p })
+const letP = (pattern: Ast.Pattern) => new Ast.ValueBindingPattern({ bindingSpecifier: "let", pattern })
 const enumCase = (name: string, ...values: ReadonlyArray<Ast.Pattern>) =>
-  Arr.match(values, {
+  Array.match(values, {
     onEmpty: () => new Ast.EnumCasePattern({ caseName: id(name) }),
     onNonEmpty: (patterns) =>
       new Ast.EnumCasePattern({
         caseName: id(name),
         associatedValues: new Ast.TuplePattern({
-          elements: Arr.map(patterns, (pattern) => new Ast.TuplePatternElement({ pattern }))
+          elements: Array.map(patterns, (pattern) => new Ast.TuplePatternElement({ pattern }))
         })
       })
   })

@@ -2,7 +2,7 @@ import { describe, it, expect, layer } from "@effect/vitest"
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import * as CoreIdentifier from "@thomasfosterau/effect-codegen/Identifier"
 import * as Identifier from "@thomasfosterau/effect-codegen-swift/Identifier"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
@@ -11,7 +11,7 @@ import { expectParses } from "./utils/swiftc.ts"
 const text = (name: string) =>
   Result.match(Identifier.make(name), { onSuccess: (id) => id.text, onFailure: (error) => error.message })
 
-const keywords = Arr.filter(Arr.fromIterable(Identifier.keywords), (name) => name !== "_")
+const keywords = Array.filter(Array.fromIterable(Identifier.keywords), (name) => name !== "_")
 
 const decode = (id: Result.Result<CoreIdentifier.Identifier, CoreIdentifier.InvalidIdentifier>) =>
   Result.flatMap(id, Schema.decodeUnknownResult(Identifier.SwiftIdentifier)).pipe(Result.isSuccess)
@@ -27,7 +27,7 @@ describe("Swift identifiers", () => {
   it("escapes every keyword with backticks", () => {
     expect(text("default")).toBe("`default`")
     expect(text("Self")).toBe("`Self`")
-    expect(Arr.every(keywords, (name) => text(name) === `\`${name}\``)).toBe(true)
+    expect(Array.every(keywords, (name) => text(name) === `\`${name}\``)).toBe(true)
   })
 
   it("refuses the wildcard and names with invalid characters", () => {
@@ -47,6 +47,6 @@ describe("Swift identifiers", () => {
 
 layer(NodeServices.layer)("Swift identifiers under swiftc", (swiftc) => {
   swiftc.effect("parses every escaped keyword as a name", () =>
-    expectParses(Arr.map(keywords, (name, i) => `let ${text(name)} = ${i}`).join("\n"))
+    expectParses(Array.map(keywords, (name, index) => `let ${text(name)} = ${index}`).join("\n"))
   )
 })

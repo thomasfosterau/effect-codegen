@@ -11,10 +11,10 @@ import type * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import type * as Abstract from "@thomasfosterau/effect-codegen-abstract/Ast"
 import type * as Lowerer from "@thomasfosterau/effect-codegen-abstract/Lowerer"
 import type * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Ast from "./Ast.ts"
 import * as Identifier from "./Identifier.ts"
 
@@ -42,7 +42,7 @@ const pattern = (name: CoreIdentifier.Identifier): Ast.Pattern => new Ast.Identi
 // A closure body: its statements, then its value, returned explicitly only
 // when there are statements before it.
 const closureBody = (body: Lowerer.Lowered<Ast.Stmt, Ast.Expr>): ReadonlyArray<Ast.Stmt> =>
-  Arr.match(body.statements, {
+  Array.match(body.statements, {
     onEmpty: () => [Ast.stmt(body.value)],
     onNonEmpty: (statements) => [...statements, new Ast.ReturnStmt({ expression: body.value })]
   })
@@ -53,7 +53,7 @@ const closure = (
 ): Ast.ClosureExpr =>
   new Ast.ClosureExpr({
     signature: new Ast.ClosureSignature({
-      parameters: Arr.map(fn.parameters, (parameter) => new Ast.ClosureParameter({ firstName: parameter.name }))
+      parameters: Array.map(fn.parameters, (parameter) => new Ast.ClosureParameter({ firstName: parameter.name }))
     }),
     statements
   })
@@ -83,13 +83,13 @@ const lowerType = (type: Type.Type, lower: (type: Type.Type) => Ast.Type): Ast.T
       Optional: (node): Ast.Type => new Ast.OptionalType({ wrappedType: lower(node.element) }),
       Function: (node): Ast.Type =>
         new Ast.FunctionType({
-          parameters: Arr.map(node.parameters, (parameter) => new Ast.TupleTypeElement({ type: lower(parameter) })),
+          parameters: Array.map(node.parameters, (parameter) => new Ast.TupleTypeElement({ type: lower(parameter) })),
           returnType: lower(node.result)
         })
     })
   )
 
-const isFloat = (type: Type.Type): boolean => P.isTagged(type, "Float32") || P.isTagged(type, "Float64")
+const isFloat = (type: Type.Type): boolean => Predicate.isTagged(type, "Float32") || Predicate.isTagged(type, "Float64")
 
 const literal = (value: CoreLiteral.Literal, type: Type.Type): Ast.Expr =>
   Match.value(value).pipe(
@@ -125,7 +125,7 @@ const zero = (type: Type.Type, zeroOf: (type: Type.Type) => Ast.Expr): Ast.Expr 
 
 type Context = Lowerer.OperationContext<Ast.Stmt, Ast.Expr, Ast.Type>
 
-const hasParameters = (fn: Abstract.Lambda, count: number) => Arr.length(fn.parameters) === count
+const hasParameters = (fn: Abstract.Lambda, count: number) => Array.length(fn.parameters) === count
 
 const map = (node: Abstract.Map, context: Context): Option.Option<Ast.Expr> =>
   hasParameters(node.fn, 1)
@@ -143,7 +143,7 @@ const fold = (node: Abstract.Fold, context: Context): Option.Option<Ast.Expr> =>
   }
   const operands = context.lowerAll([node.source, node.initial])
   const fn = context.lambda(node.fn)
-  return Option.map(Option.all([Arr.get(operands, 0), Arr.get(operands, 1)]), ([source, initial]) =>
+  return Option.map(Option.all([Array.get(operands, 0), Array.get(operands, 1)]), ([source, initial]) =>
     method(source, "reduce", [initial], closure(fn))
   )
 }
@@ -177,7 +177,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Stmt, Ast.Expr, Ast.Type> = {
   lambda: (fn) =>
     new Ast.ClosureExpr({
       signature: new Ast.ClosureSignature({
-        parameters: Arr.map(
+        parameters: Array.map(
           fn.parameters,
           (parameter) => new Ast.ClosureParameter({ firstName: parameter.name, type: parameter.lowered })
         ),
@@ -222,7 +222,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Stmt, Ast.Expr, Ast.Type> = {
     }),
   if: (condition, body, whenFalse) =>
     Ast.stmt(
-      Arr.match(whenFalse, {
+      Array.match(whenFalse, {
         onEmpty: () => new Ast.IfExpr({ conditions: [condition], body }),
         onNonEmpty: (statements) => new Ast.IfExpr({ conditions: [condition], body, elseBody: { statements } })
       })

@@ -4,14 +4,14 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Option from "effect/Option"
 import * as Schema from "effect/Schema"
 
 // With the `u` flag a paired surrogate reads as one code point, so only lone ones match.
 const loneSurrogate = /\p{Cs}/u
-const isWellFormed = (s: string): boolean => !loneSurrogate.test(s)
+const isWellFormed = (text: string): boolean => !loneSurrogate.test(text)
 const oneCodePoint = /^.$/su
 
 /**
@@ -25,7 +25,7 @@ export class StringLiteral extends Schema.TaggedClass<StringLiteral, { readonly 
   "StringLiteral",
   {
     value: Schema.String.check(
-      Schema.makeFilter((s) => isWellFormed(s) || "a string literal must be well-formed Unicode", {
+      Schema.makeFilter((text) => isWellFormed(text) || "a string literal must be well-formed Unicode", {
         identifier: "WellFormedString",
         title: "well-formed string",
         description: "a string with no lone surrogates"
@@ -45,8 +45,9 @@ export class CharLiteral extends Schema.TaggedClass<CharLiteral, { readonly Char
   {
     value: Schema.String.check(
       Schema.makeFilter(
-        (s) =>
-          (isWellFormed(s) && oneCodePoint.test(s)) || "a character literal must be exactly one Unicode scalar value",
+        (text) =>
+          (isWellFormed(text) && oneCodePoint.test(text)) ||
+          "a character literal must be exactly one Unicode scalar value",
         {
           identifier: "UnicodeScalar",
           title: "Unicode scalar value",
@@ -179,7 +180,7 @@ export const quote = (escaper: Escaper, value: string): string => {
     Option.getOrElse(HashMap.get(escaper.escapes, char), () =>
       escaper.isPrintable(char) ? char : escaper.unicode(char.codePointAt(0) ?? 0)
     )
-  return `${escaper.quote}${Arr.map(Arr.fromIterable(value), escape).join("")}${escaper.quote}`
+  return `${escaper.quote}${Array.map(Array.fromIterable(value), escape).join("")}${escaper.quote}`
 }
 
 /**

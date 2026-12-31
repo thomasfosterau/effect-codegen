@@ -6,7 +6,7 @@ import * as Trivia from "@thomasfosterau/effect-codegen/Trivia"
 import * as Ast from "@thomasfosterau/effect-codegen-csharp/Ast"
 import * as Literal from "@thomasfosterau/effect-codegen-csharp/Literal"
 import * as CSharpPrinter from "@thomasfosterau/effect-codegen-csharp/Printer"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import {
   array,
   assign,
@@ -35,7 +35,7 @@ import * as Roslyn from "./utils/Roslyn.ts"
 const num = (value: number): Ast.Expression => Literal.integer(BigInt(value))
 const text = (value: string): Ast.Expression => Literal.string(value)
 const print = (statements: ReadonlyArray<Ast.Statement>): string =>
-  Printer.print(Doc.join(Arr.map(statements, CSharpPrinter.statement), Doc.hardline))
+  Printer.print(Doc.join(Array.map(statements, CSharpPrinter.statement), Doc.hardline))
 
 const declare = (name: string, initializer: Ast.Expression): Ast.VariableDeclaration =>
   new Ast.VariableDeclaration({
@@ -58,7 +58,7 @@ const newArray = (...values: ReadonlyArray<Ast.Expression>): Ast.ImplicitArrayCr
   })
 
 const tuple = (...values: ReadonlyArray<Ast.Expression>): Ast.Tuple =>
-  new Ast.Tuple({ arguments: Arr.map(values, (expression) => new Ast.Argument({ refKind: "none", expression })) })
+  new Ast.Tuple({ arguments: Array.map(values, (expression) => new Ast.Argument({ refKind: "none", expression })) })
 
 const caseOf = (value: Ast.Expression): Ast.SwitchLabel =>
   new Ast.SwitchLabel({ pattern: new Ast.ConstantPattern({ expression: value }) })
@@ -326,7 +326,7 @@ const comments = (leading: ReadonlyArray<Trivia.Comment>, trailing: ReadonlyArra
 
 describe("Printer.statement", () => {
   it("prints every statement kind", ({ expect }) => {
-    expect(print([...Arr.map(program, ([statement]) => statement), ...parsedOnly])).toMatchSnapshot()
+    expect(print([...Array.map(program, ([statement]) => statement), ...parsedOnly])).toMatchSnapshot()
   })
 
   it("prints the comments around statements", ({ expect }) => {
@@ -365,8 +365,8 @@ layer(NodeServices.layer)("statements under Roslyn", (roslyn) => {
   roslyn.effect("runs a program using every statement", (ctx) =>
     Roslyn.expectOutput(
       ctx,
-      print(Arr.map(program, ([statement]) => statement)),
-      Arr.flatMap(program, ([, output]) => (output === "" ? [] : [`${output}\n`])).join("")
+      print(Array.map(program, ([statement]) => statement)),
+      Array.flatMap(program, ([, output]) => (output === "" ? [] : [`${output}\n`])).join("")
     )
   )
 

@@ -334,7 +334,7 @@ describe("layout", () => {
   it("breaks a long import list one name per line", ({ expect }) => {
     const node = new Ast.ImportDeclaration({
       namedBindings: new Ast.NamedImports({
-        elements: Array.from({ length: 6 }, (_, i) => new Ast.ImportSpecifier({ name: id(`someExport${i}`) }))
+        elements: Array.from({ length: 6 }, (_, index) => new Ast.ImportSpecifier({ name: id(`someExport${index}`) }))
       }),
       moduleSpecifier: str("./some/module.ts")
     })

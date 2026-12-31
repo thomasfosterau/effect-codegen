@@ -24,7 +24,8 @@ export class CharConstant extends Schema.TaggedClass<CharConstant, { readonly Ch
   {
     value: CoreLiteral.CharLiteral.check(
       Schema.makeFilter(
-        (c) => (c.value.codePointAt(0) ?? 0) <= 0xffff || "a C# char must be in the Basic Multilingual Plane",
+        (charLiteral) =>
+          (charLiteral.value.codePointAt(0) ?? 0) <= 0xffff || "a C# char must be in the Basic Multilingual Plane",
         {
           identifier: "CSharpChar",
           title: "C# char",

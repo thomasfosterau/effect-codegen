@@ -4,12 +4,12 @@
  *
  * @since 0.0.0
  */
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as HashSet from "effect/HashSet"
 import * as Option from "effect/Option"
 import * as Result from "effect/Result"
 import * as Schema from "effect/Schema"
-import * as Str from "effect/String"
+import * as String from "effect/String"
 
 /**
  * Why a name needs escaping: it is a reserved word, or it contains characters
@@ -156,10 +156,10 @@ export class InvalidIdentifier extends Schema.TaggedError<
 }
 
 const firstInvalid = (rules: Rules, name: string): Option.Option<{ index: number; first: boolean }> => {
-  const chars = Arr.fromIterable(name)
+  const chars = Array.fromIterable(name)
   return Option.map(
-    Arr.findFirstIndex(chars, (char, i) => !(i === 0 ? rules.start : rules.continue).test(char)),
-    (i) => ({ index: Arr.take(chars, i).join("").length, first: i === 0 })
+    Array.findFirstIndex(chars, (char, index) => !(index === 0 ? rules.start : rules.continue).test(char)),
+    (index) => ({ index: Array.take(chars, index).join("").length, first: index === 0 })
   )
 }
 
@@ -198,7 +198,7 @@ const escapeOrFail = (
  */
 export const make = (rules: Rules, name: string): Result.Result<Identifier, InvalidIdentifier> => {
   const { language } = rules
-  if (Str.isEmpty(name)) {
+  if (String.isEmpty(name)) {
     return Result.fail(new InvalidIdentifier({ language, input: name, reason: "empty" }))
   }
   const invalid = firstInvalid(rules, name)

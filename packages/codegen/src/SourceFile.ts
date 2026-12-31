@@ -7,7 +7,7 @@
 import * as Doc from "./Doc.ts"
 import { dual } from "effect/Function"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Printer from "./Printer.ts"
 
 /**
@@ -67,5 +67,5 @@ export const print: {
     )
 )
 
-const isSourceFile = (u: unknown): u is SourceFile =>
-  P.hasProperty(u, "path") && P.hasProperty(u, "content") && Doc.isDoc(u.content)
+const isSourceFile = (input: unknown): input is SourceFile =>
+  Predicate.hasProperty(input, "path") && Predicate.hasProperty(input, "content") && Doc.isDoc(input.content)

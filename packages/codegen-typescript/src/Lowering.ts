@@ -11,10 +11,10 @@ import type * as CoreLiteral from "@thomasfosterau/effect-codegen/Literal"
 import type * as Abstract from "@thomasfosterau/effect-codegen-abstract/Ast"
 import type * as Lowerer from "@thomasfosterau/effect-codegen-abstract/Lowerer"
 import type * as Type from "@thomasfosterau/effect-codegen-abstract/Type"
-import * as Arr from "effect/Array"
+import * as Array from "effect/Array"
 import * as Match from "effect/Match"
 import * as Option from "effect/Option"
-import * as P from "effect/Predicate"
+import * as Predicate from "effect/Predicate"
 import * as Ast from "./Ast.ts"
 import * as Identifier from "./Identifier.ts"
 import * as Literal from "./Literal.ts"
@@ -72,7 +72,7 @@ const variables = (
 // An arrow function's body: its value, or a block that returns it after the
 // statements it needs.
 const arrowBody = (body: Lowerer.Lowered<Ast.Statement, Ast.Expression>): Ast.Block | Ast.Expression =>
-  Arr.match(body.statements, {
+  Array.match(body.statements, {
     onEmpty: () => body.value,
     onNonEmpty: (statements) => block([...statements, new Ast.ReturnStatement({ expression: body.value })])
   })
@@ -81,7 +81,7 @@ const arrowBody = (body: Lowerer.Lowered<Ast.Statement, Ast.Expression>): Ast.Bl
 // infers from the array.
 const callback = (fn: Lowerer.LoweredLambda<Ast.Statement, Ast.Expression, Ast.Type>): Ast.Expression =>
   new Ast.ArrowFunction({
-    parameters: Arr.map(fn.parameters, (parameter) => new Ast.Parameter({ name: parameter.name })),
+    parameters: Array.map(fn.parameters, (parameter) => new Ast.Parameter({ name: parameter.name })),
     body: arrowBody(fn.body)
   })
 
@@ -105,18 +105,19 @@ const lowerType = (type: Type.Type, lower: (type: Type.Type) => Ast.Type): Ast.T
       Optional: (node): Ast.Type => new Ast.UnionType({ types: [lower(node.element), keyword("undefined")] }),
       Function: (node): Ast.Type =>
         new Ast.FunctionType({
-          parameters: Arr.map(
+          parameters: Array.map(
             node.parameters,
-            (parameter, i) => new Ast.Parameter({ name: known(`arg${i}`), type: lower(parameter) })
+            (parameter, index) => new Ast.Parameter({ name: known(`arg${index}`), type: lower(parameter) })
           ),
           type: lower(node.result)
         })
     })
   )
 
-const isBigInt = (type: Type.Type): boolean => P.isTagged(type, "Int64")
+const isBigInt = (type: Type.Type): boolean => Predicate.isTagged(type, "Int64")
 
-const isSmallInteger = (type: Type.Type): boolean => P.isTagged(type, "Int32") || P.isTagged(type, "UInt32")
+const isSmallInteger = (type: Type.Type): boolean =>
+  Predicate.isTagged(type, "Int32") || Predicate.isTagged(type, "UInt32")
 
 const literal = (value: CoreLiteral.Literal, type: Type.Type): Ast.Expression =>
   Match.value(value).pipe(
@@ -188,7 +189,7 @@ type Context = Lowerer.OperationContext<Ast.Statement, Ast.Expression, Ast.Type>
 // An array method takes a callback with as many parameters as the lambda
 // has; any other lambda declines to the loop desugaring.
 const whenArity = <A>(fn: Abstract.Lambda, arity: number, lower: () => A): Option.Option<A> =>
-  Arr.length(fn.parameters) === arity ? Option.some(lower()) : Option.none()
+  Array.length(fn.parameters) === arity ? Option.some(lower()) : Option.none()
 
 const arrayMethod = (
   name: string,
@@ -207,7 +208,7 @@ const fold = (node: Abstract.Fold, context: Context): Option.Option<Ast.Expressi
       reducer: callback(context.lambda(node.fn))
     })),
     ({ operands, reducer }) =>
-      Option.zipWith(Arr.head(operands), Arr.last(operands), (source, initial) =>
+      Option.zipWith(Array.head(operands), Array.last(operands), (source, initial) =>
         method(source, "reduce", [reducer, initial])
       )
   )
@@ -230,7 +231,7 @@ const iterate = (node: Abstract.Iterate, context: Context): Option.Option<Readon
   Option.flatMap(
     whenArity(node.fn, 1, () => ({ source: context.lower(node.source), fn: context.lambda(node.fn) })),
     ({ source, fn }) =>
-      Option.map(Arr.head(fn.parameters), (element) => [
+      Option.map(Array.head(fn.parameters), (element) => [
         forOf(element, source, [...fn.body.statements, statement(fn.body.value)])
       ])
   )
@@ -254,7 +255,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Statement, Ast.Expression, Ast.Type> =
   zero: (type, zeroOf) => zero(type, zeroOf),
   lambda: (fn) =>
     new Ast.ArrowFunction({
-      parameters: Arr.map(
+      parameters: Array.map(
         fn.parameters,
         (parameter) => new Ast.Parameter({ name: parameter.name, type: parameter.lowered })
       ),
@@ -283,7 +284,7 @@ export const lowerer: Lowerer.Lowerer<Ast.Statement, Ast.Expression, Ast.Type> =
     })
   },
   if: (condition, whenTrue, whenFalse) =>
-    Arr.match(whenFalse, {
+    Array.match(whenFalse, {
       onEmpty: () => new Ast.IfStatement({ expression: condition, thenStatement: block(whenTrue) }),
       onNonEmpty: (statements) =>
         new Ast.IfStatement({ expression: condition, thenStatement: block(whenTrue), elseStatement: block(statements) })

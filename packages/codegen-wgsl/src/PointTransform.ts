@@ -38,17 +38,17 @@ export const kernel = W.compute(
   { workgroupSize, builtins: { gid: "global_invocation_id", groups: "num_workgroups" } },
   function* ({ gid, groups }) {
     const { params, points, out } = io.$
-    const i = yield* W.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
-    yield* W.if(i.lt(params.$.count), function* () {
-      const at = yield* W.let("at", i.mul(3))
-      const p = yield* W.let(
+    const expr = yield* W.let("i", gid.y.mul(groups.x.mul(workgroupSize)).add(gid.x))
+    yield* W.if(expr.lt(params.$.count), function* () {
+      const at = yield* W.let("at", expr.mul(3))
+      const firstExpr = yield* W.let(
         "p",
         params.$.matrix.mul(W.vec4f(points.at(at), points.at(at.add(1)), points.at(at.add(2)), 1))
       )
-      const q = yield* W.let("q", p.xyz.div(p.w))
-      yield* W.assign(out.at(at), q.x)
-      yield* W.assign(out.at(at.add(1)), q.y)
-      yield* W.assign(out.at(at.add(2)), q.z)
+      const secondExpr = yield* W.let("q", firstExpr.xyz.div(firstExpr.w))
+      yield* W.assign(out.at(at), secondExpr.x)
+      yield* W.assign(out.at(at.add(1)), secondExpr.y)
+      yield* W.assign(out.at(at.add(2)), secondExpr.z)
     })
   }
 )
